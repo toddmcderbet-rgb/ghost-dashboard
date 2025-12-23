@@ -5,12 +5,30 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 
+import AuthPage from "@/pages/auth";
+import DashboardView from "@/pages/dashboard-view";
+import DashboardCreate from "@/pages/dashboard-create";
+import DashboardGrow from "@/pages/dashboard-grow";
+import ClientView from "@/pages/client-view";
+import PublicForm from "@/pages/public-form";
+
 function Router() {
   return (
     <Switch>
-      {/* Add pages below */}
-      {/* <Route path="/" component={Home}/> */}
-      {/* Fallback to 404 */}
+      <Route path="/" component={AuthPage} />
+      
+      {/* Internal Dashboard Routes */}
+      <Route path="/dashboard" component={DashboardView} />
+      <Route path="/dashboard/create" component={DashboardCreate} />
+      <Route path="/dashboard/grow" component={DashboardGrow} />
+      
+      {/* External Client Route */}
+      <Route path="/c/:token" component={ClientView} />
+      
+      {/* Public Form Routes - handling wildcard manually in component or specifically here */}
+      <Route path="/f/:slug" component={PublicForm} />
+      <Route path="/f/:slug/thanks" component={PublicForm} />
+      
       <Route component={NotFound} />
     </Switch>
   );
