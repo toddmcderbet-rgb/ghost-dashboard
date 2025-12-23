@@ -1,0 +1,85 @@
+IMPORTANT: Use the attached image as the primary UI/brand reference.
+Style direction from the image:
+- Minimal, clean, dark UI (almost-black background)
+- High contrast white/off-white text
+- Simple hierarchy: big bold section headers (INTERNAL / EXTERNAL), then subheaders, then bullet lists/tables
+- Left-aligned, lots of spacing, no visual clutter
+- Typography: modern sans (Inter or similar), strong weight for headers, normal for body
+- UI should feel like a “command center”: simple cards, clear tables, no unnecessary gradients
+- Subtle borders/dividers, soft rounded corners, light hover states
+- Default to dark mode; optional light mode later but not required for MVP
+
+You are building a web app called “Ghost Media PPL Hub” to replace the parts of GoHighLevel I actually use: storing lead + client data, internal dashboards, a simple form creator, and read-only client views via secure private links. Automations will be handled by Zapier, so this app must expose clean webhook endpoints and simple data outputs.
+
+Core concept:
+- INTERNAL area (admin) for me (Ghost Media) with multiple tabs: View, Create, Grow.
+- EXTERNAL area for clients: a read-only dashboard accessible only via an unguessable private link (no navigation to internal pages; no redirects).
+
+Tech choices:
+- Use a simple, modern stack that works well in Replit:
+  - Frontend: Next.js (App Router) + Tailwind
+  - Backend: Next.js API routes
+  - Database: PostgreSQL via Prisma (or SQLite via Prisma if Postgres is unavailable)
+  - Auth: simple admin login for internal area (email/password). External clients do NOT login; they use tokenized links.
+- Security:
+  - External client dashboards must be reachable only by a secure token in the URL (long random string, non-guessable).
+  - External dashboard is read-only; no links to internal routes; block indexing (robots noindex) and prevent open redirects.
+  - Admin routes require login.
+
+Data:
+- Clients
+- Leads
+- Purchases (optional MVP; can compute totals from lead statuses)
+- Disputes (or dispute flag on leads)
+- Forms (custom forms created in Create tab)
+- Form submissions -> create leads
+
+INTERNAL TABS:
+1) View Tab (Overview of each client)
+   - How many leads they’ve purchased
+   - How many they’ve disputed
+   - Total volume
+   - Table of clients + quick search
+   - Click client -> client detail page with lead list
+
+2) Create Tab
+   - Client Display Creator: create a client profile + generate external link token
+   - Mobile-friendly Form Creator:
+     - build a form (fields, labels, required, hidden fields like clientId/source)
+     - publish it at /f/{formSlug}
+     - thank-you page at /f/{formSlug}/thanks
+     - allow pasting tracking code snippets (Meta/TikTok/Google) that run ONLY on the thank-you page for that form
+
+3) Grow Tab
+   - A list/table of all Ghost Media leads I’m trying to sell (lead inventory pool)
+   - Each lead has status: unassigned/available, assigned_to_client, sold, disputed, etc.
+   - Ability to assign leads to a client
+
+EXTERNAL:
+- Client Tab: /c/{token}
+  - read-only summary:
+    - total leads delivered
+    - disputed leads
+    - lead list (name, phone, date, service, status)
+  - no navigation, no internal access
+  - add <meta name="robots" content="noindex">
+
+Integrations:
+- Provide a webhook endpoint Zapier can POST to create leads:
+  - POST /api/webhooks/leads
+  - Accepts JSON including: clientId OR clientToken OR formSlug, name, phone, zip, service, source, timestamp
+  - Server validates, stores lead, returns JSON success
+- Provide basic export endpoint for a client’s leads (admin-only):
+  - GET /api/admin/clients/{id}/leads.csv
+
+MVP BUILD ORDER:
+1) Project setup + Prisma models + migrations + Tailwind UI (match image style)
+2) Admin auth + route protection
+3) View Tab (client list + metrics)
+4) Client detail page (internal)
+5) Create Tab: create client + generate token + external dashboard page
+6) Create Tab: form builder (simple schema) + published form + thank-you page + tracking injection
+7) Grow Tab (lead pool + assignment)
+
+Build clean UI: minimal, dark, high contrast, clear tables, mobile-friendly forms.
+Start with working MVP. Avoid fancy extras unless requested.
