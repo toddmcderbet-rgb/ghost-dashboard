@@ -115,4 +115,11 @@ export const mockForms: Form[] = [
     visits: 420,
     submissions: 28,
   },
+  {
+    id: "4",
+    name: "Client Onboarding",
+    slug: "client-onboarding",
+    visits: 520,
+    submissions: 18,
+  },
 ];

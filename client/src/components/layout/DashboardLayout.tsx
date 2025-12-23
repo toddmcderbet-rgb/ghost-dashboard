@@ -8,6 +8,7 @@ import {
   Database,
   ShieldAlert
 } from "lucide-react";
+import ghostLogo from "@assets/generated_images/small_ghost_logo_icon.png";
 
 interface SidebarProps {
   className?: string;
@@ -26,6 +27,7 @@ export function Sidebar({ className }: SidebarProps) {
     <div className={cn("flex flex-col h-screen border-r border-border bg-sidebar text-sidebar-foreground w-64 fixed left-0 top-0", className)}>
       <div className="p-6 border-b border-sidebar-border">
         <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
+          <img src={ghostLogo} alt="Ghost Media" className="w-6 h-6 object-contain" />
           <span className="text-primary">GHOST</span> MEDIA
         </h1>
         <p className="text-xs text-muted-foreground mt-1 tracking-widest uppercase">PPL Command Center</p>
