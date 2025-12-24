@@ -27,24 +27,17 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { mockClients, mockLeads } from "@/lib/mock-data";
 import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance } from "@/lib/api";
 
 type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
 
 export default function DashboardView() {
+  const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
-  const [clientStatuses, setClientStatuses] = useState<Record<string, "active" | "paused" | "inactive">>(
-    Object.fromEntries(mockClients.map(c => [c.id, c.status]))
-  );
-  const [adSpends, setAdSpends] = useState<Record<string, number>>(
-    Object.fromEntries(mockClients.map(c => [c.id, c.adSpend]))
-  );
-  const [clientBalances, setClientBalances] = useState<Record<string, number>>(
-    Object.fromEntries(mockClients.map(c => [c.id, c.balance]))
-  );
   const [visibleStats, setVisibleStats] = useState<Record<StatKey, boolean>>({
     revenue: true,
     leads: true,
@@ -56,12 +49,60 @@ export default function DashboardView() {
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
-  const totalRevenue = mockClients.reduce((acc, client) => acc + client.totalVolume, 0);
-  const totalLeads = mockClients.reduce((acc, client) => acc + client.totalLeads, 0);
-  const totalAdSpend = Object.values(adSpends).reduce((acc, spend) => acc + spend, 0);
+  // Fetch clients and leads
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients"],
+    queryFn: getAllClients,
+  });
+
+  const { data: leads = [] } = useQuery({
+    queryKey: ["leads"],
+    queryFn: getAllLeads,
+  });
+
+  // Mutations
+  const statusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => updateClientStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+
+  const adSpendMutation = useMutation({
+    mutationFn: ({ id, adSpend }: { id: string; adSpend: number }) => updateClientAdSpend(id, adSpend),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+
+  const balanceMutation = useMutation({
+    mutationFn: ({ id, balance }: { id: string; balance: number }) => updateClientBalance(id, balance),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+
+  // Calculate stats for each client
+  const clientsWithStats = clients.map(client => {
+    const clientLeads = leads.filter(l => l.clientId === client.id);
+    const soldLeads = clientLeads.filter(l => l.status === "sold");
+    const disputedLeads = clientLeads.filter(l => l.status === "disputed");
+    
+    return {
+      ...client,
+      totalLeads: soldLeads.length,
+      disputedLeads: disputedLeads.length,
+      totalVolume: soldLeads.reduce((sum, lead) => sum + parseFloat(lead.price || "0"), 0),
+    };
+  });
+
+  const totalRevenue = clientsWithStats.reduce((acc, client) => acc + client.totalVolume, 0);
+  const totalLeads = clientsWithStats.reduce((acc, client) => acc + client.totalLeads, 0);
+  const totalAdSpend = clients.reduce((acc, client) => acc + parseFloat(client.adSpend || "0"), 0);
   const totalProfit = totalRevenue - totalAdSpend;
+  const activeClientsCount = clients.filter(c => c.status === "active").length;
   
-  const filteredClients = mockClients.filter(client => 
+  const filteredClients = clientsWithStats.filter(client => 
     client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     client.company.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -69,37 +110,33 @@ export default function DashboardView() {
   // Sort by status: active first, then paused, then inactive
   const sortedClients = [...filteredClients].sort((a, b) => {
     const statusOrder = { active: 0, paused: 1, inactive: 2 };
-    return statusOrder[clientStatuses[a.id]] - statusOrder[clientStatuses[b.id]];
+    return statusOrder[a.status as keyof typeof statusOrder] - statusOrder[b.status as keyof typeof statusOrder];
   });
 
-  const getStatusColor = (status: "active" | "paused" | "inactive") => {
+  const getStatusColor = (status: string) => {
     switch(status) {
       case "active": return "bg-green-500/10 text-green-500 border-green-500/20";
       case "paused": return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
       case "inactive": return "bg-red-500/10 text-red-500 border-red-500/20";
+      default: return "";
     }
   };
 
-  const getStatusLabel = (status: "active" | "paused" | "inactive") => {
+  const getStatusLabel = (status: string) => {
     return status.charAt(0).toUpperCase() + status.slice(1);
   };
 
-  const handleStatusChange = (clientId: string, newStatus: "active" | "paused" | "inactive") => {
-    setClientStatuses(prev => ({ ...prev, [clientId]: newStatus }));
+  const handleStatusChange = (clientId: string, newStatus: string) => {
+    statusMutation.mutate({ id: clientId, status: newStatus });
   };
 
   const handleAdSpendChange = (clientId: string, value: number) => {
-    setAdSpends(prev => ({ ...prev, [clientId]: value }));
-  };
-
-  const calculateClientBalance = (clientId: string) => {
-    const deliveredLeads = mockLeads.filter(l => l.clientId === clientId && l.status === "sold").length;
-    return deliveredLeads * 50;
+    adSpendMutation.mutate({ id: clientId, adSpend: value });
   };
 
   const handleResetBalance = () => {
     if (selectedClientId) {
-      setClientBalances(prev => ({ ...prev, [selectedClientId]: 0 }));
+      balanceMutation.mutate({ id: selectedClientId, balance: 0 });
       setResetDialogOpen(false);
       setSelectedClientId(null);
     }
@@ -115,12 +152,12 @@ export default function DashboardView() {
   };
 
   const statConfigs = [
-    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${totalRevenue.toLocaleString()}`, icon: DollarSign, description: "+20.1% from last month" },
+    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: "+20.1% from last month" },
     { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: "+180 new leads" },
     { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: "$50.00", icon: ArrowUpRight, description: "Fixed rate pricing" },
-    { key: "activeClients" as StatKey, title: "Active Clients", value: Object.values(clientStatuses).filter(s => s === "active").length, icon: Activity, description: "Currently active campaigns" },
-    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${totalAdSpend.toLocaleString()}`, icon: TrendingUp, description: "Across all clients" },
-    { key: "profit" as StatKey, title: "Total Profit", value: `$${totalProfit.toLocaleString()}`, icon: DollarSign, description: "Revenue - Ad Spend" },
+    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "Currently active campaigns" },
+    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(totalAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients" },
+    { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(totalProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue - Ad Spend" },
   ];
 
   const visibleCards = statConfigs.filter(stat => visibleStats[stat.key]);
@@ -142,7 +179,7 @@ export default function DashboardView() {
           <div></div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" className="gap-2">
+              <Button variant="outline" size="sm" className="gap-2" data-testid="button-customize-stats">
                 <Settings className="w-4 h-4" />
                 Customize
               </Button>
@@ -158,6 +195,7 @@ export default function DashboardView() {
                         ? "bg-primary/10 text-primary"
                         : "text-muted-foreground hover:bg-muted"
                     }`}
+                    data-testid={`button-toggle-${stat.key}`}
                   >
                     <span className="inline-block w-4 h-4 mr-2 rounded border border-current flex items-center justify-center text-xs">
                       {visibleStats[stat.key] && "✓"}
@@ -192,6 +230,7 @@ export default function DashboardView() {
                 className="pl-8 bg-background/50" 
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
+                data-testid="input-search-clients"
               />
             </div>
           </div>
@@ -208,67 +247,68 @@ export default function DashboardView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedClients.map((client) => {
-                const calculatedBalance = calculateClientBalance(client.id);
-                const displayBalance = clientBalances[client.id] !== undefined ? clientBalances[client.id] : calculatedBalance;
-                
-                return (
-                  <TableRow key={client.id}>
-                    <TableCell>
-                      <div className="font-medium">{client.company}</div>
-                      <div className="text-xs text-muted-foreground">{client.name}</div>
-                    </TableCell>
-                    <TableCell>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Badge variant="outline" className={`${getStatusColor(clientStatuses[client.id])} cursor-pointer`}>
-                            {getStatusLabel(clientStatuses[client.id])}
-                          </Badge>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start">
-                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "active")}>
-                            <span className="text-green-500">● Active</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "paused")}>
-                            <span className="text-yellow-500">● Paused</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "inactive")}>
-                            <span className="text-red-500">● Inactive</span>
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                    <TableCell className="text-right font-mono">{client.totalLeads}</TableCell>
-                    <TableCell className="text-right font-mono">${client.totalVolume.toLocaleString()}</TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <span className="text-sm">$</span>
-                        <Input 
-                          type="number" 
-                          value={adSpends[client.id]} 
-                          onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
-                          className="w-24 bg-background/50 text-right font-mono text-sm"
-                        />
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <button 
-                        onClick={() => openResetDialog(client.id)}
-                        className="font-mono text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-                      >
-                        ${displayBalance.toLocaleString()}
-                      </button>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link href={`/c/${client.token}`}>
-                        <a target="_blank" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
-                          View Dashboard <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+              {sortedClients.map((client) => (
+                <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
+                  <TableCell>
+                    <div className="font-medium" data-testid={`text-client-company-${client.id}`}>{client.company}</div>
+                    <div className="text-xs text-muted-foreground" data-testid={`text-client-name-${client.id}`}>{client.name}</div>
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Badge variant="outline" className={`${getStatusColor(client.status)} cursor-pointer`} data-testid={`badge-status-${client.id}`}>
+                          {getStatusLabel(client.status)}
+                        </Badge>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "active")} data-testid={`menu-status-active-${client.id}`}>
+                          <span className="text-green-500">● Active</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "paused")} data-testid={`menu-status-paused-${client.id}`}>
+                          <span className="text-yellow-500">● Paused</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "inactive")} data-testid={`menu-status-inactive-${client.id}`}>
+                          <span className="text-red-500">● Inactive</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                  <TableCell className="text-right font-mono" data-testid={`text-leads-${client.id}`}>{client.totalLeads}</TableCell>
+                  <TableCell className="text-right font-mono" data-testid={`text-volume-${client.id}`}>${client.totalVolume.toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <span className="text-sm">$</span>
+                      <Input 
+                        type="number" 
+                        value={parseFloat(client.adSpend)} 
+                        onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
+                        className="w-24 bg-background/50 text-right font-mono text-sm"
+                        data-testid={`input-adspend-${client.id}`}
+                      />
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <button 
+                      onClick={() => openResetDialog(client.id)}
+                      className="font-mono text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                      data-testid={`button-balance-${client.id}`}
+                    >
+                      ${parseFloat(client.balance).toLocaleString()}
+                    </button>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <a 
+                      href={`/c/${client.token}`} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors" 
+                      data-testid={`link-dashboard-${client.id}`}
+                    >
+                      View Dashboard <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </div>
@@ -283,8 +323,8 @@ export default function DashboardView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleResetBalance} className="bg-destructive hover:bg-destructive/90">
+            <AlertDialogCancel data-testid="button-cancel-reset">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetBalance} className="bg-destructive hover:bg-destructive/90" data-testid="button-confirm-reset">
               Reset Balance
             </AlertDialogAction>
           </AlertDialogFooter>

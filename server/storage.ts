@@ -75,7 +75,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async updateClientBalance(id: string, balance: string): Promise<void> {
-    await db.update(clients).set({ balance }).where(eq(clients.id, balance));
+    await db.update(clients).set({ balance }).where(eq(clients.id, id));
   }
 
   // Lead operations

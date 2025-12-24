@@ -1,5 +1,4 @@
 import { useRoute } from "wouter";
-import { mockClients, mockLeads } from "@/lib/mock-data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -33,7 +32,10 @@ import {
 } from "@/components/ui/dialog";
 import { ShieldAlert, Gift, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getClientByToken, getLeadsByClientId, getLeadMetadataByClientId, upsertLeadMetadata } from "@/lib/api";
+import type { Lead, LeadMetadata } from "@shared/schema";
 
 type FollowUpStatus = "none" | "closed" | "meeting_set" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "follow_up_4" | "follow_up_5" | "follow_up_6" | "follow_up_7";
 
@@ -51,68 +53,63 @@ const followUpOptions: { value: FollowUpStatus; label: string; color: string }[]
 
 export default function ClientView() {
   const [, params] = useRoute("/c/:token");
-  const token = params?.token;
+  const token = params?.token || "";
+  const queryClient = useQueryClient();
 
-  // Initialize states from localStorage
-  const getStorageKey = (key: string) => `client_${token}_${key}`;
-
-  const [usedCredits, setUsedCredits] = useState<number>(() => {
-    if (typeof window === "undefined") return 0;
-    const saved = localStorage.getItem(getStorageKey("usedCredits"));
-    return saved ? parseInt(saved) : 0;
-  });
-
-  const [creditedLeads, setCreditedLeads] = useState<Set<string>>(() => {
-    if (typeof window === "undefined") return new Set();
-    const saved = localStorage.getItem(getStorageKey("creditedLeads"));
-    return new Set(saved ? JSON.parse(saved) : []);
-  });
-
-  const [followUpStatuses, setFollowUpStatuses] = useState<Record<string, FollowUpStatus>>(() => {
-    if (typeof window === "undefined") return {};
-    const saved = localStorage.getItem(getStorageKey("followUpStatuses"));
-    return saved ? JSON.parse(saved) : {};
-  });
-
-  const [leadNotes, setLeadNotes] = useState<Record<string, string>>(() => {
-    if (typeof window === "undefined") return {};
-    const saved = localStorage.getItem(getStorageKey("leadNotes"));
-    return saved ? JSON.parse(saved) : {};
-  });
-
-  const [creditDialogOpen, setCrediorDialogOpen] = useState(false);
+  const [creditDialogOpen, setCreditDialogOpen] = useState(false);
   const [selectLeadDialogOpen, setSelectLeadDialogOpen] = useState(false);
   const [selectedLeadForTracker, setSelectedLeadForTracker] = useState<string | null>(null);
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
 
-  // Save to localStorage whenever states change
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem(getStorageKey("usedCredits"), usedCredits.toString());
-    }
-  }, [usedCredits, token, getStorageKey]);
+  // Fetch client by token
+  const { data: client, isLoading: clientLoading } = useQuery({
+    queryKey: ["client", token],
+    queryFn: () => getClientByToken(token),
+    enabled: !!token,
+  });
 
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem(getStorageKey("creditedLeads"), JSON.stringify(Array.from(creditedLeads)));
-    }
-  }, [creditedLeads, token, getStorageKey]);
+  // Fetch client leads
+  const { data: clientLeads = [], isLoading: leadsLoading } = useQuery({
+    queryKey: ["leads", client?.id],
+    queryFn: () => getLeadsByClientId(client!.id),
+    enabled: !!client?.id,
+  });
 
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem(getStorageKey("followUpStatuses"), JSON.stringify(followUpStatuses));
-    }
-  }, [followUpStatuses, token, getStorageKey]);
+  // Fetch lead metadata (follow-up statuses, notes, credited leads)
+  const { data: leadMetadataList = [] } = useQuery({
+    queryKey: ["leadMetadata", client?.id],
+    queryFn: () => getLeadMetadataByClientId(client!.id),
+    enabled: !!client?.id,
+  });
 
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem(getStorageKey("leadNotes"), JSON.stringify(leadNotes));
-    }
-  }, [leadNotes, token, getStorageKey]);
-  
-  const client = mockClients.find(c => c.token === token);
-  
+  // Create metadata lookup maps
+  const metadataMap = leadMetadataList.reduce((acc, meta) => {
+    acc[meta.leadId] = meta;
+    return acc;
+  }, {} as Record<string, LeadMetadata>);
+
+  const creditedLeads = new Set(leadMetadataList.filter(m => m.isCredited).map(m => m.leadId));
+  const usedCredits = creditedLeads.size;
+
+  // Mutation for upserting lead metadata
+  const updateMetadataMutation = useMutation({
+    mutationFn: upsertLeadMetadata,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["leadMetadata", client?.id] });
+    },
+  });
+
+  if (clientLoading) {
+    return (
+      <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
+        <div className="text-center">
+          <p className="text-gray-400">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   if (!client) {
     return (
       <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
@@ -125,43 +122,57 @@ export default function ClientView() {
     );
   }
 
-  const clientLeads = mockLeads.filter(l => l.clientId === client.id).sort((a, b) => 
-    new Date(b.date).getTime() - new Date(a.date).getTime()
-  );
-
   const leadCredits = Math.floor(clientLeads.length / 10);
   const availableCredits = leadCredits - usedCredits;
 
   const handleUseCredit = () => {
-    setCrediorDialogOpen(false);
+    setCreditDialogOpen(false);
     setSelectLeadDialogOpen(true);
   };
 
   const handleSelectLead = (leadId: string) => {
-    setCreditedLeads(prev => new Set(Array.from(prev).concat([leadId])));
-    setUsedCredits(prev => prev + 1);
+    if (!client) return;
+    updateMetadataMutation.mutate({
+      leadId,
+      clientId: client.id,
+      isCredited: true,
+      followUpStatus: metadataMap[leadId]?.followUpStatus || "none",
+      notes: metadataMap[leadId]?.notes || "",
+    });
     setSelectLeadDialogOpen(false);
   };
 
   const handleOpenTracker = (leadId: string) => {
     setSelectedLeadForTracker(leadId);
-    setNoteText(leadNotes[leadId] || "");
+    setNoteText(metadataMap[leadId]?.notes || "");
     setTrackerDialogOpen(true);
   };
 
   const handleSaveNotes = () => {
-    if (selectedLeadForTracker) {
-      setLeadNotes(prev => ({ ...prev, [selectedLeadForTracker]: noteText }));
+    if (selectedLeadForTracker && client) {
+      updateMetadataMutation.mutate({
+        leadId: selectedLeadForTracker,
+        clientId: client.id,
+        followUpStatus: metadataMap[selectedLeadForTracker]?.followUpStatus || "none",
+        notes: noteText,
+        isCredited: metadataMap[selectedLeadForTracker]?.isCredited || false,
+      });
     }
   };
 
   const handleStatusChange = (status: FollowUpStatus) => {
-    if (selectedLeadForTracker) {
-      setFollowUpStatuses(prev => ({ ...prev, [selectedLeadForTracker]: status }));
+    if (selectedLeadForTracker && client) {
+      updateMetadataMutation.mutate({
+        leadId: selectedLeadForTracker,
+        clientId: client.id,
+        followUpStatus: status,
+        notes: metadataMap[selectedLeadForTracker]?.notes || "",
+        isCredited: metadataMap[selectedLeadForTracker]?.isCredited || false,
+      });
     }
   };
 
-  const getStatusBadge = (status: FollowUpStatus | undefined) => {
+  const getStatusBadge = (status: string | undefined) => {
     if (!status || status === "none") return <span className="text-xs text-muted-foreground">No status</span>;
     const option = followUpOptions.find(opt => opt.value === status);
     if (!option) return null;
@@ -173,14 +184,15 @@ export default function ClientView() {
   };
 
   const selectedLead = clientLeads.find(l => l.id === selectedLeadForTracker);
+  const disputedCount = clientLeads.filter(l => l.status === "disputed").length;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       <header className="border-b border-border bg-card/50 backdrop-blur-md sticky top-0 z-10">
         <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
           <div>
-            <h1 className="text-xl font-bold tracking-tight">{client.company}</h1>
-            <p className="text-xs text-muted-foreground font-mono">ID: {client.id} • LIVE REPORT</p>
+            <h1 className="text-xl font-bold tracking-tight" data-testid="text-client-company">{client.company}</h1>
+            <p className="text-xs text-muted-foreground font-mono" data-testid="text-client-id">ID: {client.id} • LIVE REPORT</p>
           </div>
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
@@ -197,7 +209,7 @@ export default function ClientView() {
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Total Leads</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">{clientLeads.length}</div>
+              <div className="text-3xl font-bold" data-testid="text-total-leads">{clientLeads.length}</div>
             </CardContent>
           </Card>
           <Card className="bg-card border-border">
@@ -205,7 +217,7 @@ export default function ClientView() {
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Credits</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-blue-400 flex items-center gap-2">
+              <div className="text-3xl font-bold text-blue-400 flex items-center gap-2" data-testid="text-lead-credits">
                 {availableCredits}
                 {availableCredits > 0 && <Gift className="w-5 h-5" />}
               </div>
@@ -217,20 +229,20 @@ export default function ClientView() {
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Valid Rate</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-green-400">
+              <div className="text-3xl font-bold text-green-400" data-testid="text-valid-rate">
                 {clientLeads.length > 0 ? 
-                  Math.round(((clientLeads.length - client.disputedLeads) / clientLeads.length) * 100) 
+                  Math.round(((clientLeads.length - disputedCount) / clientLeads.length) * 100) 
                   : 0}%
               </div>
             </CardContent>
           </Card>
-           <Card className="bg-card border-border">
+          <Card className="bg-card border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Last 24h</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold">
-                 {clientLeads.filter(l => new Date(l.date).getTime() > Date.now() - 86400000).length}
+              <div className="text-3xl font-bold" data-testid="text-last-24h">
+                {clientLeads.filter(l => new Date(l.date).getTime() > Date.now() - 86400000).length}
               </div>
             </CardContent>
           </Card>
@@ -244,8 +256,9 @@ export default function ClientView() {
               <p className="text-sm text-muted-foreground mt-1">Replace a lead at no cost with your Ghost Media lead credit.</p>
             </div>
             <Button 
-              onClick={() => setCrediorDialogOpen(true)}
+              onClick={() => setCreditDialogOpen(true)}
               className="bg-blue-600 hover:bg-blue-700"
+              data-testid="button-use-credit"
             >
               Use Lead Credit
             </Button>
@@ -271,44 +284,44 @@ export default function ClientView() {
               </TableHeader>
               <TableBody>
                 {clientLeads.map((lead) => (
-                  <TableRow key={lead.id}>
-                    <TableCell className="font-mono text-xs text-muted-foreground">
-                      {format(parseISO(lead.date), "MMM d, HH:mm")}
+                  <TableRow key={lead.id} data-testid={`row-lead-${lead.id}`}>
+                    <TableCell className="font-mono text-xs text-muted-foreground" data-testid={`text-lead-date-${lead.id}`}>
+                      {format(new Date(lead.date), "MMM d, HH:mm")}
                     </TableCell>
-                    <TableCell className="font-medium">{lead.name}</TableCell>
-                    <TableCell>{lead.phone}</TableCell>
-                    <TableCell>{lead.service}</TableCell>
+                    <TableCell className="font-medium" data-testid={`text-lead-name-${lead.id}`}>{lead.name}</TableCell>
+                    <TableCell data-testid={`text-lead-phone-${lead.id}`}>{lead.phone}</TableCell>
+                    <TableCell data-testid={`text-lead-service-${lead.id}`}>{lead.service}</TableCell>
                     <TableCell>
                       {creditedLeads.has(lead.id) ? (
-                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600">Credited Lead</Badge>
+                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600" data-testid={`badge-credited-${lead.id}`}>Credited Lead</Badge>
                       ) : lead.status === "disputed" ? (
-                        <Badge variant="destructive" className="h-5 text-[10px] px-2">Disputed</Badge>
+                        <Badge variant="destructive" className="h-5 text-[10px] px-2" data-testid={`badge-disputed-${lead.id}`}>Disputed</Badge>
                       ) : (
-                        <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10">Delivered</Badge>
+                        <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10" data-testid={`badge-delivered-${lead.id}`}>Delivered</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex flex-col gap-2">
-                        {/* Tracker Status */}
                         <button 
                           onClick={() => handleOpenTracker(lead.id)}
                           className="text-xs text-primary hover:text-primary/80 transition-colors inline-block"
+                          data-testid={`button-status-${lead.id}`}
                         >
-                          {followUpStatuses[lead.id] ? (
-                            <div>{getStatusBadge(followUpStatuses[lead.id])}</div>
+                          {metadataMap[lead.id]?.followUpStatus ? (
+                            <div>{getStatusBadge(metadataMap[lead.id].followUpStatus)}</div>
                           ) : (
                             <span className="text-muted-foreground hover:text-foreground">+ Status</span>
                           )}
                         </button>
 
-                        {/* Notes Preview */}
                         <button 
                           onClick={() => handleOpenTracker(lead.id)}
                           className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors line-clamp-2 relative"
+                          data-testid={`button-notes-${lead.id}`}
                         >
-                          {leadNotes[lead.id] ? (
+                          {metadataMap[lead.id]?.notes ? (
                             <span className="relative block">
-                              {leadNotes[lead.id]}
+                              {metadataMap[lead.id].notes}
                               <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent pointer-events-none" />
                             </span>
                           ) : (
@@ -333,7 +346,7 @@ export default function ClientView() {
       </main>
 
       {/* Use Credit Confirmation Dialog */}
-      <AlertDialog open={creditDialogOpen} onOpenChange={setCrediorDialogOpen}>
+      <AlertDialog open={creditDialogOpen} onOpenChange={setCreditDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Use Lead Credit</AlertDialogTitle>
@@ -345,8 +358,8 @@ export default function ClientView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleUseCredit} className="bg-blue-600 hover:bg-blue-700">
+            <AlertDialogCancel data-testid="button-cancel-credit">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUseCredit} className="bg-blue-600 hover:bg-blue-700" data-testid="button-confirm-credit">
               Continue
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -355,101 +368,88 @@ export default function ClientView() {
 
       {/* Select Lead Dialog */}
       <Dialog open={selectLeadDialogOpen} onOpenChange={setSelectLeadDialogOpen}>
-        <DialogContent className="max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Select a Lead to Credit</DialogTitle>
+            <DialogTitle>Select Lead to Credit</DialogTitle>
             <DialogDescription>
-              Choose which lead you would like to use your lead credit on. This lead will be marked as "Credited Lead".
+              Choose which lead you'd like to replace with your Ghost Media lead credit.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            {clientLeads.map((lead) => (
+            {clientLeads.filter(l => !creditedLeads.has(l.id)).map((lead) => (
               <button
                 key={lead.id}
                 onClick={() => handleSelectLead(lead.id)}
-                className="w-full text-left p-3 rounded-md border border-border hover:bg-accent/50 transition-colors"
+                className="w-full p-4 border border-border rounded-lg hover:bg-muted/50 transition-colors text-left"
+                data-testid={`button-select-lead-${lead.id}`}
               >
-                <div className="font-medium">{lead.name}</div>
-                <div className="text-sm text-muted-foreground">
-                  {lead.phone} • {lead.service} • {format(parseISO(lead.date), "MMM d, yyyy")}
+                <div className="flex justify-between items-start">
+                  <div>
+                    <div className="font-medium">{lead.name}</div>
+                    <div className="text-sm text-muted-foreground">{lead.phone} • {lead.service}</div>
+                    <div className="text-xs text-muted-foreground font-mono mt-1">
+                      {format(new Date(lead.date), "MMM d, yyyy 'at' HH:mm")}
+                    </div>
+                  </div>
+                  {lead.status === "disputed" && (
+                    <Badge variant="destructive" className="text-[10px] px-2">Disputed</Badge>
+                  )}
                 </div>
               </button>
             ))}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSelectLeadDialogOpen(false)}>
-              Cancel
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Follow Up Tracker Dialog */}
+      {/* Follow-Up Tracker Dialog */}
       <Dialog open={trackerDialogOpen} onOpenChange={setTrackerDialogOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Follow Up Tracker - {selectedLead?.name}</DialogTitle>
+            <DialogTitle>Follow-Up Tracker</DialogTitle>
             <DialogDescription>
-              Select a follow-up status for this lead and add notes.
-            </DialogDescription>
-          </DialogHeader>
-          
-          <div className="grid grid-cols-2 gap-6 py-4">
-            {/* Left: Follow Up Status Buttons */}
-            <div>
-              <h4 className="text-sm font-semibold mb-3">Follow Up Status</h4>
-              <div className="space-y-2">
-                {followUpOptions.map((option) => (
-                  <button
-                    key={option.value}
-                    onClick={() => handleStatusChange(option.value)}
-                    className={`w-full px-4 py-2 rounded-md text-sm font-medium transition-colors ${
-                      followUpStatuses[selectedLeadForTracker || ""] === option.value
-                        ? option.color + " text-white"
-                        : `border border-border hover:bg-accent/50`
-                    }`}
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-
-              {/* Current Status Display */}
-              {followUpStatuses[selectedLeadForTracker || ""] && (
-                <div className="p-3 bg-accent/30 rounded-md border border-border mt-4">
-                  <p className="text-xs text-muted-foreground">Current Status</p>
-                  <div className="mt-2">
-                    {getStatusBadge(followUpStatuses[selectedLeadForTracker || ""])}
-                  </div>
+              {selectedLead && (
+                <div className="mt-2">
+                  <div className="font-medium text-foreground">{selectedLead.name}</div>
+                  <div className="text-sm">{selectedLead.phone} • {selectedLead.service}</div>
                 </div>
               )}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Follow-Up Status</label>
+              <div className="grid grid-cols-3 gap-2">
+                {followUpOptions.map((option) => (
+                  <Button
+                    key={option.value}
+                    onClick={() => handleStatusChange(option.value)}
+                    className={`${option.color} text-white text-xs`}
+                    variant={metadataMap[selectedLeadForTracker || ""]?.followUpStatus === option.value ? "default" : "outline"}
+                    data-testid={`button-followup-${option.value}`}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
             </div>
 
-            {/* Right: Notes Section */}
             <div>
-              <h4 className="text-sm font-semibold mb-2">Notes</h4>
-              <Textarea
-                placeholder="Add notes about this lead..."
+              <label className="text-sm font-medium mb-2 block">Notes</label>
+              <Textarea 
+                placeholder="Add notes about this lead..." 
+                className="min-h-[120px]"
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
-                className="min-h-[320px] bg-background/50"
+                onBlur={handleSaveNotes}
+                data-testid="textarea-lead-notes"
               />
-              <p className="text-xs text-muted-foreground mt-2">
-                {noteText.length} characters
-              </p>
+              <p className="text-xs text-muted-foreground mt-1">Notes save automatically</p>
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setTrackerDialogOpen(false)}>
-              Close
-            </Button>
-            <Button onClick={() => {
-              handleSaveNotes();
-              setTrackerDialogOpen(false);
-            }} className="bg-primary hover:bg-primary/90">
-              Save Notes & Status
-            </Button>
+          <DialogFooter>
+            <Button onClick={() => setTrackerDialogOpen(false)} data-testid="button-close-tracker">Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
