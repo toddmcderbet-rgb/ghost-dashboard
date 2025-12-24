@@ -1,8 +1,27 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertClientSubmissionSchema } from "@shared/schema";
+import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema } from "@shared/schema";
 import { z } from "zod";
+
+async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
+  try {
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    
+    if (response.ok) {
+      await storage.updateFormSubmissionWebhookStatus(submissionId, "sent");
+    } else {
+      await storage.updateFormSubmissionWebhookStatus(submissionId, "failed");
+    }
+  } catch (error) {
+    await storage.updateFormSubmissionWebhookStatus(submissionId, "failed");
+    console.error("Webhook send failed:", error);
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
@@ -182,16 +201,159 @@ export async function registerRoutes(
     }
   });
 
+  app.get("/api/forms/:id", async (req, res) => {
+    try {
+      const form = await storage.getFormById(req.params.id);
+      if (!form) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch form" });
+    }
+  });
+
+  app.get("/api/forms/slug/:slug", async (req, res) => {
+    try {
+      const form = await storage.getFormBySlug(req.params.slug);
+      if (!form) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+      await storage.incrementFormVisits(form.id);
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch form" });
+    }
+  });
+
   app.post("/api/forms", async (req, res) => {
     try {
       const validatedData = insertFormSchema.parse(req.body);
       const form = await storage.createForm(validatedData);
+      
+      const defaultElements = [
+        { formId: form.id, elementType: "full_name", label: "Name", placeholder: "First Name & Last Name", isRequired: true, position: 0 },
+        { formId: form.id, elementType: "phone", label: "Phone", placeholder: "Phone", helpText: "We'll only contact you about your quote. No spam.", isRequired: true, position: 1 },
+      ];
+      
+      for (const element of defaultElements) {
+        await storage.createFormElement(element);
+      }
+      
       res.status(201).json(form);
     } catch (error) {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: "Invalid form data", details: error.errors });
       }
       res.status(500).json({ error: "Failed to create form" });
+    }
+  });
+
+  app.put("/api/forms/:id", async (req, res) => {
+    try {
+      const form = await storage.updateForm(req.params.id, req.body);
+      res.json(form);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update form" });
+    }
+  });
+
+  app.delete("/api/forms/:id", async (req, res) => {
+    try {
+      await storage.deleteForm(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete form" });
+    }
+  });
+
+  // Form elements operations
+  app.get("/api/forms/:formId/elements", async (req, res) => {
+    try {
+      const elements = await storage.getFormElements(req.params.formId);
+      res.json(elements);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch form elements" });
+    }
+  });
+
+  app.post("/api/forms/:formId/elements", async (req, res) => {
+    try {
+      const elementData = { ...req.body, formId: req.params.formId };
+      const element = await storage.createFormElement(elementData);
+      res.status(201).json(element);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create form element" });
+    }
+  });
+
+  app.put("/api/forms/:formId/elements/:elementId", async (req, res) => {
+    try {
+      const element = await storage.updateFormElement(req.params.elementId, req.body);
+      res.json(element);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update form element" });
+    }
+  });
+
+  app.delete("/api/forms/:formId/elements/:elementId", async (req, res) => {
+    try {
+      await storage.deleteFormElement(req.params.elementId);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete form element" });
+    }
+  });
+
+  app.post("/api/forms/:formId/elements/reorder", async (req, res) => {
+    try {
+      const { elementIds } = req.body;
+      await storage.reorderFormElements(req.params.formId, elementIds);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to reorder elements" });
+    }
+  });
+
+  // Form submissions (public endpoint)
+  app.post("/api/forms/:formId/submit", async (req, res) => {
+    try {
+      const form = await storage.getFormById(req.params.formId);
+      if (!form) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      const submission = await storage.createFormSubmission({
+        formId: form.id,
+        data: JSON.stringify(req.body),
+        webhookStatus: "pending",
+      });
+
+      await storage.incrementFormSubmissions(form.id);
+
+      if (form.webhookUrl) {
+        sendWebhook(form.webhookUrl, {
+          formId: form.id,
+          formName: form.name,
+          submissionId: submission.id,
+          submittedAt: submission.createdAt,
+          data: req.body,
+        }, submission.id);
+      }
+
+      res.status(201).json({ 
+        success: true, 
+        submissionId: submission.id,
+        thankYou: {
+          headline: form.thankYouHeadline,
+          message: form.thankYouMessage,
+          buttonText: form.thankYouButtonText,
+          buttonUrl: form.thankYouButtonUrl,
+          trackingCode: form.trackingCode,
+        }
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to submit form" });
     }
   });
 

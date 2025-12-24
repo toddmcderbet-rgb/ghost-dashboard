@@ -4,20 +4,26 @@ import {
   leads, 
   leadMetadata, 
   forms,
+  formElements,
+  formSubmissions,
   clientSubmissions,
   type Client, 
   type Lead, 
   type LeadMetadata, 
   type Form,
+  type FormElement,
+  type FormSubmission,
   type ClientSubmission,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
   type InsertForm,
+  type InsertFormElement,
+  type InsertFormSubmission,
   type InsertClientSubmission
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, desc, sql } from "drizzle-orm";
+import { eq, and, desc, sql, asc } from "drizzle-orm";
 
 export interface IStorage {
   // Client operations
@@ -45,7 +51,23 @@ export interface IStorage {
   // Form operations
   getAllForms(): Promise<Form[]>;
   getFormById(id: string): Promise<Form | undefined>;
+  getFormBySlug(slug: string): Promise<Form | undefined>;
   createForm(form: InsertForm): Promise<Form>;
+  updateForm(id: string, form: Partial<InsertForm>): Promise<Form>;
+  deleteForm(id: string): Promise<void>;
+
+  // Form element operations
+  getFormElements(formId: string): Promise<FormElement[]>;
+  createFormElement(element: InsertFormElement): Promise<FormElement>;
+  updateFormElement(id: string, element: Partial<InsertFormElement>): Promise<FormElement>;
+  deleteFormElement(id: string): Promise<void>;
+  reorderFormElements(formId: string, elementIds: string[]): Promise<void>;
+
+  // Form submission operations
+  createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission>;
+  updateFormSubmissionWebhookStatus(id: string, status: string): Promise<void>;
+  incrementFormVisits(formId: string): Promise<void>;
+  incrementFormSubmissions(formId: string): Promise<void>;
 
   // Client submission operations
   getAllClientSubmissions(): Promise<ClientSubmission[]>;
@@ -153,7 +175,7 @@ export class DatabaseStorage implements IStorage {
 
   // Form operations
   async getAllForms(): Promise<Form[]> {
-    return await db.select().from(forms);
+    return await db.select().from(forms).orderBy(desc(forms.createdAt));
   }
 
   async getFormById(id: string): Promise<Form | undefined> {
@@ -161,9 +183,82 @@ export class DatabaseStorage implements IStorage {
     return form || undefined;
   }
 
+  async getFormBySlug(slug: string): Promise<Form | undefined> {
+    const [form] = await db.select().from(forms).where(eq(forms.slug, slug));
+    return form || undefined;
+  }
+
   async createForm(insertForm: InsertForm): Promise<Form> {
     const [form] = await db.insert(forms).values(insertForm).returning();
     return form;
+  }
+
+  async updateForm(id: string, formData: Partial<InsertForm>): Promise<Form> {
+    const [form] = await db.update(forms)
+      .set({ ...formData, updatedAt: new Date() })
+      .where(eq(forms.id, id))
+      .returning();
+    return form;
+  }
+
+  async deleteForm(id: string): Promise<void> {
+    await db.delete(forms).where(eq(forms.id, id));
+  }
+
+  // Form element operations
+  async getFormElements(formId: string): Promise<FormElement[]> {
+    return await db.select().from(formElements)
+      .where(eq(formElements.formId, formId))
+      .orderBy(asc(formElements.position));
+  }
+
+  async createFormElement(element: InsertFormElement): Promise<FormElement> {
+    const [created] = await db.insert(formElements).values(element).returning();
+    return created;
+  }
+
+  async updateFormElement(id: string, element: Partial<InsertFormElement>): Promise<FormElement> {
+    const [updated] = await db.update(formElements)
+      .set(element)
+      .where(eq(formElements.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteFormElement(id: string): Promise<void> {
+    await db.delete(formElements).where(eq(formElements.id, id));
+  }
+
+  async reorderFormElements(formId: string, elementIds: string[]): Promise<void> {
+    for (let i = 0; i < elementIds.length; i++) {
+      await db.update(formElements)
+        .set({ position: i })
+        .where(and(eq(formElements.id, elementIds[i]), eq(formElements.formId, formId)));
+    }
+  }
+
+  // Form submission operations
+  async createFormSubmission(submission: InsertFormSubmission): Promise<FormSubmission> {
+    const [created] = await db.insert(formSubmissions).values(submission).returning();
+    return created;
+  }
+
+  async updateFormSubmissionWebhookStatus(id: string, status: string): Promise<void> {
+    await db.update(formSubmissions)
+      .set({ webhookStatus: status, webhookSentAt: new Date() })
+      .where(eq(formSubmissions.id, id));
+  }
+
+  async incrementFormVisits(formId: string): Promise<void> {
+    await db.update(forms)
+      .set({ visits: sql`${forms.visits} + 1` })
+      .where(eq(forms.id, formId));
+  }
+
+  async incrementFormSubmissions(formId: string): Promise<void> {
+    await db.update(forms)
+      .set({ submissions: sql`${forms.submissions} + 1` })
+      .where(eq(forms.id, formId));
   }
 
   // Client submission operations
