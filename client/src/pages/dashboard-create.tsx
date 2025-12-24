@@ -4,11 +4,53 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { mockForms } from "@/lib/mock-data";
-import { Plus, Copy, Settings, ArrowRight } from "lucide-react";
-import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Table, 
+  TableBody, 
+  TableCell, 
+  TableHead, 
+  TableHeader, 
+  TableRow 
+} from "@/components/ui/table";
+import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus } from "@/lib/api";
+import { format } from "date-fns";
 
 export default function DashboardCreate() {
+  const queryClient = useQueryClient();
+
+  const { data: submissions = [] } = useQuery({
+    queryKey: ["clientSubmissions"],
+    queryFn: getAllClientSubmissions,
+  });
+
+  const { data: forms = [] } = useQuery({
+    queryKey: ["forms"],
+    queryFn: getAllForms,
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => updateClientSubmissionStatus(id, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clientSubmissions"] });
+    },
+  });
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20"><Clock className="w-3 h-3 mr-1" /> Pending</Badge>;
+      case "approved":
+        return <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20"><CheckCircle2 className="w-3 h-3 mr-1" /> Approved</Badge>;
+      case "rejected":
+        return <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20"><XCircle className="w-3 h-3 mr-1" /> Rejected</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
@@ -19,40 +61,128 @@ export default function DashboardCreate() {
 
         <Tabs defaultValue="clients" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="clients">Client Onboarding</TabsTrigger>
-            <TabsTrigger value="forms">Form Builder</TabsTrigger>
+            <TabsTrigger value="clients" data-testid="tab-clients">
+              Client Onboarding
+              {submissions.filter(s => s.status === "pending").length > 0 && (
+                <span className="ml-2 bg-primary text-primary-foreground text-xs px-2 py-0.5 rounded-full">
+                  {submissions.filter(s => s.status === "pending").length}
+                </span>
+              )}
+            </TabsTrigger>
+            <TabsTrigger value="forms" data-testid="tab-forms">Form Builder</TabsTrigger>
           </TabsList>
 
           <TabsContent value="clients" className="space-y-4">
+            {/* Onboarding Form Link */}
+            <Card className="bg-primary/5 border-primary/20">
+              <CardContent className="pt-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold">Client Onboarding Form</h3>
+                    <p className="text-sm text-muted-foreground">Share this link with new clients to complete their onboarding</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <code className="text-xs bg-background/50 px-3 py-1 rounded font-mono">/f/client-onboarding</code>
+                    <a href="/f/client-onboarding" target="_blank" rel="noopener noreferrer">
+                      <Button size="sm" variant="outline" data-testid="button-view-onboarding-form">
+                        <ExternalLink className="w-3 h-3 mr-2" /> Preview
+                      </Button>
+                    </a>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Submissions List */}
             <Card>
               <CardHeader>
-                <CardTitle>Add New Client</CardTitle>
-                <CardDescription>Create a new client profile and generate their secure dashboard token.</CardDescription>
+                <CardTitle className="flex items-center gap-2">
+                  <User className="w-5 h-5" />
+                  Client Applications
+                </CardTitle>
+                <CardDescription>Review and manage incoming client onboarding submissions.</CardDescription>
               </CardHeader>
               <CardContent>
-                <form className="space-y-4 max-w-lg">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="firstName">First name</Label>
-                      <Input id="firstName" placeholder="Alex" />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="lastName">Last name</Label>
-                      <Input id="lastName" placeholder="Doe" />
-                    </div>
+                {submissions.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <User className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                    <p>No client applications yet.</p>
+                    <p className="text-sm mt-1">Share the onboarding form link with potential clients.</p>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="company">Company Name</Label>
-                    <Input id="company" placeholder="Acme Roofing Co." />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" placeholder="alex@example.com" />
-                  </div>
-                  <Button className="w-full">
-                    <Plus className="mr-2 h-4 w-4" /> Create Client Profile
-                  </Button>
-                </form>
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Name</TableHead>
+                        <TableHead>Contact</TableHead>
+                        <TableHead>Location</TableHead>
+                        <TableHead>Services</TableHead>
+                        <TableHead>Status</TableHead>
+                        <TableHead>Date</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {submissions.map((submission) => (
+                        <TableRow key={submission.id} data-testid={`row-submission-${submission.id}`}>
+                          <TableCell>
+                            <div className="font-medium" data-testid={`text-submission-name-${submission.id}`}>{submission.name}</div>
+                            {submission.companyWebsite && (
+                              <div className="text-xs text-muted-foreground">{submission.companyWebsite}</div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm">{submission.phone}</div>
+                            <div className="text-xs text-muted-foreground">{submission.email}</div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm max-w-[150px] truncate" title={submission.centralAddress}>
+                              {submission.centralAddress}
+                            </div>
+                            <div className="text-xs text-muted-foreground">{submission.radius} mi radius</div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-sm max-w-[150px] truncate" title={submission.services}>
+                              {submission.services}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {getStatusBadge(submission.status)}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {format(new Date(submission.createdAt), "MMM d, yyyy")}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              {submission.status === "pending" && (
+                                <>
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline"
+                                    className="text-green-500 border-green-500/20 hover:bg-green-500/10"
+                                    onClick={() => updateStatusMutation.mutate({ id: submission.id, status: "approved" })}
+                                    data-testid={`button-approve-${submission.id}`}
+                                  >
+                                    <CheckCircle2 className="w-3 h-3 mr-1" /> Approve
+                                  </Button>
+                                  <Button 
+                                    size="sm" 
+                                    variant="outline"
+                                    className="text-red-500 border-red-500/20 hover:bg-red-500/10"
+                                    onClick={() => updateStatusMutation.mutate({ id: submission.id, status: "rejected" })}
+                                    data-testid={`button-reject-${submission.id}`}
+                                  >
+                                    <XCircle className="w-3 h-3 mr-1" /> Reject
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
@@ -60,22 +190,20 @@ export default function DashboardCreate() {
           <TabsContent value="forms" className="space-y-4">
             <div className="flex justify-between items-center mb-4">
                <h3 className="text-lg font-semibold">Active Forms</h3>
-               <Button>
+               <Button data-testid="button-new-form">
                  <Plus className="mr-2 h-4 w-4" /> New Form
                </Button>
             </div>
             
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {mockForms.map((form) => (
+              {forms.map((form) => (
                 <Card key={form.id} className="border-border hover:border-primary/50 transition-colors cursor-pointer group">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base flex justify-between items-start">
                       {form.name}
-                      <Link href={`/f/${form.slug}`}>
-                        <a target="_blank" className="text-muted-foreground hover:text-primary">
-                          <ExternalLinkIcon className="h-4 w-4" />
-                        </a>
-                      </Link>
+                      <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
                     </CardTitle>
                     <CardDescription className="font-mono text-xs text-primary/80">
                       /f/{form.slug}
@@ -91,10 +219,10 @@ export default function DashboardCreate() {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" className="w-full">
+                      <Button variant="secondary" size="sm" className="w-full" data-testid={`button-edit-form-${form.id}`}>
                         <Settings className="w-3 h-3 mr-2" /> Edit
                       </Button>
-                      <Button variant="outline" size="sm" className="w-full">
+                      <Button variant="outline" size="sm" className="w-full" data-testid={`button-copy-link-${form.id}`}>
                         <Copy className="w-3 h-3 mr-2" /> Link
                       </Button>
                     </div>
@@ -116,26 +244,5 @@ export default function DashboardCreate() {
         </Tabs>
       </div>
     </DashboardLayout>
-  );
-}
-
-function ExternalLinkIcon({ className }: { className?: string }) {
-  return (
-    <svg 
-      xmlns="http://www.w3.org/2000/svg" 
-      width="24" 
-      height="24" 
-      viewBox="0 0 24 24" 
-      fill="none" 
-      stroke="currentColor" 
-      strokeWidth="2" 
-      strokeLinecap="round" 
-      strokeLinejoin="round" 
-      className={className}
-    >
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
-      <polyline points="15 3 21 3 21 9"></polyline>
-      <line x1="10" y1="14" x2="21" y2="3"></line>
-    </svg>
   );
 }

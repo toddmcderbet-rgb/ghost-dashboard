@@ -90,3 +90,24 @@ export const forms = pgTable("forms", {
 export const insertFormSchema = createInsertSchema(forms).omit({ id: true });
 export type InsertForm = z.infer<typeof insertFormSchema>;
 export type Form = typeof forms.$inferSelect;
+
+// Client Onboarding Submissions table
+export const clientSubmissions = pgTable("client_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  companyWebsite: text("company_website"),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  centralAddress: text("central_address").notNull(),
+  radius: integer("radius").notNull(),
+  services: text("services").notNull(),
+  additionalNotes: text("additional_notes"),
+  signatureText: text("signature_text").notNull(),
+  smsConsent: boolean("sms_consent").notNull().default(false),
+  status: varchar("status", { length: 20 }).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertClientSubmissionSchema = createInsertSchema(clientSubmissions).omit({ id: true, createdAt: true });
+export type InsertClientSubmission = z.infer<typeof insertClientSubmissionSchema>;
+export type ClientSubmission = typeof clientSubmissions.$inferSelect;

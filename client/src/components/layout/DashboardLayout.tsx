@@ -37,16 +37,18 @@ export function Sidebar({ className }: SidebarProps) {
         {navItems.map((item) => {
           const isActive = location === item.href;
           return (
-            <Link key={item.href} href={item.href}>
-              <a className={cn(
+            <Link 
+              key={item.href} 
+              href={item.href}
+              className={cn(
                 "flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium transition-all duration-200",
                 isActive 
                   ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-sm border border-sidebar-border/50" 
                   : "text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
-              )}>
-                <item.icon className="w-4 h-4" />
-                {item.label}
-              </a>
+              )}
+            >
+              <item.icon className="w-4 h-4" />
+              {item.label}
             </Link>
           );
         })}
@@ -68,11 +70,12 @@ export function Sidebar({ className }: SidebarProps) {
           </div>
         </div>
 
-        <Link href="/">
-          <a className="flex items-center gap-2 text-sm text-muted-foreground hover:text-destructive transition-colors px-2 py-1">
-            <LogOut className="w-4 h-4" />
-            Logout
-          </a>
+        <Link 
+          href="/"
+          className="flex items-center gap-2 text-sm text-muted-foreground hover:text-destructive transition-colors px-2 py-1"
+        >
+          <LogOut className="w-4 h-4" />
+          Logout
         </Link>
       </div>
     </div>

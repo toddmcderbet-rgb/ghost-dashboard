@@ -95,3 +95,40 @@ export async function getClientStats(clientId: string): Promise<{
   if (!response.ok) throw new Error("Failed to fetch client stats");
   return response.json();
 }
+
+// Client submissions operations
+export async function getAllClientSubmissions(): Promise<any[]> {
+  const response = await fetch(`${API_BASE}/client-submissions`);
+  if (!response.ok) throw new Error("Failed to fetch client submissions");
+  return response.json();
+}
+
+export async function createClientSubmission(submission: {
+  name: string;
+  companyWebsite?: string;
+  phone: string;
+  email: string;
+  centralAddress: string;
+  radius: number;
+  services: string;
+  additionalNotes?: string;
+  signatureText: string;
+  smsConsent: boolean;
+}): Promise<any> {
+  const response = await fetch(`${API_BASE}/client-submissions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(submission),
+  });
+  if (!response.ok) throw new Error("Failed to submit onboarding form");
+  return response.json();
+}
+
+export async function updateClientSubmissionStatus(id: string, status: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/client-submissions/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!response.ok) throw new Error("Failed to update submission status");
+}

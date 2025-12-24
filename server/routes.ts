@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema } from "@shared/schema";
+import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertClientSubmissionSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(
@@ -212,6 +212,42 @@ export async function registerRoutes(
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to calculate client stats" });
+    }
+  });
+
+  // Client submissions (onboarding form)
+  app.get("/api/client-submissions", async (_req, res) => {
+    try {
+      const submissions = await storage.getAllClientSubmissions();
+      res.json(submissions);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch client submissions" });
+    }
+  });
+
+  app.post("/api/client-submissions", async (req, res) => {
+    try {
+      const validatedData = insertClientSubmissionSchema.parse(req.body);
+      const submission = await storage.createClientSubmission(validatedData);
+      res.status(201).json(submission);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid submission data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create submission" });
+    }
+  });
+
+  app.patch("/api/client-submissions/:id/status", async (req, res) => {
+    try {
+      const { status } = req.body;
+      if (!status) {
+        return res.status(400).json({ error: "Status is required" });
+      }
+      await storage.updateClientSubmissionStatus(req.params.id, status);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update submission status" });
     }
   });
 

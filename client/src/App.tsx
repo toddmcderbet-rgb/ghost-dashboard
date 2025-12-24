@@ -11,6 +11,7 @@ import DashboardCreate from "@/pages/dashboard-create";
 import DashboardGrow from "@/pages/dashboard-grow";
 import ClientView from "@/pages/client-view";
 import PublicForm from "@/pages/public-form";
+import ClientOnboarding from "@/pages/client-onboarding";
 
 function Router() {
   return (
@@ -24,6 +25,9 @@ function Router() {
       
       {/* External Client Route */}
       <Route path="/c/:token" component={ClientView} />
+      
+      {/* Client Onboarding Form */}
+      <Route path="/f/client-onboarding" component={ClientOnboarding} />
       
       {/* Public Form Routes - handling wildcard manually in component or specifically here */}
       <Route path="/f/:slug" component={PublicForm} />

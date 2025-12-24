@@ -1,0 +1,388 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CheckCircle2, ArrowRight, ArrowLeft, Rocket } from "lucide-react";
+import { useMutation } from "@tanstack/react-query";
+import { createClientSubmission } from "@/lib/api";
+
+type FormStep = 1 | 2 | 3;
+
+export default function ClientOnboarding() {
+  const [, setLocation] = useLocation();
+  const [step, setStep] = useState<FormStep>(1);
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  
+  // Form state
+  const [formData, setFormData] = useState({
+    name: "",
+    companyWebsite: "",
+    phone: "",
+    email: "",
+    centralAddress: "",
+    radius: "",
+    services: "",
+    additionalNotes: "",
+    signatureText: "",
+    smsConsent: false,
+  });
+
+  const submitMutation = useMutation({
+    mutationFn: createClientSubmission,
+    onSuccess: () => {
+      setIsSubmitted(true);
+    },
+  });
+
+  const updateField = (field: string, value: string | boolean) => {
+    setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleNext = () => {
+    if (step < 3) setStep((step + 1) as FormStep);
+  };
+
+  const handleBack = () => {
+    if (step > 1) setStep((step - 1) as FormStep);
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitMutation.mutate({
+      name: formData.name,
+      companyWebsite: formData.companyWebsite || undefined,
+      phone: formData.phone,
+      email: formData.email,
+      centralAddress: formData.centralAddress,
+      radius: parseInt(formData.radius) || 30,
+      services: formData.services,
+      additionalNotes: formData.additionalNotes || undefined,
+      signatureText: formData.signatureText,
+      smsConsent: formData.smsConsent,
+    });
+  };
+
+  const isStep1Valid = formData.name && formData.phone && formData.email && formData.centralAddress && formData.radius && formData.services;
+  const isStep2Valid = formData.signatureText.trim().length > 0;
+
+  if (isSubmitted) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <div className="max-w-md w-full text-center space-y-4 animate-in fade-in zoom-in duration-500">
+          <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle2 className="w-8 h-8 text-green-500" />
+          </div>
+          <h1 className="text-3xl font-bold">Application Received!</h1>
+          <p className="text-muted-foreground">
+            Thank you for signing up with Ghost Media. We'll review your application and get in touch within 24-48 hours.
+          </p>
+          <div className="pt-4 p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
+            <p className="text-sm text-yellow-300">
+              <strong>Reminder:</strong> You'll be redirected to complete payment for your first lead order shortly.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-neutral-950 text-white py-8 px-4">
+      <div className="max-w-2xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <div className="flex items-center justify-center gap-2 mb-4">
+            <span className="text-2xl font-bold tracking-tight">GHOST MEDIA</span>
+          </div>
+          <p className="text-muted-foreground">Client Onboarding Form</p>
+        </div>
+
+        {/* Progress Indicator */}
+        <div className="flex items-center justify-center gap-2 mb-8">
+          {[1, 2, 3].map((s) => (
+            <div 
+              key={s} 
+              className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold border-2 transition-colors ${
+                s === step 
+                  ? "bg-primary border-primary text-primary-foreground" 
+                  : s < step 
+                    ? "bg-green-600 border-green-600 text-white" 
+                    : "border-muted-foreground/30 text-muted-foreground"
+              }`}
+            >
+              {s < step ? "✓" : s}
+            </div>
+          ))}
+        </div>
+
+        <Card className="bg-neutral-900 border-neutral-800">
+          <CardHeader>
+            <CardTitle className="text-xl">
+              {step === 1 && "Step 1: Business Details"}
+              {step === 2 && "Step 2: Sign & Activate"}
+              {step === 3 && "Step 3: Pay"}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmit}>
+              {/* Step 1: Business Details */}
+              {step === 1 && (
+                <div className="space-y-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="name">First & Last Name *</Label>
+                    <Input 
+                      id="name" 
+                      placeholder="First Name & Last Name" 
+                      value={formData.name}
+                      onChange={(e) => updateField("name", e.target.value)}
+                      required 
+                      className="bg-neutral-800 border-neutral-700"
+                      data-testid="input-name"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="website">Company Website</Label>
+                    <Input 
+                      id="website" 
+                      placeholder="Your Company Web URL goes here" 
+                      value={formData.companyWebsite}
+                      onChange={(e) => updateField("companyWebsite", e.target.value)}
+                      className="bg-neutral-800 border-neutral-700"
+                      data-testid="input-website"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone">Phone *</Label>
+                    <Input 
+                      id="phone" 
+                      type="tel" 
+                      placeholder="(555) 123-4567" 
+                      value={formData.phone}
+                      onChange={(e) => updateField("phone", e.target.value)}
+                      required 
+                      className="bg-neutral-800 border-neutral-700"
+                      data-testid="input-phone"
+                    />
+                    <p className="text-xs text-muted-foreground">We'll send you instant alerts when a lead reaches out</p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="email">Email *</Label>
+                    <Input 
+                      id="email" 
+                      type="email" 
+                      placeholder="Email" 
+                      value={formData.email}
+                      onChange={(e) => updateField("email", e.target.value)}
+                      required 
+                      className="bg-neutral-800 border-neutral-700"
+                      data-testid="input-email"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="address">Central Address (For Location Targeting) *</Label>
+                      <Input 
+                        id="address" 
+                        placeholder="Ex. 110 N. State St, Florida" 
+                        value={formData.centralAddress}
+                        onChange={(e) => updateField("centralAddress", e.target.value)}
+                        required 
+                        className="bg-neutral-800 border-neutral-700"
+                        data-testid="input-address"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="radius">Radius Of Targeting (In Miles | 30 Minimum) *</Label>
+                      <Input 
+                        id="radius" 
+                        type="number" 
+                        min="30"
+                        placeholder="Ex. 50" 
+                        value={formData.radius}
+                        onChange={(e) => updateField("radius", e.target.value)}
+                        required 
+                        className="bg-neutral-800 border-neutral-700"
+                        data-testid="input-radius"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="services">Please list ALL of your service offerings separated by a comma.</Label>
+                    <Textarea 
+                      id="services" 
+                      placeholder="Roofing, Siding, Gutters, etc." 
+                      value={formData.services}
+                      onChange={(e) => updateField("services", e.target.value)}
+                      className="bg-neutral-800 border-neutral-700 min-h-[100px]"
+                      data-testid="input-services"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="notes">Anything else we should know?</Label>
+                    <Textarea 
+                      id="notes" 
+                      placeholder="Additional information..." 
+                      value={formData.additionalNotes}
+                      onChange={(e) => updateField("additionalNotes", e.target.value)}
+                      className="bg-neutral-800 border-neutral-700 min-h-[100px]"
+                      data-testid="input-notes"
+                    />
+                  </div>
+
+                  <Button 
+                    type="button" 
+                    onClick={handleNext} 
+                    disabled={!isStep1Valid}
+                    className="w-full h-12"
+                    data-testid="button-next-step1"
+                  >
+                    Continue <ArrowRight className="ml-2 w-4 h-4" />
+                  </Button>
+                </div>
+              )}
+
+              {/* Step 2: Sign & Activate */}
+              {step === 2 && (
+                <div className="space-y-6">
+                  {/* Agreement Terms Card */}
+                  <div className="bg-neutral-950 rounded-lg p-6 border border-neutral-800">
+                    <div className="flex justify-between items-center mb-6">
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold">GHOST MEDIA</span>
+                      </div>
+                      <span className="text-muted-foreground">2025</span>
+                    </div>
+                    
+                    <h2 className="text-2xl font-bold mb-6">AGREEMENT TERMS<br/>FOR PAY PER LEAD</h2>
+                    
+                    <div className="grid md:grid-cols-2 gap-6 text-sm">
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">OVERVIEW</h3>
+                        <p className="text-muted-foreground text-xs">
+                          The following terms and conditions outline the agreement between the Client and Ghost Media regarding the lead generation services detailed in this proposal. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement ensures transparency, establishes clear expectations, and protects the interests of both parties.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ PAYMENT POLICY</h3>
+                        <p className="text-muted-foreground text-xs">
+                          <strong>A $95 one-lead order is required before the commencement of services. This includes 1 lead.</strong> After the initial lead is delivered, you will only be charged for performance-based results – <strong>$95 per qualified lead the lead will be send directly to you instantly via SMS.</strong> Other lead generation methods may be available, but pricing may vary based on channel and market rates.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ RIGHTS & OWNERSHIP</h3>
+                        <p className="text-muted-foreground text-xs">
+                          Ghost Media retains ownership of all creative assets, ad copy, content systems, and funnels <strong>it creates</strong>. Clients are granted usage rights for the purpose of running agreed-upon campaigns but may not resell, redistribute, or duplicate the systems outside of this agreement without written consent.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ LEAD BILLING STRUCTURE</h3>
+                        <p className="text-muted-foreground text-xs">
+                          You will be charged $95 for each lead. <strong>Charges will only occur when a prospect actively opts in to receive a quote providing name and phone number from an ad.</strong> Upon delivering additional leads, payment is processed automatically through Stripe upon lead delivery.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ AD SPEND & PERFORMANCE</h3>
+                        <p className="text-muted-foreground text-xs">
+                          <strong>Ghost Media covers the advertising spend as part of this special offer, to promote performance.</strong> However, if external platform policy changes, costs, or performance thresholds affect delivery, Ghost Media reserves the right to adjust campaign pacing, pause ads, or renegotiate the lead pricing if needed.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ RUN TIME</h3>
+                        <p className="text-muted-foreground text-xs">
+                          <strong>The Client may pause or request changes to ad campaigns at any time with reasonable notice.</strong> Ghost Media also reserves the right to pause or stop campaigns based on performance, preference, compliance issues, or platform-related changes. No refunds will be granted once services begin, but both parties agree to maintain clear communication around pacing, optimization, and performance.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="signature">By signing below, I acknowledge I have reviewed and accepted the service terms above: *</Label>
+                    <Input 
+                      id="signature" 
+                      placeholder="Type your full name as signature" 
+                      value={formData.signatureText}
+                      onChange={(e) => updateField("signatureText", e.target.value)}
+                      required 
+                      className="bg-neutral-800 border-neutral-700 h-16 text-lg"
+                      data-testid="input-signature"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
+                    <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    <p className="text-xs text-muted-foreground">Reminder: You'll be redirected to complete payment for your order.</p>
+                  </div>
+
+                  <div className="flex gap-4">
+                    <Button type="button" variant="outline" onClick={handleBack} className="flex-1 h-12" data-testid="button-back-step2">
+                      <ArrowLeft className="mr-2 w-4 h-4" /> Back
+                    </Button>
+                    <Button 
+                      type="button" 
+                      onClick={handleNext} 
+                      disabled={!isStep2Valid}
+                      className="flex-1 h-12"
+                      data-testid="button-next-step2"
+                    >
+                      Continue <ArrowRight className="ml-2 w-4 h-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Pay */}
+              {step === 3 && (
+                <div className="space-y-6">
+                  <div className="text-center">
+                    <p className="text-lg mb-2">
+                      You're almost there — just one final step. Click <strong>"Place Order"</strong> to complete payment for the first lead. <Rocket className="inline w-5 h-5" />
+                    </p>
+                  </div>
+
+                  <div className="flex items-start gap-3 p-4 border border-neutral-700 rounded-lg">
+                    <Checkbox 
+                      id="smsConsent" 
+                      checked={formData.smsConsent}
+                      onCheckedChange={(checked) => updateField("smsConsent", checked as boolean)}
+                      data-testid="checkbox-sms"
+                    />
+                    <Label htmlFor="smsConsent" className="text-sm cursor-pointer">
+                      By checking this box, I agree to receive important updates about my campaign via text. This may include lead alerts, onboarding steps, and reminders.
+                    </Label>
+                  </div>
+
+                  <Button 
+                    type="submit" 
+                    className="w-full h-14 text-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700"
+                    disabled={submitMutation.isPending}
+                    data-testid="button-place-order"
+                  >
+                    {submitMutation.isPending ? "Processing..." : "Place Order"}
+                  </Button>
+
+                  <div className="text-center">
+                    <a href="#" className="text-sm text-primary hover:underline">Privacy Policy | Terms of Service</a>
+                  </div>
+
+                  <Button type="button" variant="ghost" onClick={handleBack} className="w-full" data-testid="button-back-step3">
+                    <ArrowLeft className="mr-2 w-4 h-4" /> Back
+                  </Button>
+                </div>
+              )}
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

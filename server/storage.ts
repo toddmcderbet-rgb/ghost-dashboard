@@ -4,14 +4,17 @@ import {
   leads, 
   leadMetadata, 
   forms,
+  clientSubmissions,
   type Client, 
   type Lead, 
   type LeadMetadata, 
   type Form,
+  type ClientSubmission,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
-  type InsertForm 
+  type InsertForm,
+  type InsertClientSubmission
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql } from "drizzle-orm";
@@ -43,6 +46,11 @@ export interface IStorage {
   getAllForms(): Promise<Form[]>;
   getFormById(id: string): Promise<Form | undefined>;
   createForm(form: InsertForm): Promise<Form>;
+
+  // Client submission operations
+  getAllClientSubmissions(): Promise<ClientSubmission[]>;
+  createClientSubmission(submission: InsertClientSubmission): Promise<ClientSubmission>;
+  updateClientSubmissionStatus(id: string, status: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -156,6 +164,20 @@ export class DatabaseStorage implements IStorage {
   async createForm(insertForm: InsertForm): Promise<Form> {
     const [form] = await db.insert(forms).values(insertForm).returning();
     return form;
+  }
+
+  // Client submission operations
+  async getAllClientSubmissions(): Promise<ClientSubmission[]> {
+    return await db.select().from(clientSubmissions).orderBy(desc(clientSubmissions.createdAt));
+  }
+
+  async createClientSubmission(submission: InsertClientSubmission): Promise<ClientSubmission> {
+    const [created] = await db.insert(clientSubmissions).values(submission).returning();
+    return created;
+  }
+
+  async updateClientSubmissionStatus(id: string, status: string): Promise<void> {
+    await db.update(clientSubmissions).set({ status }).where(eq(clientSubmissions.id, id));
   }
 }
 
