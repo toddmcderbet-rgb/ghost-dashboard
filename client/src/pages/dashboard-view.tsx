@@ -18,9 +18,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { mockClients, mockLeads } from "@/lib/mock-data";
-import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp } from "lucide-react";
+import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
+
+type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
 
 export default function DashboardView() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -30,6 +32,14 @@ export default function DashboardView() {
   const [adSpends, setAdSpends] = useState<Record<string, number>>(
     Object.fromEntries(mockClients.map(c => [c.id, c.adSpend]))
   );
+  const [visibleStats, setVisibleStats] = useState<Record<StatKey, boolean>>({
+    revenue: true,
+    leads: true,
+    avgCost: true,
+    activeClients: true,
+    adSpend: true,
+    profit: true,
+  });
 
   const totalRevenue = mockClients.reduce((acc, client) => acc + client.totalVolume, 0);
   const totalLeads = mockClients.reduce((acc, client) => acc + client.totalLeads, 0);
@@ -67,6 +77,21 @@ export default function DashboardView() {
     setAdSpends(prev => ({ ...prev, [clientId]: value }));
   };
 
+  const toggleStat = (key: StatKey) => {
+    setVisibleStats(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const statConfigs = [
+    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${totalRevenue.toLocaleString()}`, icon: DollarSign, description: "+20.1% from last month" },
+    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: "+180 new leads" },
+    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: "$50.00", icon: ArrowUpRight, description: "Fixed rate pricing" },
+    { key: "activeClients" as StatKey, title: "Active Clients", value: Object.values(clientStatuses).filter(s => s === "active").length, icon: Activity, description: "Currently active campaigns" },
+    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${totalAdSpend.toLocaleString()}`, icon: TrendingUp, description: "Across all clients" },
+    { key: "profit" as StatKey, title: "Total Profit", value: `$${totalProfit.toLocaleString()}`, icon: DollarSign, description: "Revenue - Ad Spend" },
+  ];
+
+  const visibleCards = statConfigs.filter(stat => visibleStats[stat.key]);
+
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
@@ -80,31 +105,48 @@ export default function DashboardView() {
           </div>
         </div>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard 
-            title="Total Revenue" 
-            value={`$${totalRevenue.toLocaleString()}`} 
-            icon={DollarSign}
-            description="+20.1% from last month"
-          />
-          <StatCard 
-            title="Total Ad Spend" 
-            value={`$${totalAdSpend.toLocaleString()}`} 
-            icon={TrendingUp}
-            description="Across all clients"
-          />
-          <StatCard 
-            title="Total Profit" 
-            value={`$${totalProfit.toLocaleString()}`} 
-            icon={DollarSign}
-            description={`Revenue - Ad Spend`}
-          />
-          <StatCard 
-            title="Active Clients" 
-            value={Object.values(clientStatuses).filter(s => s === "active").length} 
-            icon={Activity}
-            description="Currently active campaigns"
-          />
+        <div className="flex items-center justify-between">
+          <div></div>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="gap-2">
+                <Settings className="w-4 h-4" />
+                Customize
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <div className="p-2 space-y-2">
+                {statConfigs.map(stat => (
+                  <button
+                    key={stat.key}
+                    onClick={() => toggleStat(stat.key)}
+                    className={`w-full text-left px-2 py-2 rounded text-sm transition-colors ${
+                      visibleStats[stat.key]
+                        ? "bg-primary/10 text-primary"
+                        : "text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    <span className="inline-block w-4 h-4 mr-2 rounded border border-current flex items-center justify-center text-xs">
+                      {visibleStats[stat.key] && "✓"}
+                    </span>
+                    {stat.title}
+                  </button>
+                ))}
+              </div>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        <div className={`grid gap-4 ${visibleCards.length <= 2 ? "md:grid-cols-2" : visibleCards.length <= 3 ? "md:grid-cols-3" : "md:grid-cols-2 lg:grid-cols-3"}`}>
+          {visibleCards.map((stat) => (
+            <StatCard 
+              key={stat.key}
+              title={stat.title} 
+              value={stat.value} 
+              icon={stat.icon}
+              description={stat.description}
+            />
+          ))}
         </div>
 
         <div className="bg-card border border-border rounded-lg shadow-sm">
