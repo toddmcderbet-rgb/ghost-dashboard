@@ -253,7 +253,7 @@ export default function ClientView() {
           <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 flex justify-between items-center">
             <div>
               <h4 className="font-semibold text-blue-400">You have {availableCredits} lead credit{availableCredits !== 1 ? 's' : ''}!</h4>
-              <p className="text-sm text-muted-foreground mt-1">Replace a lead at no cost with your Ghost Media lead credit.</p>
+              <p className="text-sm text-muted-foreground mt-1">Replace a lead at no cost with your Ghost Leads credit.</p>
             </div>
             <Button 
               onClick={() => setCreditDialogOpen(true)}
@@ -351,7 +351,7 @@ export default function ClientView() {
           <AlertDialogHeader>
             <AlertDialogTitle>Use Lead Credit</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to use a lead credit? Ghost Media will replace this lead at no cost.
+              Are you sure you want to use a lead credit? Ghost Leads will replace this lead at no cost.
               <p className="text-xs text-muted-foreground mt-2">
                 You will have {availableCredits - 1} credit{availableCredits - 1 !== 1 ? 's' : ''} after
               </p>
@@ -372,7 +372,7 @@ export default function ClientView() {
           <DialogHeader>
             <DialogTitle>Select Lead to Credit</DialogTitle>
             <DialogDescription>
-              Choose which lead you'd like to replace with your Ghost Media lead credit.
+              Choose which lead you'd like to replace with your Ghost Leads credit.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

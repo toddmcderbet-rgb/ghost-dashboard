@@ -78,7 +78,7 @@ export default function ClientOnboarding() {
           </div>
           <h1 className="text-3xl font-bold">Application Received!</h1>
           <p className="text-muted-foreground">
-            Thank you for signing up with Ghost Media. We'll review your application and get in touch within 24-48 hours.
+            Thank you for signing up with Ghost Leads. We'll review your application and get in touch within 24-48 hours.
           </p>
           <div className="pt-4 p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
             <p className="text-sm text-yellow-300">
@@ -96,7 +96,7 @@ export default function ClientOnboarding() {
         {/* Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-2 mb-4">
-            <span className="text-2xl font-bold tracking-tight">GHOST MEDIA</span>
+            <span className="text-2xl font-bold tracking-tight">GHOST LEADS</span>
           </div>
           <p className="text-muted-foreground">Client Onboarding Form</p>
         </div>
@@ -258,7 +258,7 @@ export default function ClientOnboarding() {
                   <div className="bg-neutral-950 rounded-lg p-6 border border-neutral-800">
                     <div className="flex justify-between items-center mb-6">
                       <div className="flex items-center gap-2">
-                        <span className="text-lg font-bold">GHOST MEDIA</span>
+                        <span className="text-lg font-bold">GHOST LEADS</span>
                       </div>
                       <span className="text-muted-foreground">2025</span>
                     </div>
@@ -269,7 +269,7 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">OVERVIEW</h3>
                         <p className="text-muted-foreground text-xs">
-                          The following terms and conditions outline the agreement between the Client and Ghost Media regarding the lead generation services detailed in this proposal. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement ensures transparency, establishes clear expectations, and protects the interests of both parties.
+                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding the lead generation services detailed in this proposal. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement ensures transparency, establishes clear expectations, and protects the interests of both parties.
                         </p>
                       </div>
                       <div>
@@ -281,7 +281,7 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ RIGHTS & OWNERSHIP</h3>
                         <p className="text-muted-foreground text-xs">
-                          Ghost Media retains ownership of all creative assets, ad copy, content systems, and funnels <strong>it creates</strong>. Clients are granted usage rights for the purpose of running agreed-upon campaigns but may not resell, redistribute, or duplicate the systems outside of this agreement without written consent.
+                          Ghost Leads retains ownership of all creative assets, ad copy, content systems, and funnels <strong>it creates</strong>. Clients are granted usage rights for the purpose of running agreed-upon campaigns but may not resell, redistribute, or duplicate the systems outside of this agreement without written consent.
                         </p>
                       </div>
                       <div>
@@ -293,13 +293,13 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ AD SPEND & PERFORMANCE</h3>
                         <p className="text-muted-foreground text-xs">
-                          <strong>Ghost Media covers the advertising spend as part of this special offer, to promote performance.</strong> However, if external platform policy changes, costs, or performance thresholds affect delivery, Ghost Media reserves the right to adjust campaign pacing, pause ads, or renegotiate the lead pricing if needed.
+                          <strong>Ghost Leads covers the advertising spend as part of this special offer, to promote performance.</strong> However, if external platform policy changes, costs, or performance thresholds affect delivery, Ghost Leads reserves the right to adjust campaign pacing, pause ads, or renegotiate the lead pricing if needed.
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ RUN TIME</h3>
                         <p className="text-muted-foreground text-xs">
-                          <strong>The Client may pause or request changes to ad campaigns at any time with reasonable notice.</strong> Ghost Media also reserves the right to pause or stop campaigns based on performance, preference, compliance issues, or platform-related changes. No refunds will be granted once services begin, but both parties agree to maintain clear communication around pacing, optimization, and performance.
+                          <strong>The Client may pause or request changes to ad campaigns at any time with reasonable notice.</strong> Ghost Leads also reserves the right to pause or stop campaigns based on performance, preference, compliance issues, or platform-related changes. No refunds will be granted once services begin, but both parties agree to maintain clear communication around pacing, optimization, and performance.
                         </p>
                       </div>
                     </div>

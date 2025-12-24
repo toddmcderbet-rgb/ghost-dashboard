@@ -83,7 +83,7 @@ export default function AuthPage() {
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold tracking-tighter mb-2">
-            <span className="text-primary">GHOST</span> MEDIA
+            <span className="text-primary">GHOST</span> LEADS
           </h1>
           <p className="text-muted-foreground text-sm tracking-widest uppercase">
             Internal Access Only
