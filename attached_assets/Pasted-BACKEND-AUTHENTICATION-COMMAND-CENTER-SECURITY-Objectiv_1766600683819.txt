@@ -1,0 +1,61 @@
+BACKEND AUTHENTICATION – COMMAND CENTER SECURITY
+
+Objective:
+Secure the backend “Command Center” so that ONLY two specific login credentials can access it. All public-facing pages must remain accessible without authentication.
+
+--------------------------------
+Authentication Rules (Command Center Only)
+--------------------------------
+- Only the following two login credentials should be able to access the Command Center:
+  
+  1) Email: access@ghostmedia.online
+     Password: GhostMedia123!
+
+  2) Email: test@ghostmedia.online
+     Password: Test123!
+
+- These credentials must be stored securely using environment variables (NOT hardcoded in the frontend).
+- On login:
+  - Compare the submitted email + password against the environment variables
+  - If credentials match → grant access
+  - If credentials do NOT match → deny access and show a generic error message
+- Do not allow account creation, password reset, or additional users.
+
+--------------------------------
+Route Protection Requirements
+--------------------------------
+- ALL routes under the Command Center must be protected
+  - Example: /admin, /dashboard, /command-center, etc.
+- Unauthorized users must not be able to:
+  - Access protected pages directly via URL
+  - Bypass auth through redirects or API calls
+
+--------------------------------
+Public Routes (No Login Required)
+--------------------------------
+The following must remain fully public and accessible with NO authentication:
+
+- Client dashboards (token-based access)
+- Client onboarding form
+- Lead capture forms (/f/{slug})
+- Thank-you pages
+- Any public marketing pages
+
+--------------------------------
+Security Constraints
+--------------------------------
+- Do NOT apply authentication globally
+- Do NOT block public pages
+- Do NOT expose credentials in client-side code
+- Keep the authentication logic minimal and intentional
+- This is a controlled-access internal tool, not a multi-user auth system
+
+--------------------------------
+Acceptance Criteria
+--------------------------------
+- Only the two specified credentials can log in
+- Incorrect credentials are always denied
+- Public pages remain accessible without login
+- Backend pages are fully inaccessible without valid credentials
+
+If any implementation detail needs clarification, ask before proceeding.
