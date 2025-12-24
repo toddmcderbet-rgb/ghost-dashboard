@@ -4,8 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Card, CardContent } from "@/components/ui/card";
-import { CheckCircle2, ArrowRight, Loader2 } from "lucide-react";
+import { CheckCircle2, Loader2, Lock, Phone as PhoneIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getFormBySlug, getFormElements, submitForm } from "@/lib/api";
@@ -16,55 +15,69 @@ function FormField({ element, value, onChange }: {
   value: string; 
   onChange: (value: string) => void;
 }) {
-  const baseInputClass = "h-12 text-base bg-white/10 border-white/20 focus:border-primary focus:ring-primary placeholder:text-white/40";
+  const inputClass = "h-14 text-base bg-white border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900";
+  
+  const renderLabel = () => (
+    <Label className="text-gray-800 text-base font-medium">
+      {element.label} {element.isRequired && <span className="text-red-500">*</span>}
+    </Label>
+  );
   
   switch (element.elementType) {
     case "full_name":
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label} {element.isRequired && <span className="text-red-400">*</span>}</Label>
+          {renderLabel()}
           <Input 
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={element.placeholder || "Full Name"}
+            placeholder={element.placeholder || "First Name & Last Name"}
             required={element.isRequired}
-            className={baseInputClass}
+            className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText && <p className="text-xs text-white/50">{element.helpText}</p>}
+          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
     case "phone":
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label} {element.isRequired && <span className="text-red-400">*</span>}</Label>
+          {renderLabel()}
           <Input 
             type="tel"
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={element.placeholder || "(555) 123-4567"}
+            placeholder={element.placeholder || "Phone"}
             required={element.isRequired}
-            className={baseInputClass}
+            className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText && <p className="text-xs text-white/50">{element.helpText}</p>}
+          {element.helpText ? (
+            <p className="text-sm text-gray-500 flex items-center gap-1">
+              <Lock className="w-3 h-3" /> {element.helpText}
+            </p>
+          ) : (
+            <p className="text-sm text-gray-500 flex items-center gap-1">
+              <Lock className="w-3 h-3" /> We'll only contact you about your quote. No spam.
+            </p>
+          )}
         </div>
       );
     
     case "zip":
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label} {element.isRequired && <span className="text-red-400">*</span>}</Label>
+          {renderLabel()}
           <Input 
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={element.placeholder || "12345"}
             required={element.isRequired}
-            className={`${baseInputClass} max-w-[150px]`}
+            className={`${inputClass} max-w-[180px]`}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText && <p className="text-xs text-white/50">{element.helpText}</p>}
+          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
@@ -72,47 +85,47 @@ function FormField({ element, value, onChange }: {
       const options = element.options || [];
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label} {element.isRequired && <span className="text-red-400">*</span>}</Label>
+          {renderLabel()}
           <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className={baseInputClass} data-testid={`select-${element.elementType}`}>
+            <SelectTrigger className={inputClass} data-testid={`select-${element.elementType}`}>
               <SelectValue placeholder={element.placeholder || "Select an option"} />
             </SelectTrigger>
             <SelectContent>
               {options.map((option) => (
-                <SelectItem key={option} value={option}>{option}</SelectItem>
+                <SelectItem key={option} value={option} className="text-base py-3">{option}</SelectItem>
               ))}
             </SelectContent>
           </Select>
-          {element.helpText && <p className="text-xs text-white/50">{element.helpText}</p>}
+          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
     case "details":
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label} {element.isRequired && <span className="text-red-400">*</span>}</Label>
+          {renderLabel()}
           <Textarea 
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={element.placeholder || "Tell us more..."}
             required={element.isRequired}
-            className={`${baseInputClass} min-h-[100px] resize-none`}
+            className={`${inputClass} min-h-[120px] resize-none py-4`}
             data-testid={`textarea-${element.elementType}`}
           />
-          {element.helpText && <p className="text-xs text-white/50">{element.helpText}</p>}
+          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
     default:
       return (
         <div className="space-y-2">
-          <Label className="text-white/90 text-sm font-medium">{element.label}</Label>
+          {renderLabel()}
           <Input 
             value={value}
             onChange={(e) => onChange(e.target.value)}
             placeholder={element.placeholder || ""}
             required={element.isRequired}
-            className={baseInputClass}
+            className={inputClass}
           />
         </div>
       );
@@ -126,7 +139,9 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
     meta.content = 'noindex, nofollow';
     document.head.appendChild(meta);
     return () => {
-      document.head.removeChild(meta);
+      if (document.head.contains(meta)) {
+        document.head.removeChild(meta);
+      }
     };
   }, []);
 
@@ -136,49 +151,71 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
       script.innerHTML = form.trackingCode.replace(/<\/?script[^>]*>/gi, '');
       document.body.appendChild(script);
       return () => {
-        document.body.removeChild(script);
+        if (document.body.contains(script)) {
+          document.body.removeChild(script);
+        }
       };
     }
   }, [form.trackingCode]);
 
+  const primaryColor = form.primaryColor || "#16a34a";
+
   return (
-    <div 
-      className="min-h-screen flex flex-col items-center justify-center p-4"
-      style={{
-        backgroundColor: form.backgroundColor || "#0a0a0a",
-        backgroundImage: form.backgroundImage ? `url(${form.backgroundImage})` : undefined,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
-      <div className="max-w-md w-full text-center space-y-4 animate-in fade-in zoom-in duration-500">
-        <div 
-          className="w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6"
-          style={{ backgroundColor: `${form.primaryColor}20` || "#6366f120" }}
-        >
-          <CheckCircle2 className="w-10 h-10" style={{ color: form.primaryColor || "#6366f1" }} />
-        </div>
-        <h1 className="text-3xl font-bold text-white">{form.thankYouHeadline || "Thank You!"}</h1>
-        <p className="text-white/70 text-lg">
-          {form.thankYouMessage || "We'll be in touch soon."}
-        </p>
-        {form.thankYouButtonText && form.thankYouButtonUrl && (
-          <div className="pt-6">
-            <a href={form.thankYouButtonUrl} target="_blank" rel="noopener noreferrer">
-              <Button 
-                size="lg"
-                className="h-14 px-8 text-lg font-semibold"
-                style={{ backgroundColor: form.primaryColor || "#6366f1" }}
-                data-testid="button-thankyou-cta"
-              >
-                {form.thankYouButtonText}
-              </Button>
-            </a>
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
+        <div className="w-full max-w-md">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+            {form.logoUrl && (
+              <div className="flex justify-center mb-6">
+                <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-16 object-contain" />
+              </div>
+            )}
+            
+            {form.brandName && (
+              <h2 className="text-xl text-gray-600 mb-4">{form.brandName}</h2>
+            )}
+            
+            <h1 className="text-2xl font-bold text-gray-900 mb-4">
+              {form.thankYouHeadline || "One of our representatives will contact you ASAP!"}
+            </h1>
+            
+            <p className="text-gray-600 mb-2">
+              {form.thankYouMessage || "Keep an eye out for a text!"}
+            </p>
+            
+            <p className="text-gray-600 mb-6">
+              Prefer to call us now? Click below.👇
+            </p>
+            
+            <hr className="border-gray-200 mb-4" />
+            
+            <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
+              <span className="text-blue-500">ℹ</span>
+              You successfully submitted your responses.
+            </div>
           </div>
-        )}
-        {submissionId && (
-          <p className="text-xs text-white/40 pt-8">Reference: #{submissionId.slice(0, 8).toUpperCase()}</p>
-        )}
+
+          {form.thankYouButtonUrl && (
+            <div className="mt-6">
+              <a href={form.thankYouButtonUrl} className="block">
+                <Button 
+                  size="lg"
+                  className="w-full h-16 text-lg font-bold rounded-xl"
+                  style={{ backgroundColor: primaryColor }}
+                  data-testid="button-thankyou-cta"
+                >
+                  <PhoneIcon className="w-5 h-5 mr-2" />
+                  {form.thankYouButtonText || "CALL NOW"}
+                </Button>
+              </a>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="text-center pb-8 px-4">
+        <p className="text-xs text-gray-400 mb-2">Script Added!</p>
+        <a href="#" className="text-sm text-green-600 hover:underline">Privacy Policy | Terms of Service</a>
       </div>
     </div>
   );
@@ -227,17 +264,17 @@ export default function PublicForm() {
 
   if (formLoading) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-green-600" />
       </div>
     );
   }
 
   if (formError || !form) {
     return (
-      <div className="min-h-screen bg-neutral-950 flex flex-col items-center justify-center p-4">
-        <p className="text-white/60 text-lg">Form not found</p>
-        <p className="text-white/40 text-sm mt-2">This form may have been removed or the link is incorrect.</p>
+      <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4">
+        <p className="text-gray-600 text-lg">Form not found</p>
+        <p className="text-gray-400 text-sm mt-2">This form may have been removed or the link is incorrect.</p>
       </div>
     );
   }
@@ -255,73 +292,70 @@ export default function PublicForm() {
     setFormValues(prev => ({ ...prev, [elementId]: value }));
   };
 
+  const primaryColor = form.primaryColor || form.buttonColor || "#16a34a";
+
   return (
-    <div 
-      className="min-h-screen flex flex-col items-center justify-center p-4"
-      style={{
-        backgroundColor: form.backgroundColor || "#0a0a0a",
-        backgroundImage: form.backgroundImage ? `url(${form.backgroundImage})` : undefined,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    >
-      <div className="w-full max-w-md">
-        {form.logoUrl && (
-          <div className="flex justify-center mb-6">
-            <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-12 object-contain" data-testid="form-logo" />
-          </div>
-        )}
-        
-        <Card className="bg-white/5 backdrop-blur-sm border-white/10 shadow-2xl">
-          <CardContent className="p-6 sm:p-8">
-            <div className="text-center mb-6">
-              <h1 className="text-2xl sm:text-3xl font-bold text-white mb-2" data-testid="form-headline">
-                {form.headline || "Get A Free Quote!"}
-              </h1>
-              {form.subheadline && (
-                <p className="text-white/60 text-sm">{form.subheadline}</p>
-              )}
-            </div>
-
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {elements.map((element) => (
-                <FormField
-                  key={element.id}
-                  element={element}
-                  value={formValues[element.id] || ""}
-                  onChange={(value) => handleValueChange(element.id, value)}
-                />
-              ))}
-
-              <Button 
-                type="submit" 
-                className="w-full h-14 text-lg font-semibold mt-6"
-                style={{ backgroundColor: form.buttonColor || form.primaryColor || "#16a34a" }}
-                disabled={submitMutation.isPending}
-                data-testid="button-submit"
-              >
-                {submitMutation.isPending ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                ) : (
-                  <span className="flex items-center gap-2">
-                    {form.buttonText || "GET MY QUOTE"} 
-                    <ArrowRight className="w-5 h-5"/>
-                  </span>
-                )}
-              </Button>
-              
-              <p className="text-xs text-center text-white/40 pt-2">
-                By submitting, you agree to receive communications about your request.
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="flex-1 flex flex-col items-center px-4 py-8">
+        <div className="w-full max-w-md">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 mb-6">
+            {form.logoUrl && (
+              <div className="flex justify-center mb-4">
+                <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-16 object-contain" data-testid="form-logo" />
+              </div>
+            )}
+            
+            {form.brandName && (
+              <h2 className="text-center text-xl text-gray-500 mb-2">{form.brandName}</h2>
+            )}
+            
+            <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 mb-2" data-testid="form-headline">
+              ✅ {form.headline || "Get A Free Quote!"}
+            </h1>
+            
+            {form.subheadline && (
+              <p className="text-center text-gray-600 flex items-center justify-center gap-1">
+                📍 {form.subheadline}
               </p>
-            </form>
-          </CardContent>
-        </Card>
-        
-        <div className="mt-6 text-center">
-          <div className="flex items-center justify-center gap-2 text-white/30 text-xs">
-            <span className="font-semibold">SECURE</span> FORM
+            )}
           </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {elements.map((element) => (
+              <FormField
+                key={element.id}
+                element={element}
+                value={formValues[element.id] || ""}
+                onChange={(value) => handleValueChange(element.id, value)}
+              />
+            ))}
+
+            <Button 
+              type="submit" 
+              className="w-full h-16 text-lg font-bold rounded-xl mt-8"
+              style={{ backgroundColor: primaryColor }}
+              disabled={submitMutation.isPending}
+              data-testid="button-submit"
+            >
+              {submitMutation.isPending ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <span className="flex items-center gap-2">
+                  {form.buttonText || "GET MY QUOTE"} 🏠
+                </span>
+              )}
+            </Button>
+            
+            <p className="text-sm text-center text-gray-500 mt-4">
+              Click "{form.buttonText || "GET MY QUOTE"}" above and our team will text you shortly with pricing. 📱
+            </p>
+          </form>
         </div>
+      </div>
+
+      <div className="text-center pb-8 px-4">
+        <p className="text-xs text-gray-400 mb-2">Script Added!</p>
+        <a href="#" className="text-sm text-green-600 hover:underline">Privacy Policy | Terms of Service</a>
       </div>
     </div>
   );

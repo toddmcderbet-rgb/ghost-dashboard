@@ -1,0 +1,66 @@
+FORM BUILDER FIXES & UX IMPROVEMENTS
+
+Overall context:
+The current form builder is a great foundation. We want to improve usability, mobile-first design, and ensure core interactions work as expected. Use the attached images as visual reference for intent and layout.
+
+--------------------------------
+1) Base Form Design (Mobile-First)
+--------------------------------
+Update the base form design to be significantly more mobile-friendly and closer to the reference examples (see Image 1 & Image 2).
+
+Requirements:
+- Form width optimized for mobile (single-column layout)
+- Large, tap-friendly inputs and buttons
+- Clear spacing between fields
+- Modern, clean look suitable for consumer lead capture
+- Ensure the published form looks excellent on mobile devices by default
+
+--------------------------------
+2) Drag & Drop Reordering (Form Fields)
+--------------------------------
+In the Form Builder UI under “Form Fields,” there is a drag icon that visually implies fields can be reordered, but drag-and-drop does not currently work.
+
+Fix:
+- Enable true drag-and-drop reordering of fields
+- Clicking and holding the drag icon should allow users to move fields up and down
+- The order should update immediately in state and persist on save
+- Reference Image 3 for expected behavior
+
+--------------------------------
+3) Live Form Preview (Real-Time)
+--------------------------------
+Add a live preview panel to the right side of the builder.
+
+Requirements:
+- Preview updates in real time as fields are added, removed, reordered, or edited
+- Preview reflects:
+  - Field order
+  - Required fields
+  - Branding (logo, colors)
+- Preview should closely match the actual published form experience
+- No page refresh required for updates
+
+--------------------------------
+4) Save & Publish Functionality
+--------------------------------
+Currently, clicking “Save Changes” after editing fields does not reliably publish or update the form.
+
+Fix:
+- Ensure “Save Changes”:
+  - Persists all builder changes
+  - Updates the form configuration in the database
+  - Publishes the updated form to the correct public URL
+- Provide clear success feedback (toast or inline confirmation)
+- Ensure the published URL reflects the latest saved state
+- Reference Image 4 for the affected UI
+
+--------------------------------
+Acceptance Criteria:
+--------------------------------
+- Dragging fields works intuitively and reliably
+- Live preview updates instantly as edits are made
+- Saving changes always updates the live form
+- Published forms render correctly on mobile
+- No broken or misleading UI elements remain
+
+If any implementation detail needs clarification, ask before proceeding.

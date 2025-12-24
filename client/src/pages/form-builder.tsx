@@ -13,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   ArrowLeft, Save, Eye, ExternalLink, Trash2, Plus, GripVertical, 
   User, Phone, MapPin, FileText, MessageSquare, Settings2, Palette,
-  Link2, Code, Sparkles, Copy, Globe
+  Link2, Code, Sparkles, Copy, Globe, Lock, Loader2
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -28,6 +28,23 @@ import {
 import type { Form, FormElement } from "@shared/schema";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const ELEMENT_TYPES = [
   { type: "full_name", label: "Full Name", icon: User, description: "First & Last Name" },
@@ -37,7 +54,7 @@ const ELEMENT_TYPES = [
   { type: "details", label: "Details", icon: MessageSquare, description: "Multi-line text area" },
 ];
 
-function ElementEditor({ 
+function SortableElementEditor({ 
   element, 
   formId,
   onUpdate, 
@@ -52,12 +69,36 @@ function ElementEditor({
   const elementType = ELEMENT_TYPES.find(t => t.type === element.elementType);
   const Icon = elementType?.icon || FileText;
 
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: element.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
   return (
-    <Card className="border-border group" data-testid={`element-${element.id}`}>
+    <Card 
+      ref={setNodeRef} 
+      style={style} 
+      className={`border-border group ${isDragging ? 'z-50 shadow-lg' : ''}`} 
+      data-testid={`element-${element.id}`}
+    >
       <CardContent className="p-4">
         <div className="flex items-center gap-3">
-          <div className="cursor-grab text-muted-foreground hover:text-foreground">
-            <GripVertical className="w-4 h-4" />
+          <div 
+            {...attributes} 
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground touch-none"
+          >
+            <GripVertical className="w-5 h-5" />
           </div>
           <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
             <Icon className="w-4 h-4 text-primary" />
@@ -146,6 +187,84 @@ function ElementEditor({
   );
 }
 
+function LivePreview({ form, elements }: { form: Partial<Form>; elements: FormElement[] }) {
+  const primaryColor = form.primaryColor || form.buttonColor || "#16a34a";
+  
+  return (
+    <div className="bg-gray-100 rounded-lg p-4 h-full overflow-y-auto">
+      <div className="text-xs text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+        <Eye className="w-3 h-3" /> Live Preview
+      </div>
+      <div 
+        className="bg-gray-50 rounded-xl shadow-sm mx-auto max-w-[320px] overflow-hidden"
+        style={{ fontSize: '12px' }}
+      >
+        <div className="bg-white rounded-t-xl p-4 text-center border-b border-gray-100">
+          {form.logoUrl ? (
+            <img src={form.logoUrl} alt="Logo" className="h-10 object-contain mx-auto mb-2" />
+          ) : (
+            <div className="w-10 h-10 bg-gray-200 rounded-full mx-auto mb-2 flex items-center justify-center">
+              <span className="text-gray-400 text-xs">Logo</span>
+            </div>
+          )}
+          {form.brandName && (
+            <p className="text-gray-500 text-sm mb-1">{form.brandName}</p>
+          )}
+          <h3 className="font-bold text-gray-900 text-base">
+            ✅ {form.headline || "Get A Free Quote!"}
+          </h3>
+          {form.subheadline && (
+            <p className="text-gray-500 text-xs mt-1">📍 {form.subheadline}</p>
+          )}
+        </div>
+        
+        <div className="p-4 space-y-3">
+          {elements.length === 0 ? (
+            <div className="text-center py-4 text-gray-400 text-xs">
+              Add fields to see preview
+            </div>
+          ) : (
+            elements.map((element) => (
+              <div key={element.id} className="space-y-1">
+                <label className="text-gray-700 text-xs font-medium block">
+                  {element.label} {element.isRequired && <span className="text-red-500">*</span>}
+                </label>
+                {element.elementType === "details" ? (
+                  <div className="h-16 bg-white border border-gray-200 rounded-lg" />
+                ) : element.elementType === "service_request" ? (
+                  <div className="h-9 bg-white border border-gray-200 rounded-lg flex items-center px-2 text-gray-400 text-xs">
+                    {element.placeholder || "Select..."}
+                  </div>
+                ) : (
+                  <div className="h-9 bg-white border border-gray-200 rounded-lg flex items-center px-2 text-gray-400 text-xs">
+                    {element.placeholder || element.label}
+                  </div>
+                )}
+                {element.elementType === "phone" && (
+                  <p className="text-gray-400 text-[10px] flex items-center gap-1">
+                    <Lock className="w-2 h-2" /> No spam
+                  </p>
+                )}
+              </div>
+            ))
+          )}
+          
+          <button 
+            className="w-full h-10 rounded-lg text-white font-bold text-sm mt-3"
+            style={{ backgroundColor: primaryColor }}
+          >
+            {form.buttonText || "GET MY QUOTE"} 🏠
+          </button>
+          
+          <p className="text-center text-[10px] text-gray-400 mt-2">
+            We'll text you shortly 📱
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function FormBuilder() {
   const params = useParams();
   const [, navigate] = useLocation();
@@ -154,7 +273,20 @@ export default function FormBuilder() {
   const { getPublicFormUrl, publicFormDomain } = useDomain();
 
   const [formData, setFormData] = useState<Partial<Form>>({});
+  const [localElements, setLocalElements] = useState<FormElement[]>([]);
   const [hasChanges, setHasChanges] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   const copyPublicUrl = (slug: string) => {
     const url = getPublicFormUrl(slug);
@@ -180,16 +312,16 @@ export default function FormBuilder() {
     }
   }, [form]);
 
+  useEffect(() => {
+    setLocalElements(elements);
+  }, [elements]);
+
   const updateFormMutation = useMutation({
     mutationFn: (data: Partial<Form>) => updateForm(formId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["form", formId] });
       queryClient.invalidateQueries({ queryKey: ["forms"] });
-      setHasChanges(false);
-      toast({ title: "Form saved", description: "Your changes have been saved." });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save form.", variant: "destructive" });
+      queryClient.invalidateQueries({ queryKey: ["publicForm", form?.slug] });
     },
   });
 
@@ -215,13 +347,36 @@ export default function FormBuilder() {
     },
   });
 
+  const reorderMutation = useMutation({
+    mutationFn: (orderedIds: string[]) => reorderFormElements(formId, orderedIds),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["formElements", formId] });
+    },
+  });
+
   const handleUpdateForm = (updates: Partial<Form>) => {
     setFormData(prev => ({ ...prev, ...updates }));
     setHasChanges(true);
   };
 
-  const handleSave = () => {
-    updateFormMutation.mutate(formData);
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await updateFormMutation.mutateAsync(formData);
+      setHasChanges(false);
+      toast({ 
+        title: "Changes Published", 
+        description: "Your form is now live with the latest changes." 
+      });
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: "Failed to save form. Please try again.", 
+        variant: "destructive" 
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleAddElement = (type: string) => {
@@ -231,15 +386,37 @@ export default function FormBuilder() {
       label: elementType?.label || "New Field",
       placeholder: "",
       isRequired: false,
-      position: elements.length,
+      position: localElements.length,
     });
+  };
+
+  const handleElementUpdate = (id: string, data: Partial<FormElement>) => {
+    setLocalElements(prev => prev.map(el => el.id === id ? { ...el, ...data } : el));
+    updateElementMutation.mutate({ id, data });
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    
+    if (over && active.id !== over.id) {
+      setLocalElements((items) => {
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
+        const newItems = arrayMove(items, oldIndex, newIndex);
+        
+        const orderedIds = newItems.map(item => item.id);
+        reorderMutation.mutate(orderedIds);
+        
+        return newItems;
+      });
+    }
   };
 
   if (formLoading || !form) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="text-muted-foreground">Loading form...</div>
+          <Loader2 className="w-6 h-6 animate-spin text-primary" />
         </div>
       </DashboardLayout>
     );
@@ -288,10 +465,16 @@ export default function FormBuilder() {
             <Button 
               size="sm" 
               onClick={handleSave} 
-              disabled={!hasChanges || updateFormMutation.isPending}
+              disabled={isSaving}
               data-testid="button-save"
+              className={hasChanges ? "bg-green-600 hover:bg-green-700" : ""}
             >
-              <Save className="w-4 h-4 mr-2" /> Save Changes
+              {isSaving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              {hasChanges ? "Save & Publish" : "Save Changes"}
             </Button>
           </div>
         </div>
@@ -313,20 +496,31 @@ export default function FormBuilder() {
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="fields" className="flex-1 mt-4 overflow-y-auto">
-              <div className="grid gap-6 lg:grid-cols-3">
-                <div className="lg:col-span-2 space-y-3">
+            <TabsContent value="fields" className="flex-1 mt-4 overflow-hidden">
+              <div className="grid gap-6 lg:grid-cols-3 h-full">
+                <div className="lg:col-span-2 space-y-3 overflow-y-auto pr-2">
                   <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Form Fields</h3>
-                  {elements.map((element) => (
-                    <ElementEditor
-                      key={element.id}
-                      element={element}
-                      formId={formId}
-                      onUpdate={(id, data) => updateElementMutation.mutate({ id, data })}
-                      onDelete={(id) => deleteElementMutation.mutate(id)}
-                    />
-                  ))}
-                  {elements.length === 0 && (
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={closestCenter}
+                    onDragEnd={handleDragEnd}
+                  >
+                    <SortableContext
+                      items={localElements.map(e => e.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {localElements.map((element) => (
+                        <SortableElementEditor
+                          key={element.id}
+                          element={element}
+                          formId={formId}
+                          onUpdate={handleElementUpdate}
+                          onDelete={(id) => deleteElementMutation.mutate(id)}
+                        />
+                      ))}
+                    </SortableContext>
+                  </DndContext>
+                  {localElements.length === 0 && (
                     <Card className="border-dashed">
                       <CardContent className="py-12 text-center text-muted-foreground">
                         <FileText className="w-12 h-12 mx-auto mb-4 opacity-20" />
@@ -336,101 +530,124 @@ export default function FormBuilder() {
                   )}
                 </div>
 
-                <div className="space-y-4">
-                  <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Add Field</h3>
-                  <div className="grid gap-2">
-                    {ELEMENT_TYPES.map((type) => {
-                      const Icon = type.icon;
-                      return (
-                        <Button
-                          key={type.type}
-                          variant="outline"
-                          className="justify-start h-auto py-3 px-4"
-                          onClick={() => handleAddElement(type.type)}
-                          data-testid={`button-add-${type.type}`}
-                        >
-                          <div className="w-8 h-8 rounded bg-primary/10 flex items-center justify-center mr-3">
-                            <Icon className="w-4 h-4 text-primary" />
-                          </div>
-                          <div className="text-left">
-                            <div className="font-medium text-sm">{type.label}</div>
-                            <div className="text-xs text-muted-foreground">{type.description}</div>
-                          </div>
-                          <Plus className="w-4 h-4 ml-auto text-muted-foreground" />
-                        </Button>
-                      );
-                    })}
+                <div className="space-y-4 flex flex-col h-full">
+                  <div>
+                    <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide mb-3">Add Field</h3>
+                    <div className="grid gap-2">
+                      {ELEMENT_TYPES.map((type) => {
+                        const Icon = type.icon;
+                        return (
+                          <Button
+                            key={type.type}
+                            variant="outline"
+                            className="justify-start h-auto py-2 px-3"
+                            onClick={() => handleAddElement(type.type)}
+                            data-testid={`button-add-${type.type}`}
+                          >
+                            <div className="w-7 h-7 rounded bg-primary/10 flex items-center justify-center mr-2">
+                              <Icon className="w-3.5 h-3.5 text-primary" />
+                            </div>
+                            <div className="text-left">
+                              <div className="font-medium text-sm">{type.label}</div>
+                            </div>
+                            <Plus className="w-4 h-4 ml-auto text-muted-foreground" />
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  
+                  <div className="flex-1 mt-4 min-h-[300px]">
+                    <LivePreview form={formData} elements={localElements} />
                   </div>
                 </div>
               </div>
             </TabsContent>
 
             <TabsContent value="branding" className="flex-1 mt-4 overflow-y-auto">
-              <div className="max-w-2xl space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Visual Settings</CardTitle>
-                    <CardDescription>Customize how your form looks to visitors</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <Label>Logo URL</Label>
-                      <Input 
-                        value={formData.logoUrl || ""} 
-                        onChange={(e) => handleUpdateForm({ logoUrl: e.target.value })}
-                        placeholder="https://example.com/logo.png"
-                        className="mt-1"
-                        data-testid="input-logo-url"
-                      />
-                    </div>
-                    <div>
-                      <Label>Background Color</Label>
-                      <div className="flex gap-2 mt-1">
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Brand Settings</CardTitle>
+                      <CardDescription>Customize how your form looks to visitors</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div>
+                        <Label>Brand Name</Label>
                         <Input 
-                          type="color"
-                          value={formData.backgroundColor || "#0a0a0a"} 
-                          onChange={(e) => handleUpdateForm({ backgroundColor: e.target.value })}
-                          className="w-12 h-10 p-1"
-                          data-testid="input-bg-color"
-                        />
-                        <Input 
-                          value={formData.backgroundColor || "#0a0a0a"} 
-                          onChange={(e) => handleUpdateForm({ backgroundColor: e.target.value })}
-                          placeholder="#0a0a0a"
-                          className="flex-1"
+                          value={formData.brandName || ""} 
+                          onChange={(e) => handleUpdateForm({ brandName: e.target.value })}
+                          placeholder="Local Home Pros"
+                          className="mt-1"
+                          data-testid="input-brand-name"
                         />
                       </div>
-                    </div>
-                    <div>
-                      <Label>Background Image URL</Label>
-                      <Input 
-                        value={formData.backgroundImage || ""} 
-                        onChange={(e) => handleUpdateForm({ backgroundImage: e.target.value })}
-                        placeholder="https://example.com/background.jpg"
-                        className="mt-1"
-                        data-testid="input-bg-image"
-                      />
-                    </div>
-                    <div>
-                      <Label>Primary Accent Color</Label>
-                      <div className="flex gap-2 mt-1">
+                      <div>
+                        <Label>Headline</Label>
                         <Input 
-                          type="color"
-                          value={formData.primaryColor || "#6366f1"} 
-                          onChange={(e) => handleUpdateForm({ primaryColor: e.target.value })}
-                          className="w-12 h-10 p-1"
-                          data-testid="input-primary-color"
-                        />
-                        <Input 
-                          value={formData.primaryColor || "#6366f1"} 
-                          onChange={(e) => handleUpdateForm({ primaryColor: e.target.value })}
-                          placeholder="#6366f1"
-                          className="flex-1"
+                          value={formData.headline || ""} 
+                          onChange={(e) => handleUpdateForm({ headline: e.target.value })}
+                          placeholder="Get A Free Quote!"
+                          className="mt-1"
+                          data-testid="input-headline"
                         />
                       </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                      <div>
+                        <Label>Subheadline</Label>
+                        <Input 
+                          value={formData.subheadline || ""} 
+                          onChange={(e) => handleUpdateForm({ subheadline: e.target.value })}
+                          placeholder="Proudly Serving Southeast Florida"
+                          className="mt-1"
+                          data-testid="input-subheadline"
+                        />
+                      </div>
+                      <div>
+                        <Label>Button Text</Label>
+                        <Input 
+                          value={formData.buttonText || ""} 
+                          onChange={(e) => handleUpdateForm({ buttonText: e.target.value })}
+                          placeholder="GET MY QUOTE"
+                          className="mt-1"
+                          data-testid="input-button-text"
+                        />
+                      </div>
+                      <div>
+                        <Label>Logo URL</Label>
+                        <Input 
+                          value={formData.logoUrl || ""} 
+                          onChange={(e) => handleUpdateForm({ logoUrl: e.target.value })}
+                          placeholder="https://example.com/logo.png"
+                          className="mt-1"
+                          data-testid="input-logo-url"
+                        />
+                      </div>
+                      <div>
+                        <Label>Primary Button Color</Label>
+                        <div className="flex gap-2 mt-1">
+                          <Input 
+                            type="color"
+                            value={formData.primaryColor || "#16a34a"} 
+                            onChange={(e) => handleUpdateForm({ primaryColor: e.target.value })}
+                            className="w-12 h-10 p-1"
+                            data-testid="input-primary-color"
+                          />
+                          <Input 
+                            value={formData.primaryColor || "#16a34a"} 
+                            onChange={(e) => handleUpdateForm({ primaryColor: e.target.value })}
+                            placeholder="#16a34a"
+                            className="flex-1"
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+                
+                <div>
+                  <LivePreview form={formData} elements={localElements} />
+                </div>
               </div>
             </TabsContent>
 
@@ -447,7 +664,7 @@ export default function FormBuilder() {
                       <Input 
                         value={formData.thankYouHeadline || ""} 
                         onChange={(e) => handleUpdateForm({ thankYouHeadline: e.target.value })}
-                        placeholder="Thank you!"
+                        placeholder="One of our representatives will contact you ASAP!"
                         className="mt-1"
                         data-testid="input-thankyou-headline"
                       />
@@ -457,7 +674,7 @@ export default function FormBuilder() {
                       <Textarea 
                         value={formData.thankYouMessage || ""} 
                         onChange={(e) => handleUpdateForm({ thankYouMessage: e.target.value })}
-                        placeholder="We'll be in touch soon..."
+                        placeholder="Keep an eye out for a text!"
                         className="mt-1"
                         data-testid="input-thankyou-message"
                       />
@@ -468,17 +685,17 @@ export default function FormBuilder() {
                       <Input 
                         value={formData.thankYouButtonText || ""} 
                         onChange={(e) => handleUpdateForm({ thankYouButtonText: e.target.value })}
-                        placeholder="Visit Our Website"
+                        placeholder="CALL NOW"
                         className="mt-1"
                         data-testid="input-thankyou-button-text"
                       />
                     </div>
                     <div>
-                      <Label>Button URL</Label>
+                      <Label>Button URL (phone number or website)</Label>
                       <Input 
                         value={formData.thankYouButtonUrl || ""} 
                         onChange={(e) => handleUpdateForm({ thankYouButtonUrl: e.target.value })}
-                        placeholder="https://yourwebsite.com"
+                        placeholder="tel:+15551234567"
                         className="mt-1"
                         data-testid="input-thankyou-button-url"
                       />
@@ -499,7 +716,7 @@ export default function FormBuilder() {
                       <Textarea 
                         value={formData.trackingCode || ""} 
                         onChange={(e) => handleUpdateForm({ trackingCode: e.target.value })}
-                        placeholder={`<!-- Facebook Pixel -->\n<script>fbq('track', 'Lead');</script>\n\n<!-- TikTok Pixel -->\n<script>ttq.track('CompleteRegistration');</script>`}
+                        placeholder={`<!-- Facebook Pixel -->\nfbq('track', 'Lead');\n\n<!-- TikTok Pixel -->\nttq.track('CompleteRegistration');`}
                         className="mt-1 font-mono text-xs min-h-[150px]"
                         data-testid="input-tracking-code"
                       />
@@ -552,24 +769,14 @@ export default function FormBuilder() {
                     <div>
                       <Label>URL Slug</Label>
                       <div className="flex items-center gap-2 mt-1">
-                        <span className="text-muted-foreground text-sm">/f/</span>
+                        <span className="text-sm text-muted-foreground">/f/</span>
                         <Input 
                           value={formData.slug || ""} 
-                          onChange={(e) => handleUpdateForm({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') })}
+                          onChange={(e) => handleUpdateForm({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })}
+                          className="flex-1"
                           data-testid="input-form-slug"
                         />
                       </div>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <Label>Published</Label>
-                        <p className="text-xs text-muted-foreground">Make this form publicly accessible</p>
-                      </div>
-                      <Switch 
-                        checked={formData.isActive || false} 
-                        onCheckedChange={(checked) => handleUpdateForm({ isActive: checked })}
-                        data-testid="switch-published"
-                      />
                     </div>
                   </CardContent>
                 </Card>
