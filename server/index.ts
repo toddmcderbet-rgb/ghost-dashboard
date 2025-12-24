@@ -22,6 +22,56 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
+// Domain-based route gating middleware
+const PUBLIC_FORM_DOMAIN = process.env.PUBLIC_FORM_DOMAIN || "home-pros-local.com";
+const ADMIN_DOMAIN = process.env.ADMIN_DOMAIN || "ghostleads.app";
+
+// Allowed routes for public form domain
+const PUBLIC_ALLOWED_ROUTES = ["/f/", "/thanks/", "/api/forms/slug/", "/api/forms/", "/assets/", "/@"];
+const PUBLIC_BLOCKED_PATTERNS = ["/dashboard", "/admin", "/c/", "/api/clients", "/api/leads", "/api/stats", "/api/client-submissions"];
+
+app.use((req, res, next) => {
+  const host = req.get("host") || "";
+  const path = req.path;
+  
+  // Attach domain info to request for frontend use
+  (req as any).isPublicDomain = host.includes(PUBLIC_FORM_DOMAIN) || host.includes("home-pros");
+  (req as any).publicFormDomain = PUBLIC_FORM_DOMAIN;
+  
+  // If on public form domain, restrict routes
+  if ((req as any).isPublicDomain) {
+    // Allow root path
+    if (path === "/" || path === "") {
+      return next();
+    }
+    
+    // Check if route is allowed
+    const isAllowed = PUBLIC_ALLOWED_ROUTES.some(route => path.startsWith(route));
+    const isBlocked = PUBLIC_BLOCKED_PATTERNS.some(pattern => path.startsWith(pattern));
+    
+    // Block internal routes on public domain
+    if (isBlocked || (!isAllowed && !path.startsWith("/api/forms"))) {
+      // For API routes, return 404 JSON
+      if (path.startsWith("/api/")) {
+        return res.status(404).json({ error: "Not found" });
+      }
+      // For page routes, redirect to homepage
+      return res.redirect("/");
+    }
+  }
+  
+  next();
+});
+
+// Expose domain config to frontend via API
+app.get("/api/config/domain", (req, res) => {
+  res.json({
+    isPublicDomain: (req as any).isPublicDomain || false,
+    publicFormDomain: PUBLIC_FORM_DOMAIN,
+    adminDomain: ADMIN_DOMAIN,
+  });
+});
+
 export function log(message: string, source = "express") {
   const formattedTime = new Date().toLocaleTimeString("en-US", {
     hour: "numeric",

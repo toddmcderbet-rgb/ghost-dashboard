@@ -13,7 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import { 
   ArrowLeft, Save, Eye, ExternalLink, Trash2, Plus, GripVertical, 
   User, Phone, MapPin, FileText, MessageSquare, Settings2, Palette,
-  Link2, Code, Sparkles
+  Link2, Code, Sparkles, Copy, Globe
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -27,6 +27,7 @@ import {
 } from "@/lib/api";
 import type { Form, FormElement } from "@shared/schema";
 import { toast } from "@/hooks/use-toast";
+import { useDomain } from "@/hooks/use-domain";
 
 const ELEMENT_TYPES = [
   { type: "full_name", label: "Full Name", icon: User, description: "First & Last Name" },
@@ -150,9 +151,16 @@ export default function FormBuilder() {
   const [, navigate] = useLocation();
   const formId = params.id as string;
   const queryClient = useQueryClient();
+  const { getPublicFormUrl, publicFormDomain } = useDomain();
 
   const [formData, setFormData] = useState<Partial<Form>>({});
   const [hasChanges, setHasChanges] = useState(false);
+
+  const copyPublicUrl = (slug: string) => {
+    const url = getPublicFormUrl(slug);
+    navigator.clipboard.writeText(url);
+    toast({ title: "Copied", description: "Public form URL copied to clipboard." });
+  };
 
   const { data: form, isLoading: formLoading } = useQuery({
     queryKey: ["form", formId],
@@ -247,15 +255,31 @@ export default function FormBuilder() {
             </Button>
             <div>
               <h2 className="text-xl font-bold">{form.name}</h2>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span className="font-mono">/f/{form.slug}</span>
-                <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="hover:text-primary">
+              <div className="flex items-center gap-2 text-xs">
+                <Globe className="w-3 h-3 text-green-500" />
+                <span className="font-mono text-green-500">{publicFormDomain}/f/{form.slug}</span>
+                <button 
+                  onClick={() => copyPublicUrl(form.slug)} 
+                  className="hover:text-primary text-muted-foreground"
+                  title="Copy public URL"
+                >
+                  <Copy className="w-3 h-3" />
+                </button>
+                <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="hover:text-primary text-muted-foreground">
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              onClick={() => copyPublicUrl(form.slug)}
+              data-testid="button-copy-url"
+            >
+              <Copy className="w-4 h-4 mr-2" /> Copy URL
+            </Button>
             <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer">
               <Button variant="outline" size="sm" data-testid="button-preview">
                 <Eye className="w-4 h-4 mr-2" /> Preview

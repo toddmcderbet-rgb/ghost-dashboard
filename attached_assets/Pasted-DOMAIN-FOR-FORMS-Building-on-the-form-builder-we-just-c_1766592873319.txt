@@ -1,0 +1,70 @@
+DOMAIN FOR FORMS
+Building on the form builder we just created, I want each published form to be hosted under one main public domain, for example localhomepros-contactus.com. When I publish a form, generate a unique link on that domain, like homeprosnearme.com/form123. Within the form, let me set client-specific branding, such as their logo, name, and colors. The link stays consistent with my domain, but the form content looks tailored to the client. All submissions still flow into the correct client’s data in the backend. I manage all forms from the command center we built.
+
+GOAL:
+- ghostleads.app = internal app + command center
+- home-pros-local.com = public lead forms ONLY
+- These must share the same backend, database, and form builder.
+
+DOMAIN RULES (CRITICAL):
+1) If the request domain is home-pros-local.com:
+   - Allow ONLY public routes:
+     - /f/*
+     - /thanks/*
+     - /
+   - BLOCK all internal routes:
+     - /admin
+     - /view
+     - /create
+     - /grow
+     - any command-center or auth routes
+   - If a blocked route is accessed, return 404 or redirect to homepage.
+   - Add <meta name="robots" content="noindex"> on all pages.
+
+2) If the request domain is ghostleads.app:
+   - Allow all routes.
+   - Internal routes remain protected by admin login.
+
+IMPLEMENTATION:
+- Use middleware to detect the request hostname (Host header).
+- Apply route-level gating based on domain.
+- Ensure this logic runs before page rendering.
+
+FORM PUBLISHING LOGIC:
+- When a form is created in the Form Builder (Create & Build):
+  - It is assigned a slug (e.g. /f/roofing-tampa).
+  - The public URL MUST always be:
+    https://home-pros-local.com/f/{slug}
+  - Never expose ghostleads.app URLs for public forms.
+
+FORM RENDERING:
+- Forms on home-pros-local.com must:
+  - Be mobile-first
+  - Display client-specific branding (logo, colors, name)
+  - NOT show Ghost / GhostLeads branding anywhere
+- On submit:
+  - Save lead to database
+  - Associate lead to the correct client
+  - Trigger Zapier webhook (if enabled)
+  - Redirect to the thank-you page on home-pros-local.com
+
+THANK-YOU PAGE:
+- Thank-you page is ONLY accessible after a successful submission.
+- Allow injecting tracking scripts:
+  - Facebook Pixel
+  - TikTok Pixel
+  - Google Tag
+- Scripts must run ONLY on the thank-you page.
+
+SECURITY & DATA:
+- No admin auth required for public forms.
+- No client dashboards accessible on home-pros-local.com.
+- Client dashboards remain at ghostleads.app/c/{token}.
+- Do not leak internal IDs or routes to the public domain.
+
+RESULT:
+- localhomepros-contactus.com feels like a local referral site.
+- ghostleads.app remains a private internal system.
+- One backend, one database, two cleanly separated experiences.
+
+ Please clarify any steps that need refining.

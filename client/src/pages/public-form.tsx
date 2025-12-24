@@ -121,6 +121,16 @@ function FormField({ element, value, onChange }: {
 
 function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: string }) {
   useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => {
+      document.head.removeChild(meta);
+    };
+  }, []);
+
+  useEffect(() => {
     if (form.trackingCode) {
       const script = document.createElement('script');
       script.innerHTML = form.trackingCode.replace(/<\/?script[^>]*>/gi, '');
@@ -181,6 +191,18 @@ export default function PublicForm() {
   
   const [formValues, setFormValues] = useState<Record<string, string>>({});
   const [submissionId, setSubmissionId] = useState<string>();
+
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => {
+      if (document.head.contains(meta)) {
+        document.head.removeChild(meta);
+      }
+    };
+  }, []);
 
   const { data: form, isLoading: formLoading, error: formError } = useQuery({
     queryKey: ["publicForm", actualSlug],

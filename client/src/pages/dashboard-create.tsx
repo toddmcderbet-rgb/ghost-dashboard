@@ -16,15 +16,17 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User } from "lucide-react";
+import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm } from "@/lib/api";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
+import { useDomain } from "@/hooks/use-domain";
 
 export default function DashboardCreate() {
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const { getPublicFormUrl, publicFormDomain } = useDomain();
   const [newFormName, setNewFormName] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
@@ -65,8 +67,9 @@ export default function DashboardCreate() {
   };
 
   const copyFormLink = (slug: string) => {
-    navigator.clipboard.writeText(`${window.location.origin}/f/${slug}`);
-    toast({ title: "Copied", description: "Form link copied to clipboard." });
+    const url = getPublicFormUrl(slug);
+    navigator.clipboard.writeText(url);
+    toast({ title: "Copied", description: "Public form URL copied to clipboard." });
   };
 
   const getStatusBadge = (status: string) => {
@@ -268,8 +271,9 @@ export default function DashboardCreate() {
                         </a>
                       </div>
                     </CardTitle>
-                    <CardDescription className="font-mono text-xs text-primary/80">
-                      /f/{form.slug}
+                    <CardDescription className="flex items-center gap-1 font-mono text-xs text-green-500">
+                      <Globe className="w-3 h-3" />
+                      {publicFormDomain}/f/{form.slug}
                     </CardDescription>
                   </CardHeader>
                   <CardContent>

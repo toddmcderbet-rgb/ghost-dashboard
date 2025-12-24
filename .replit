@@ -41,3 +41,9 @@ waitForPort = 5000
 [agent]
 mockupState = "FULLSTACK"
 integrations = ["javascript_database:1.0.0"]
+
+[userenv]
+
+[userenv.shared]
+PUBLIC_FORM_DOMAIN = "home-pros-local.com"
+ADMIN_DOMAIN = "ghostleads.app"
