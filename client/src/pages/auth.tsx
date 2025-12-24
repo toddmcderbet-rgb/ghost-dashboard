@@ -1,10 +1,27 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lock } from "lucide-react";
+import ghostLogo from "@assets/Logo_1766539092102.png";
+
+function FloatingGhost({ style, delay, duration, size }: { style: React.CSSProperties; delay: number; duration: number; size: number }) {
+  return (
+    <img 
+      src={ghostLogo} 
+      alt="" 
+      className="absolute opacity-10 pointer-events-none"
+      style={{
+        ...style,
+        width: size,
+        height: size,
+        animation: `float ${duration}s ease-in-out ${delay}s infinite`,
+      }}
+    />
+  );
+}
 
 export default function AuthPage() {
   const [email, setEmail] = useState("");
@@ -12,22 +29,56 @@ export default function AuthPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [, setLocation] = useLocation();
 
+  const ghosts = useMemo(() => {
+    const positions = [
+      { top: '5%', left: '10%' },
+      { top: '15%', right: '15%' },
+      { top: '35%', left: '5%' },
+      { top: '60%', right: '8%' },
+      { top: '75%', left: '12%' },
+      { top: '85%', right: '20%' },
+      { top: '25%', left: '80%' },
+      { top: '45%', right: '85%' },
+      { top: '70%', left: '75%' },
+      { top: '10%', left: '45%' },
+      { top: '90%', left: '50%' },
+      { top: '50%', left: '3%' },
+    ];
+    
+    return positions.map((pos, i) => ({
+      style: pos,
+      delay: i * 0.5,
+      duration: 4 + (i % 3),
+      size: 30 + (i % 4) * 15,
+    }));
+  }, []);
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     
-    // Mock login delay
     setTimeout(() => {
       setIsLoading(false);
-      // For MVP, just redirect to dashboard
       setLocation("/dashboard");
     }, 1000);
   };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      {/* Background decoration */}
+      <style>{`
+        @keyframes float {
+          0%, 100% { transform: translateY(0) rotate(0deg); }
+          25% { transform: translateY(-15px) rotate(5deg); }
+          50% { transform: translateY(-25px) rotate(0deg); }
+          75% { transform: translateY(-10px) rotate(-5deg); }
+        }
+      `}</style>
+      
       <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-900 via-background to-background z-0" />
+      
+      {ghosts.map((ghost, i) => (
+        <FloatingGhost key={i} {...ghost} />
+      ))}
       
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
@@ -56,6 +107,7 @@ export default function AuthPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   className="bg-background/50"
                   required
+                  data-testid="input-email"
                 />
               </div>
               <div className="space-y-2">
@@ -67,11 +119,12 @@ export default function AuthPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="bg-background/50"
                   required
+                  data-testid="input-password"
                 />
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={isLoading}>
+              <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
                 {isLoading ? "Authenticating..." : "Enter System"}
               </Button>
             </CardFooter>
