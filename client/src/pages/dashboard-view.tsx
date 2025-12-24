@@ -11,21 +11,61 @@ import {
   TableRow 
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { mockClients, mockLeads } from "@/lib/mock-data";
-import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity } from "lucide-react";
+import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 
 export default function DashboardView() {
   const [searchTerm, setSearchTerm] = useState("");
+  const [clientStatuses, setClientStatuses] = useState<Record<string, "active" | "paused" | "inactive">>(
+    Object.fromEntries(mockClients.map(c => [c.id, c.status]))
+  );
+  const [adSpends, setAdSpends] = useState<Record<string, number>>(
+    Object.fromEntries(mockClients.map(c => [c.id, c.adSpend]))
+  );
 
   const totalRevenue = mockClients.reduce((acc, client) => acc + client.totalVolume, 0);
   const totalLeads = mockClients.reduce((acc, client) => acc + client.totalLeads, 0);
+  const totalAdSpend = Object.values(adSpends).reduce((acc, spend) => acc + spend, 0);
+  const totalProfit = totalRevenue - totalAdSpend;
   
   const filteredClients = mockClients.filter(client => 
     client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
     client.company.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  // Sort by status: active first, then paused, then inactive
+  const sortedClients = [...filteredClients].sort((a, b) => {
+    const statusOrder = { active: 0, paused: 1, inactive: 2 };
+    return statusOrder[clientStatuses[a.id]] - statusOrder[clientStatuses[b.id]];
+  });
+
+  const getStatusColor = (status: "active" | "paused" | "inactive") => {
+    switch(status) {
+      case "active": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "paused": return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
+      case "inactive": return "bg-red-500/10 text-red-500 border-red-500/20";
+    }
+  };
+
+  const getStatusLabel = (status: "active" | "paused" | "inactive") => {
+    return status.charAt(0).toUpperCase() + status.slice(1);
+  };
+
+  const handleStatusChange = (clientId: string, newStatus: "active" | "paused" | "inactive") => {
+    setClientStatuses(prev => ({ ...prev, [clientId]: newStatus }));
+  };
+
+  const handleAdSpendChange = (clientId: string, value: number) => {
+    setAdSpends(prev => ({ ...prev, [clientId]: value }));
+  };
 
   return (
     <DashboardLayout>
@@ -48,22 +88,22 @@ export default function DashboardView() {
             description="+20.1% from last month"
           />
           <StatCard 
-            title="Total Leads Delivered" 
-            value={totalLeads} 
-            icon={Users}
-            description="+180 new leads"
+            title="Total Ad Spend" 
+            value={`$${totalAdSpend.toLocaleString()}`} 
+            icon={TrendingUp}
+            description="Across all clients"
+          />
+          <StatCard 
+            title="Total Profit" 
+            value={`$${totalProfit.toLocaleString()}`} 
+            icon={DollarSign}
+            description={`Revenue - Ad Spend`}
           />
           <StatCard 
             title="Active Clients" 
-            value={mockClients.length} 
+            value={Object.values(clientStatuses).filter(s => s === "active").length} 
             icon={Activity}
             description="Currently active campaigns"
-          />
-          <StatCard 
-            title="Avg. Lead Cost" 
-            value="$50.00" 
-            icon={ArrowUpRight}
-            description="Fixed rate pricing"
           />
         </div>
 
@@ -87,22 +127,51 @@ export default function DashboardView() {
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Leads</TableHead>
                 <TableHead className="text-right">Spent</TableHead>
+                <TableHead className="text-right">Ad Spend</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredClients.map((client) => (
+              {sortedClients.map((client) => (
                 <TableRow key={client.id}>
                   <TableCell>
                     <div className="font-medium">{client.company}</div>
                     <div className="text-xs text-muted-foreground">{client.name}</div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">Active</Badge>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Badge variant="outline" className={`${getStatusColor(clientStatuses[client.id])} cursor-pointer`}>
+                          {getStatusLabel(clientStatuses[client.id])}
+                        </Badge>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start">
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "active")}>
+                          <span className="text-green-500">● Active</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "paused")}>
+                          <span className="text-yellow-500">● Paused</span>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "inactive")}>
+                          <span className="text-red-500">● Inactive</span>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                   <TableCell className="text-right font-mono">{client.totalLeads}</TableCell>
                   <TableCell className="text-right font-mono">${client.totalVolume.toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      <span className="text-sm">$</span>
+                      <Input 
+                        type="number" 
+                        value={adSpends[client.id]} 
+                        onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
+                        className="w-24 bg-background/50 text-right font-mono text-sm"
+                      />
+                    </div>
+                  </TableCell>
                   <TableCell className="text-right font-mono text-muted-foreground">${client.balance}</TableCell>
                   <TableCell className="text-right">
                     <Link href={`/c/${client.token}`}>

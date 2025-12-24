@@ -23,6 +23,8 @@ export interface Client {
   disputedLeads: number;
   totalVolume: number;
   balance: number;
+  status: "active" | "paused" | "inactive";
+  adSpend: number;
 }
 
 export interface Form {
@@ -44,6 +46,8 @@ export const mockClients: Client[] = [
     disputedLeads: 3,
     totalVolume: 7100,
     balance: 450,
+    status: "active",
+    adSpend: 2500,
   },
   {
     id: "2",
@@ -55,6 +59,8 @@ export const mockClients: Client[] = [
     disputedLeads: 1,
     totalVolume: 5340,
     balance: 0,
+    status: "active",
+    adSpend: 1800,
   },
   {
     id: "3",
@@ -66,6 +72,8 @@ export const mockClients: Client[] = [
     disputedLeads: 12,
     totalVolume: 10750,
     balance: 1200,
+    status: "active",
+    adSpend: 3200,
   },
 ];
 
