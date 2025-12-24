@@ -1,4 +1,4 @@
-import { Switch, Route } from "wouter";
+import { Switch, Route, Redirect, useLocation } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -29,6 +29,37 @@ function useIsPublicDomain() {
   return { isPublicDomain: data?.isPublicDomain ?? false, isLoading };
 }
 
+function useAuth() {
+  const { data, isLoading } = useQuery({
+    queryKey: ["authCheck"],
+    queryFn: async () => {
+      const response = await fetch("/api/auth/check");
+      if (!response.ok) return { authenticated: false };
+      return response.json();
+    },
+    staleTime: 30000, // Check every 30 seconds
+  });
+  return { isAuthenticated: data?.authenticated ?? false, isLoading };
+}
+
+function ProtectedRoute({ component: Component }: { component: React.ComponentType }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+  
+  if (!isAuthenticated) {
+    return <Redirect to="/" />;
+  }
+  
+  return <Component />;
+}
+
 function PublicDomainRouter() {
   return (
     <Switch>
@@ -51,16 +82,24 @@ function AdminRouter() {
     <Switch>
       <Route path="/" component={AuthPage} />
       
-      {/* Internal Dashboard Routes */}
-      <Route path="/dashboard" component={DashboardView} />
-      <Route path="/dashboard/create" component={DashboardCreate} />
-      <Route path="/dashboard/create/form/:id" component={FormBuilder} />
-      <Route path="/dashboard/grow" component={DashboardGrow} />
+      {/* Protected Dashboard Routes */}
+      <Route path="/dashboard">
+        {() => <ProtectedRoute component={DashboardView} />}
+      </Route>
+      <Route path="/dashboard/create">
+        {() => <ProtectedRoute component={DashboardCreate} />}
+      </Route>
+      <Route path="/dashboard/create/form/:id">
+        {() => <ProtectedRoute component={FormBuilder} />}
+      </Route>
+      <Route path="/dashboard/grow">
+        {() => <ProtectedRoute component={DashboardGrow} />}
+      </Route>
       
-      {/* External Client Route */}
+      {/* External Client Route (token-based, no auth needed) */}
       <Route path="/c/:token" component={ClientView} />
       
-      {/* Client Onboarding Form */}
+      {/* Client Onboarding Form (public) */}
       <Route path="/f/client-onboarding" component={ClientOnboarding} />
       
       {/* Public Form Routes */}

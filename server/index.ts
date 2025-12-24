@@ -1,7 +1,10 @@
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+import connectPgSimple from "connect-pg-simple";
+import { pool } from "./db";
 
 const app = express();
 const httpServer = createServer(app);
@@ -12,6 +15,15 @@ declare module "http" {
   }
 }
 
+declare module "express-session" {
+  interface SessionData {
+    isAuthenticated: boolean;
+    userEmail: string;
+  }
+}
+
+const PgStore = connectPgSimple(session);
+
 app.use(
   express.json({
     verify: (req, _res, buf) => {
@@ -21,6 +33,25 @@ app.use(
 );
 
 app.use(express.urlencoded({ extended: false }));
+
+// Session middleware for authentication with PostgreSQL storage
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "ghost-leads-fallback-secret",
+    resave: false,
+    saveUninitialized: false,
+    store: new PgStore({
+      pool: pool,
+      tableName: "session",
+      createTableIfMissing: true,
+    }),
+    cookie: {
+      secure: false, // Set to true only with HTTPS
+      httpOnly: true,
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+    },
+  })
+);
 
 // Domain-based route gating middleware
 const PUBLIC_FORM_DOMAIN = process.env.PUBLIC_FORM_DOMAIN || "home-pros-local.com";
@@ -70,6 +101,87 @@ app.get("/api/config/domain", (req, res) => {
     publicFormDomain: PUBLIC_FORM_DOMAIN,
     adminDomain: ADMIN_DOMAIN,
   });
+});
+
+// Authentication endpoints
+app.post("/api/auth/login", (req, res) => {
+  const { email, password } = req.body;
+  
+  if (!email || !password) {
+    return res.status(400).json({ error: "Email and password are required" });
+  }
+  
+  const adminEmail1 = process.env.ADMIN_EMAIL_1;
+  const adminPassword1 = process.env.ADMIN_PASSWORD_1;
+  const adminEmail2 = process.env.ADMIN_EMAIL_2;
+  const adminPassword2 = process.env.ADMIN_PASSWORD_2;
+  
+  const isValidUser1 = email === adminEmail1 && password === adminPassword1;
+  const isValidUser2 = email === adminEmail2 && password === adminPassword2;
+  
+  if (isValidUser1 || isValidUser2) {
+    req.session.isAuthenticated = true;
+    req.session.userEmail = email;
+    return res.json({ success: true, email });
+  }
+  
+  return res.status(401).json({ error: "Invalid credentials" });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  req.session.destroy((err) => {
+    if (err) {
+      return res.status(500).json({ error: "Failed to logout" });
+    }
+    res.clearCookie("connect.sid");
+    res.json({ success: true });
+  });
+});
+
+app.get("/api/auth/check", (req, res) => {
+  if (req.session.isAuthenticated) {
+    return res.json({ authenticated: true, email: req.session.userEmail });
+  }
+  return res.json({ authenticated: false });
+});
+
+// Middleware to protect admin API routes
+const PROTECTED_API_ROUTES = [
+  "/api/clients",
+  "/api/leads",
+  "/api/stats",
+  "/api/client-submissions",
+  "/api/lead-metadata",
+];
+
+const PUBLIC_API_ROUTES = [
+  "/api/forms/slug/",
+  "/api/forms/", 
+  "/api/config/",
+  "/api/auth/",
+];
+
+app.use((req, res, next) => {
+  const path = req.path;
+  
+  // Skip auth check for public API routes
+  if (PUBLIC_API_ROUTES.some(route => path.startsWith(route))) {
+    return next();
+  }
+  
+  // Skip auth check for form submissions (public endpoint)
+  if (path.includes("/submit")) {
+    return next();
+  }
+  
+  // Check if route needs protection
+  const needsAuth = PROTECTED_API_ROUTES.some(route => path.startsWith(route));
+  
+  if (needsAuth && !req.session.isAuthenticated) {
+    return res.status(401).json({ error: "Authentication required" });
+  }
+  
+  next();
 });
 
 export function log(message: string, source = "express") {

@@ -4,7 +4,8 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Lock } from "lucide-react";
+import { Lock, AlertCircle } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import ghostLogo from "@assets/Logo_1766539092102.png";
 
 function FloatingGhost({ style, delay, duration, size }: { style: React.CSSProperties; delay: number; duration: number; size: number }) {
@@ -26,8 +27,9 @@ function FloatingGhost({ style, delay, duration, size }: { style: React.CSSPrope
 export default function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
   const [, setLocation] = useLocation();
+  const queryClient = useQueryClient();
 
   const ghosts = useMemo(() => {
     const positions = [
@@ -53,14 +55,31 @@ export default function AuthPage() {
     }));
   }, []);
 
+  const loginMutation = useMutation({
+    mutationFn: async (credentials: { email: string; password: string }) => {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(credentials),
+      });
+      if (!response.ok) {
+        throw new Error("Invalid credentials");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["authCheck"] });
+      setLocation("/dashboard");
+    },
+    onError: () => {
+      setError("Invalid email or password");
+    },
+  });
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
-    
-    setTimeout(() => {
-      setIsLoading(false);
-      setLocation("/dashboard");
-    }, 1000);
+    setError("");
+    loginMutation.mutate({ email, password });
   };
 
   return (
@@ -97,6 +116,12 @@ export default function AuthPage() {
           </CardHeader>
           <form onSubmit={handleLogin}>
             <CardContent className="space-y-4">
+              {error && (
+                <div className="flex items-center gap-2 text-destructive text-sm p-3 bg-destructive/10 rounded-md" data-testid="error-message">
+                  <AlertCircle className="w-4 h-4" />
+                  {error}
+                </div>
+              )}
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input 
@@ -124,8 +149,8 @@ export default function AuthPage() {
               </div>
             </CardContent>
             <CardFooter>
-              <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-login">
-                {isLoading ? "Authenticating..." : "Enter System"}
+              <Button type="submit" className="w-full" disabled={loginMutation.isPending} data-testid="button-login">
+                {loginMutation.isPending ? "Authenticating..." : "Enter System"}
               </Button>
             </CardFooter>
           </form>
