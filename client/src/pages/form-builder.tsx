@@ -187,6 +187,66 @@ function SortableElementEditor({
   );
 }
 
+function ThankYouPreview({ form }: { form: Partial<Form> }) {
+  const primaryColor = form.primaryColor || "#16a34a";
+  
+  return (
+    <div className="bg-gray-100 rounded-lg p-4 h-full overflow-y-auto">
+      <div className="text-xs text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-2">
+        <Eye className="w-3 h-3" /> Thank You Preview
+      </div>
+      <div 
+        className="bg-gray-50 rounded-xl shadow-sm mx-auto max-w-[320px] overflow-hidden"
+        style={{ fontSize: '12px' }}
+      >
+        <div className="bg-white rounded-t-xl p-4 text-center border-b border-gray-100">
+          {form.logoUrl ? (
+            <img src={form.logoUrl} alt="Logo" className="h-10 object-contain mx-auto mb-2" />
+          ) : (
+            <div className="w-10 h-10 bg-gray-200 rounded-full mx-auto mb-2 flex items-center justify-center">
+              <span className="text-gray-400 text-xs">Logo</span>
+            </div>
+          )}
+          {form.brandName && (
+            <p className="text-gray-500 text-sm mb-2">{form.brandName}</p>
+          )}
+          <h3 className="font-bold text-gray-900 text-sm mb-2">
+            {form.thankYouHeadline || "One of our representatives will contact you ASAP!"}
+          </h3>
+          <p className="text-gray-600 text-xs mb-2">
+            {form.thankYouMessage || "Keep an eye out for a text!"}
+          </p>
+          <p className="text-gray-600 text-xs">
+            Prefer to call us now? Click below.👇
+          </p>
+          <hr className="border-gray-200 my-3" />
+          <div className="flex items-center justify-center gap-1 text-[10px] text-gray-500">
+            <span className="text-blue-500">ℹ</span>
+            You successfully submitted your responses.
+          </div>
+        </div>
+        
+        {form.thankYouButtonUrl && (
+          <div className="p-4">
+            <button 
+              className="w-full h-10 rounded-lg text-white font-bold text-xs flex items-center justify-center gap-1"
+              style={{ backgroundColor: primaryColor }}
+            >
+              📞 {form.thankYouButtonText || "CALL NOW"}
+            </button>
+          </div>
+        )}
+        
+        {form.trackingCode && (
+          <div className="px-4 pb-4">
+            <p className="text-[10px] text-gray-400 text-center">Script Added!</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function LivePreview({ form, elements }: { form: Partial<Form>; elements: FormElement[] }) {
   const primaryColor = form.primaryColor || form.buttonColor || "#16a34a";
   
@@ -362,13 +422,15 @@ export default function FormBuilder() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await updateFormMutation.mutateAsync(formData);
+      const { id, createdAt, updatedAt, visits, submissions, ...updateData } = formData as Form;
+      await updateFormMutation.mutateAsync(updateData);
       setHasChanges(false);
       toast({ 
         title: "Changes Published", 
         description: "Your form is now live with the latest changes." 
       });
     } catch (error) {
+      console.error("Save error:", error);
       toast({ 
         title: "Error", 
         description: "Failed to save form. Please try again.", 
@@ -652,77 +714,83 @@ export default function FormBuilder() {
             </TabsContent>
 
             <TabsContent value="thankyou" className="flex-1 mt-4 overflow-y-auto">
-              <div className="max-w-2xl space-y-6">
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base">Thank You Page</CardTitle>
-                    <CardDescription>Customize what visitors see after submitting</CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <Label>Headline</Label>
-                      <Input 
-                        value={formData.thankYouHeadline || ""} 
-                        onChange={(e) => handleUpdateForm({ thankYouHeadline: e.target.value })}
-                        placeholder="One of our representatives will contact you ASAP!"
-                        className="mt-1"
-                        data-testid="input-thankyou-headline"
-                      />
-                    </div>
-                    <div>
-                      <Label>Message</Label>
-                      <Textarea 
-                        value={formData.thankYouMessage || ""} 
-                        onChange={(e) => handleUpdateForm({ thankYouMessage: e.target.value })}
-                        placeholder="Keep an eye out for a text!"
-                        className="mt-1"
-                        data-testid="input-thankyou-message"
-                      />
-                    </div>
-                    <Separator />
-                    <div>
-                      <Label>Button Text (optional)</Label>
-                      <Input 
-                        value={formData.thankYouButtonText || ""} 
-                        onChange={(e) => handleUpdateForm({ thankYouButtonText: e.target.value })}
-                        placeholder="CALL NOW"
-                        className="mt-1"
-                        data-testid="input-thankyou-button-text"
-                      />
-                    </div>
-                    <div>
-                      <Label>Button URL (phone number or website)</Label>
-                      <Input 
-                        value={formData.thankYouButtonUrl || ""} 
-                        onChange={(e) => handleUpdateForm({ thankYouButtonUrl: e.target.value })}
-                        placeholder="tel:+15551234567"
-                        className="mt-1"
-                        data-testid="input-thankyou-button-url"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
+              <div className="grid gap-6 lg:grid-cols-2">
+                <div className="space-y-6">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base">Thank You Page</CardTitle>
+                      <CardDescription>Customize what visitors see after submitting</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                      <div>
+                        <Label>Headline</Label>
+                        <Input 
+                          value={formData.thankYouHeadline || ""} 
+                          onChange={(e) => handleUpdateForm({ thankYouHeadline: e.target.value })}
+                          placeholder="One of our representatives will contact you ASAP!"
+                          className="mt-1"
+                          data-testid="input-thankyou-headline"
+                        />
+                      </div>
+                      <div>
+                        <Label>Message</Label>
+                        <Textarea 
+                          value={formData.thankYouMessage || ""} 
+                          onChange={(e) => handleUpdateForm({ thankYouMessage: e.target.value })}
+                          placeholder="Keep an eye out for a text!"
+                          className="mt-1"
+                          data-testid="input-thankyou-message"
+                        />
+                      </div>
+                      <Separator />
+                      <div>
+                        <Label>Button Text (optional)</Label>
+                        <Input 
+                          value={formData.thankYouButtonText || ""} 
+                          onChange={(e) => handleUpdateForm({ thankYouButtonText: e.target.value })}
+                          placeholder="CALL NOW"
+                          className="mt-1"
+                          data-testid="input-thankyou-button-text"
+                        />
+                      </div>
+                      <div>
+                        <Label>Button URL (phone number or website)</Label>
+                        <Input 
+                          value={formData.thankYouButtonUrl || ""} 
+                          onChange={(e) => handleUpdateForm({ thankYouButtonUrl: e.target.value })}
+                          placeholder="tel:+15551234567"
+                          className="mt-1"
+                          data-testid="input-thankyou-button-url"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
 
-                <Card>
-                  <CardHeader>
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <Code className="w-4 h-4" /> Tracking Pixels
-                    </CardTitle>
-                    <CardDescription>Add tracking code for Facebook, TikTok, Google Ads conversions</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div>
-                      <Label>Tracking Code (fires on thank you page)</Label>
-                      <Textarea 
-                        value={formData.trackingCode || ""} 
-                        onChange={(e) => handleUpdateForm({ trackingCode: e.target.value })}
-                        placeholder={`<!-- Facebook Pixel -->\nfbq('track', 'Lead');\n\n<!-- TikTok Pixel -->\nttq.track('CompleteRegistration');`}
-                        className="mt-1 font-mono text-xs min-h-[150px]"
-                        data-testid="input-tracking-code"
-                      />
-                    </div>
-                  </CardContent>
-                </Card>
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-base flex items-center gap-2">
+                        <Code className="w-4 h-4" /> Tracking Pixels
+                      </CardTitle>
+                      <CardDescription>Add tracking code for Facebook, TikTok, Google Ads conversions</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                      <div>
+                        <Label>Tracking Code (fires on thank you page)</Label>
+                        <Textarea 
+                          value={formData.trackingCode || ""} 
+                          onChange={(e) => handleUpdateForm({ trackingCode: e.target.value })}
+                          placeholder={`<!-- Facebook Pixel -->\nfbq('track', 'Lead');\n\n<!-- TikTok Pixel -->\nttq.track('CompleteRegistration');`}
+                          className="mt-1 font-mono text-xs min-h-[150px]"
+                          data-testid="input-tracking-code"
+                        />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </div>
+                
+                <div>
+                  <ThankYouPreview form={formData} />
+                </div>
               </div>
             </TabsContent>
 

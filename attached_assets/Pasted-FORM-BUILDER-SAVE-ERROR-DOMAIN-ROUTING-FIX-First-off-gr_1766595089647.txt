@@ -1,0 +1,66 @@
+FORM BUILDER – SAVE ERROR & DOMAIN ROUTING FIX
+
+First off: great work.
+The live preview is extremely responsive, load times are very fast, and the majority of my concerns have been resolved. This is shaping up really well.
+
+That said, there are two critical issues that need to be fixed before this is production-ready.
+
+--------------------------------
+1) Save Error When Clicking “Save Changes”
+--------------------------------
+When clicking “Save Changes” in the form builder, I receive an error message:
+
+“Failed to save form. Please try again.” (see Image 1)
+
+However:
+- Despite this error, changes DO appear to update on the frontend
+- This suggests the save may be partially succeeding, but the UI is incorrectly reporting failure OR the API response is not handled properly
+
+Fix requirements:
+- Investigate why the save action is throwing an error
+- Ensure the form configuration is reliably persisted
+- Ensure the UI accurately reflects success vs failure
+- Show a clear success confirmation when the save completes correctly
+- Eliminate false-negative error messages
+
+--------------------------------
+2) Domain Routing Issue (CRITICAL)
+--------------------------------
+This is extremely important.
+
+The form updates correctly at:
+https://ghostleads.app/f/trimen  ✅
+
+But the primary public-facing domain:
+https://home-pros-local.com/f/trimen  ❌
+is broken and unreachable (DNS / routing error – see Image 2).
+
+Context:
+- home-pros-local.com is the white-labeled, consumer-facing domain
+- This domain MUST work for all public forms
+- ghostleads.app is internal / admin-facing and should not be relied on for consumer traffic
+
+Fix requirements:
+- Ensure all public form routes (/f/{slug}) resolve correctly on ALL connected domains
+- Confirm domain-based routing is configured properly
+- Ensure no hard-coded domain assumptions exist in form publishing logic
+- The same form slug must work identically across domains
+
+--------------------------------
+3) Thank You Page Live Preview
+--------------------------------
+Please ensure the thank-you page has:
+- A live, accurate preview just like the form itself
+- Preview updates in real time as edits are made
+- Preview reflects the actual published thank-you page behavior (including tracking scripts if applicable)
+
+--------------------------------
+Acceptance Criteria:
+--------------------------------
+- “Save Changes” works consistently and reports accurate status
+- Forms are reachable on BOTH ghostleads.app and home-pros-local.com
+- /f/{slug} works on all connected domains
+- Thank-you page preview is accurate and live
+- No broken public-facing URLs remain
+
+If there is any ambiguity around domain routing or publishing logic, ask before implementing.
