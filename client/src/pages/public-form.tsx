@@ -16,22 +16,22 @@ function FormField({ element, value, onChange, error }: {
   onChange: (value: string) => void;
   error?: string;
 }) {
-  const inputClass = `h-14 text-base bg-white rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900 ${error ? 'border-red-500 border-2' : 'border-gray-200'}`;
+  const inputClass = `h-14 px-4 text-base bg-white border rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900 ${error ? 'border-red-500 border-2' : 'border-gray-200'}`;
   
   const renderLabel = () => (
-    <Label className="text-gray-800 text-base font-medium">
+    <Label className="text-gray-800 text-base font-medium block mb-2">
       {element.label} {element.isRequired && <span className="text-red-500">*</span>}
     </Label>
   );
 
   const renderError = () => error && (
-    <p className="text-sm text-red-500 mt-1" data-testid={`error-${element.elementType}`}>{error}</p>
+    <p className="text-sm text-red-500 mt-2" data-testid={`error-${element.elementType}`}>{error}</p>
   );
   
   switch (element.elementType) {
     case "full_name":
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Input 
             value={value}
@@ -42,13 +42,13 @@ function FormField({ element, value, onChange, error }: {
             data-testid={`input-${element.elementType}`}
           />
           {renderError()}
-          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {!error && element.helpText && <p className="text-sm text-gray-500 mt-2">{element.helpText}</p>}
         </div>
       );
     
     case "phone":
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Input 
             type="tel"
@@ -60,21 +60,17 @@ function FormField({ element, value, onChange, error }: {
             data-testid={`input-${element.elementType}`}
           />
           {renderError()}
-          {!error && (element.helpText ? (
-            <p className="text-sm text-gray-500 flex items-center gap-1">
-              <Lock className="w-3 h-3" /> {element.helpText}
+          {!error && (
+            <p className="text-sm text-gray-500 flex items-center gap-1.5 mt-2">
+              <Lock className="w-3 h-3" /> {element.helpText || "We'll only contact you about your quote. No spam."}
             </p>
-          ) : (
-            <p className="text-sm text-gray-500 flex items-center gap-1">
-              <Lock className="w-3 h-3" /> We'll only contact you about your quote. No spam.
-            </p>
-          ))}
+          )}
         </div>
       );
     
     case "zip":
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Input 
             value={value}
@@ -85,14 +81,14 @@ function FormField({ element, value, onChange, error }: {
             data-testid={`input-${element.elementType}`}
           />
           {renderError()}
-          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {!error && element.helpText && <p className="text-sm text-gray-500 mt-2">{element.helpText}</p>}
         </div>
       );
     
     case "service_request":
       const options = element.options || [];
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Select value={value} onValueChange={onChange}>
             <SelectTrigger className={inputClass} data-testid={`select-${element.elementType}`}>
@@ -105,13 +101,13 @@ function FormField({ element, value, onChange, error }: {
             </SelectContent>
           </Select>
           {renderError()}
-          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {!error && element.helpText && <p className="text-sm text-gray-500 mt-2">{element.helpText}</p>}
         </div>
       );
     
     case "details":
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Textarea 
             value={value}
@@ -122,13 +118,13 @@ function FormField({ element, value, onChange, error }: {
             data-testid={`textarea-${element.elementType}`}
           />
           {renderError()}
-          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {!error && element.helpText && <p className="text-sm text-gray-500 mt-2">{element.helpText}</p>}
         </div>
       );
     
     default:
       return (
-        <div className="space-y-2">
+        <div>
           {renderLabel()}
           <Input 
             value={value}
@@ -173,9 +169,9 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="flex-1 flex flex-col items-center justify-center px-4 py-8">
+      <div className="flex-1 flex flex-col items-center justify-center px-5 py-6 sm:py-8">
         <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-10 sm:px-8 sm:py-12 text-center">
             {form.logoUrl && (
               <div className="flex justify-center mb-6">
                 <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-16 object-contain" />
@@ -183,10 +179,10 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
             )}
             
             {form.brandName && (
-              <h2 className="text-xl text-gray-600 mb-4">{form.brandName}</h2>
+              <h2 className="text-xl text-gray-500 mb-4">{form.brandName}</h2>
             )}
             
-            <h1 className="text-2xl font-bold text-gray-900 mb-4">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 mb-4">
               {form.thankYouHeadline || "One of our representatives will contact you ASAP!"}
             </h1>
             
@@ -194,20 +190,20 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
               {form.thankYouMessage || "Keep an eye out for a text!"}
             </p>
             
-            <p className="text-gray-600 mb-6">
-              Prefer to call us now? Click below.👇
+            <p className="text-gray-600 mb-8">
+              Prefer to call us now? Click below. 👇
             </p>
             
-            <hr className="border-gray-200 mb-4" />
+            <hr className="border-gray-200 mb-5" />
             
             <div className="flex items-center justify-center gap-2 text-sm text-gray-500">
-              <span className="text-blue-500">ℹ</span>
+              <span className="text-blue-500">ℹ️</span>
               You successfully submitted your responses.
             </div>
           </div>
 
           {form.thankYouButtonUrl && (
-            <div className="mt-6">
+            <div className="mt-8">
               <a href={form.thankYouButtonUrl} className="block">
                 <Button 
                   size="lg"
@@ -225,8 +221,7 @@ function ThankYouPage({ form, submissionId }: { form: Form; submissionId?: strin
       </div>
 
       <div className="text-center pb-8 px-4">
-        <p className="text-xs text-gray-400 mb-2">Script Added!</p>
-        <a href="#" className="text-sm text-green-600 hover:underline">Privacy Policy | Terms of Service</a>
+        <a href="#" className="text-sm text-blue-600 hover:underline">Privacy Policy | Terms of Service</a>
       </div>
     </div>
   );
@@ -335,20 +330,20 @@ export default function PublicForm() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="flex-1 flex flex-col items-center px-4 py-8">
+      <div className="flex-1 flex flex-col items-center px-5 py-6 sm:py-8">
         <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sm:p-8 mb-6">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-8 sm:px-8 sm:py-10 mb-8">
             {form.logoUrl && (
-              <div className="flex justify-center mb-4">
+              <div className="flex justify-center mb-5">
                 <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-16 object-contain" data-testid="form-logo" />
               </div>
             )}
             
             {form.brandName && (
-              <h2 className="text-center text-xl text-gray-500 mb-2">{form.brandName}</h2>
+              <h2 className="text-center text-xl text-gray-500 mb-3">{form.brandName}</h2>
             )}
             
-            <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 mb-2" data-testid="form-headline">
+            <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 mb-3" data-testid="form-headline">
               ✅ {form.headline || "Get A Free Quote!"}
             </h1>
             
@@ -359,7 +354,7 @@ export default function PublicForm() {
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-6">
             {elements.map((element) => (
               <FormField
                 key={element.id}
@@ -370,32 +365,33 @@ export default function PublicForm() {
               />
             ))}
 
-            <Button 
-              type="submit" 
-              className="w-full h-16 text-lg font-bold rounded-xl mt-8"
-              style={{ backgroundColor: primaryColor }}
-              disabled={submitMutation.isPending}
-              data-testid="button-submit"
-            >
-              {submitMutation.isPending ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <span className="flex items-center gap-2">
-                  {form.buttonText || "GET MY QUOTE"} 🏠
-                </span>
-              )}
-            </Button>
+            <div className="pt-4">
+              <Button 
+                type="submit" 
+                className="w-full h-16 text-lg font-bold rounded-xl"
+                style={{ backgroundColor: primaryColor }}
+                disabled={submitMutation.isPending}
+                data-testid="button-submit"
+              >
+                {submitMutation.isPending ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : (
+                  <span className="flex items-center gap-2">
+                    {form.buttonText || "GET MY QUOTE"} 🏠
+                  </span>
+                )}
+              </Button>
+            </div>
             
-            <p className="text-sm text-center text-gray-500 mt-4">
-              Click "{form.buttonText || "GET MY QUOTE"}" above and our team will text you shortly with pricing. 📱
+            <p className="text-sm text-center text-gray-500 pt-1">
+              Click "<span className="font-semibold">{form.buttonText || "GET MY QUOTE"}</span>" above and our team will text you shortly with pricing. 📱
             </p>
           </form>
         </div>
       </div>
 
       <div className="text-center pb-8 px-4">
-        <p className="text-xs text-gray-400 mb-2">Script Added!</p>
-        <a href="#" className="text-sm text-green-600 hover:underline">Privacy Policy | Terms of Service</a>
+        <a href="#" className="text-sm text-blue-600 hover:underline">Privacy Policy | Terms of Service</a>
       </div>
     </div>
   );
