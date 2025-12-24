@@ -2,6 +2,7 @@ import { useRoute } from "wouter";
 import { mockClients, mockLeads } from "@/lib/mock-data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { 
   Table, 
   TableBody, 
@@ -10,12 +11,25 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { ShieldAlert, CheckCircle, Clock } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ShieldAlert, CheckCircle, Gift } from "lucide-react";
 import { format, parseISO } from "date-fns";
+import { useState } from "react";
 
 export default function ClientView() {
   const [, params] = useRoute("/c/:token");
   const token = params?.token;
+  const [usedCredits, setUsedCredits] = useState(0);
+  const [creditDialogOpen, setCreditorDialogOpen] = useState(false);
   
   const client = mockClients.find(c => c.token === token);
   
@@ -34,6 +48,16 @@ export default function ClientView() {
   const clientLeads = mockLeads.filter(l => l.clientId === client.id).sort((a, b) => 
     new Date(b.date).getTime() - new Date(a.date).getTime()
   );
+
+  const leadCredits = Math.floor(clientLeads.length / 10);
+  const availableCredits = leadCredits - usedCredits;
+
+  const handleUseCredit = () => {
+    if (availableCredits > 0) {
+      setUsedCredits(prev => prev + 1);
+      setCreditorDialogOpen(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -63,10 +87,14 @@ export default function ClientView() {
           </Card>
           <Card className="bg-card border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Disputed</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Credits</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-red-400">{client.disputedLeads}</div>
+              <div className="text-3xl font-bold text-blue-400 flex items-center gap-2">
+                {availableCredits}
+                {availableCredits > 0 && <Gift className="w-5 h-5" />}
+              </div>
+              <p className="text-xs text-muted-foreground mt-1">1 credit per 10 leads</p>
             </CardContent>
           </Card>
           <Card className="bg-card border-border">
@@ -75,7 +103,9 @@ export default function ClientView() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-green-400">
-                {Math.round(((clientLeads.length - client.disputedLeads) / clientLeads.length) * 100)}%
+                {clientLeads.length > 0 ? 
+                  Math.round(((clientLeads.length - client.disputedLeads) / clientLeads.length) * 100) 
+                  : 0}%
               </div>
             </CardContent>
           </Card>
@@ -90,6 +120,22 @@ export default function ClientView() {
             </CardContent>
           </Card>
         </div>
+
+        {/* Lead Credits Action Bar */}
+        {availableCredits > 0 && (
+          <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4 flex justify-between items-center">
+            <div>
+              <h4 className="font-semibold text-blue-400">You have {availableCredits} lead credit{availableCredits !== 1 ? 's' : ''}!</h4>
+              <p className="text-sm text-muted-foreground mt-1">Replace a lead at no cost with your Ghost Media lead credit.</p>
+            </div>
+            <Button 
+              onClick={() => setCreditorDialogOpen(true)}
+              className="bg-blue-600 hover:bg-blue-700"
+            >
+              Use Lead Credit
+            </Button>
+          </div>
+        )}
 
         {/* Lead Table */}
         <div className="bg-card border border-border rounded-lg shadow-sm overflow-hidden">
@@ -137,6 +183,26 @@ export default function ClientView() {
           </div>
         </div>
       </main>
+
+      <AlertDialog open={creditDialogOpen} onOpenChange={setCreditorDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Use Lead Credit</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to use a lead credit? Ghost Media will replace this lead at no cost.
+              <p className="text-xs text-muted-foreground mt-2">
+                You will have {availableCredits - 1} credit{availableCredits - 1 !== 1 ? 's' : ''} after
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleUseCredit} className="bg-blue-600 hover:bg-blue-700">
+              Use Credit
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
