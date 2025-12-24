@@ -10,10 +10,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { 
   ArrowLeft, Save, Eye, ExternalLink, Trash2, Plus, GripVertical, 
   User, Phone, MapPin, FileText, MessageSquare, Settings2, Palette,
-  Link2, Code, Sparkles, Copy, Globe, Lock, Loader2
+  Link2, Code, Sparkles, Copy, Globe, Lock, Loader2, Building2
 } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
@@ -23,9 +24,10 @@ import {
   createFormElement, 
   updateFormElement, 
   deleteFormElement,
-  reorderFormElements 
+  reorderFormElements,
+  getAllClients
 } from "@/lib/api";
-import type { Form, FormElement } from "@shared/schema";
+import type { Form, FormElement, Client } from "@shared/schema";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
 import {
@@ -366,11 +368,16 @@ export default function FormBuilder() {
     enabled: !!formId,
   });
 
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients"],
+    queryFn: () => getAllClients(),
+  });
+
   useEffect(() => {
-    if (form) {
+    if (form && !hasChanges) {
       setFormData(form);
     }
-  }, [form]);
+  }, [form, hasChanges]);
 
   useEffect(() => {
     setLocalElements(elements);
@@ -796,6 +803,41 @@ export default function FormBuilder() {
 
             <TabsContent value="integrations" className="flex-1 mt-4 overflow-y-auto">
               <div className="max-w-2xl space-y-6">
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Building2 className="w-4 h-4" /> Client Assignment
+                    </CardTitle>
+                    <CardDescription>Link this form to a client. All submissions will create leads for this client.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label>Assigned Client</Label>
+                      <Select 
+                        value={formData.clientId || "none"} 
+                        onValueChange={(value) => handleUpdateForm({ clientId: value === "none" ? null : value })}
+                      >
+                        <SelectTrigger className="mt-1" data-testid="select-client">
+                          <SelectValue placeholder="Select a client" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No client assigned</SelectItem>
+                          {clients.map((client) => (
+                            <SelectItem key={client.id} value={client.id}>
+                              {client.company} ({client.name})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        {formData.clientId 
+                          ? "Form submissions will automatically create leads for this client."
+                          : "Select a client to automatically create leads from form submissions."}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base flex items-center gap-2">

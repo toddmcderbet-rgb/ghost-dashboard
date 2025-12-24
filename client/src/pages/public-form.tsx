@@ -10,17 +10,22 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { getFormBySlug, getFormElements, submitForm } from "@/lib/api";
 import type { Form, FormElement } from "@shared/schema";
 
-function FormField({ element, value, onChange }: { 
+function FormField({ element, value, onChange, error }: { 
   element: FormElement; 
   value: string; 
   onChange: (value: string) => void;
+  error?: string;
 }) {
-  const inputClass = "h-14 text-base bg-white border-gray-200 rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900";
+  const inputClass = `h-14 text-base bg-white rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900 ${error ? 'border-red-500 border-2' : 'border-gray-200'}`;
   
   const renderLabel = () => (
     <Label className="text-gray-800 text-base font-medium">
       {element.label} {element.isRequired && <span className="text-red-500">*</span>}
     </Label>
+  );
+
+  const renderError = () => error && (
+    <p className="text-sm text-red-500 mt-1" data-testid={`error-${element.elementType}`}>{error}</p>
   );
   
   switch (element.elementType) {
@@ -36,7 +41,8 @@ function FormField({ element, value, onChange }: {
             className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {renderError()}
+          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
@@ -53,7 +59,8 @@ function FormField({ element, value, onChange }: {
             className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText ? (
+          {renderError()}
+          {!error && (element.helpText ? (
             <p className="text-sm text-gray-500 flex items-center gap-1">
               <Lock className="w-3 h-3" /> {element.helpText}
             </p>
@@ -61,7 +68,7 @@ function FormField({ element, value, onChange }: {
             <p className="text-sm text-gray-500 flex items-center gap-1">
               <Lock className="w-3 h-3" /> We'll only contact you about your quote. No spam.
             </p>
-          )}
+          ))}
         </div>
       );
     
@@ -77,7 +84,8 @@ function FormField({ element, value, onChange }: {
             className={`${inputClass} max-w-[180px]`}
             data-testid={`input-${element.elementType}`}
           />
-          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {renderError()}
+          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
@@ -96,7 +104,8 @@ function FormField({ element, value, onChange }: {
               ))}
             </SelectContent>
           </Select>
-          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {renderError()}
+          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
@@ -112,7 +121,8 @@ function FormField({ element, value, onChange }: {
             className={`${inputClass} min-h-[120px] resize-none py-4`}
             data-testid={`textarea-${element.elementType}`}
           />
-          {element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
+          {renderError()}
+          {!error && element.helpText && <p className="text-sm text-gray-500">{element.helpText}</p>}
         </div>
       );
     
@@ -127,6 +137,7 @@ function FormField({ element, value, onChange }: {
             required={element.isRequired}
             className={inputClass}
           />
+          {renderError()}
         </div>
       );
   }
@@ -227,6 +238,7 @@ export default function PublicForm() {
   const isThanksPage = location.endsWith("/thanks");
   
   const [formValues, setFormValues] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submissionId, setSubmissionId] = useState<string>();
 
   useEffect(() => {
@@ -255,10 +267,30 @@ export default function PublicForm() {
   });
 
   const submitMutation = useMutation({
-    mutationFn: (data: Record<string, any>) => submitForm(form!.id, data),
+    mutationFn: async (data: Record<string, any>) => {
+      const response = await fetch(`/api/forms/${form!.id}/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        if (result.errors) {
+          throw { validationErrors: result.errors };
+        }
+        throw new Error(result.error || "Failed to submit form");
+      }
+      return result;
+    },
     onSuccess: (response) => {
+      setFieldErrors({});
       setSubmissionId(response.submissionId);
       setLocation(`/f/${actualSlug}/thanks`);
+    },
+    onError: (error: any) => {
+      if (error.validationErrors) {
+        setFieldErrors(error.validationErrors);
+      }
     },
   });
 
@@ -290,6 +322,13 @@ export default function PublicForm() {
 
   const handleValueChange = (elementId: string, value: string) => {
     setFormValues(prev => ({ ...prev, [elementId]: value }));
+    if (fieldErrors[elementId]) {
+      setFieldErrors(prev => {
+        const updated = { ...prev };
+        delete updated[elementId];
+        return updated;
+      });
+    }
   };
 
   const primaryColor = form.primaryColor || form.buttonColor || "#16a34a";
@@ -327,6 +366,7 @@ export default function PublicForm() {
                 element={element}
                 value={formValues[element.id] || ""}
                 onChange={(value) => handleValueChange(element.id, value)}
+                error={fieldErrors[element.id]}
               />
             ))}
 

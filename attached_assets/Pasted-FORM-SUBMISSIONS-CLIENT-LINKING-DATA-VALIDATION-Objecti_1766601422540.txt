@@ -1,0 +1,77 @@
+FORM SUBMISSIONS – CLIENT LINKING & DATA VALIDATION
+
+Objective:
+Every form submission must be reliably linked to a specific client and stored as a lead in that client’s lead database, with proper data validation to ensure lead quality.
+
+--------------------------------
+1) Client Linking (Required)
+--------------------------------
+- Every form must be associated with a single client at creation time (when creating or editing a form this is where we should determine which client each form links to)
+- When a form is submitted:
+  - The submission must automatically create a new lead record
+  - That lead must be linked to the correct client
+  - The lead should appear in the client’s internal lead database immediately
+- The client association should NOT be user-editable on the public form
+- Client linkage can be handled via:
+  - clientId stored in the form configuration
+  - OR a hidden field injected at submit time
+
+--------------------------------
+2) Lead Data Structure
+--------------------------------
+Each segment from the lead form should relate:
+- Full Name
+- Phone Number
+- ZIP Code
+- Service Requested
+- Additional Details (optional)
+- Submission timestamp
+- Source form identifier
+- Associated client ID
+
+We need to make sure you can still customize the forms not every lead will include all of this data
+
+--------------------------------
+3) Field Validation (Critical)
+--------------------------------
+Implement strict validation on form submission for fields.
+
+- Full Name:
+  - Required
+  - Minimum two words (first + last name)
+  - Reject obviously invalid entries (e.g. single characters)
+
+- Phone Number:
+  - Required
+  - Must be a valid US phone number format
+  - Normalize and store in a consistent format
+  - Reject invalid or incomplete numbers
+
+- ZIP Code:
+  - Required
+  - Must be a valid 5-digit US ZIP code
+  - Reject non-numeric or invalid lengths
+
+- Service Requested:
+  - Required
+  - Must match one of the predefined service options for the form
+
+--------------------------------
+4) Submission Handling
+--------------------------------
+- Prevent form submission if validation fails
+- Display clear, inline error messages to the user
+- Only allow successful submissions to:
+  - Save lead data
+  - Trigger any downstream automations (webhooks, Zapier, etc.)
+
+--------------------------------
+Acceptance Criteria
+--------------------------------
+- Every form submission creates a lead
+- Every lead is linked to exactly one client
+- Invalid data cannot be submitted
+- Leads appear correctly in the client’s lead database
+- No orphan or unassigned leads exist
+
+If any assumptions need clarification, ask before implementation.

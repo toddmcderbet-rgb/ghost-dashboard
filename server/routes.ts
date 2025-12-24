@@ -323,6 +323,74 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Form not found" });
       }
 
+      const formElements = await storage.getFormElements(form.id);
+      const submissionData = req.body;
+      const errors: Record<string, string> = {};
+
+      // Extract field values by element type
+      let fullName = "";
+      let phone = "";
+      let zip = "";
+      let service = "";
+      let details = "";
+
+      for (const element of formElements) {
+        const value = submissionData[element.id] || "";
+        
+        // Validate based on element type
+        if (element.elementType === "full_name") {
+          fullName = value.trim();
+          if (element.isRequired && !fullName) {
+            errors[element.id] = "Name is required";
+          } else if (fullName && fullName.split(/\s+/).length < 2) {
+            errors[element.id] = "Please enter your first and last name";
+          }
+        }
+
+        if (element.elementType === "phone") {
+          phone = value.replace(/\D/g, "");
+          if (element.isRequired && !phone) {
+            errors[element.id] = "Phone number is required";
+          } else if (phone && (phone.length < 10 || phone.length > 11)) {
+            errors[element.id] = "Please enter a valid US phone number";
+          }
+        }
+
+        if (element.elementType === "zip") {
+          zip = value.trim();
+          if (element.isRequired && !zip) {
+            errors[element.id] = "ZIP code is required";
+          } else if (zip && !/^\d{5}$/.test(zip)) {
+            errors[element.id] = "Please enter a valid 5-digit ZIP code";
+          }
+        }
+
+        if (element.elementType === "service_request") {
+          service = value;
+          if (element.isRequired && !service) {
+            errors[element.id] = "Please select a service";
+          }
+        }
+
+        if (element.elementType === "details") {
+          details = value.trim();
+          if (element.isRequired && !details) {
+            errors[element.id] = "Details are required";
+          }
+        }
+      }
+
+      // Return validation errors if any
+      if (Object.keys(errors).length > 0) {
+        return res.status(400).json({ error: "Validation failed", errors });
+      }
+
+      // Format phone number for storage
+      const formattedPhone = phone.length === 11 && phone.startsWith("1") 
+        ? `(${phone.slice(1, 4)}) ${phone.slice(4, 7)}-${phone.slice(7)}`
+        : `(${phone.slice(0, 3)}) ${phone.slice(3, 6)}-${phone.slice(6)}`;
+
+      // Create form submission record
       const submission = await storage.createFormSubmission({
         formId: form.id,
         data: JSON.stringify(req.body),
@@ -331,13 +399,34 @@ export async function registerRoutes(
 
       await storage.incrementFormSubmissions(form.id);
 
+      // Create a lead if the form is linked to a client
+      if (form.clientId && fullName && phone) {
+        await storage.createLead({
+          name: fullName,
+          phone: formattedPhone,
+          zip: zip || "00000",
+          service: service || "Form Submission",
+          source: `Form: ${form.name}`,
+          status: "sold",
+          clientId: form.clientId,
+          price: "50",
+        });
+      }
+
       if (form.webhookUrl) {
         sendWebhook(form.webhookUrl, {
           formId: form.id,
           formName: form.name,
           submissionId: submission.id,
           submittedAt: submission.createdAt,
-          data: req.body,
+          data: {
+            fullName,
+            phone: formattedPhone,
+            zip,
+            service,
+            details,
+            ...req.body,
+          },
         }, submission.id);
       }
 
@@ -353,6 +442,7 @@ export async function registerRoutes(
         }
       });
     } catch (error) {
+      console.error("Form submission error:", error);
       res.status(500).json({ error: "Failed to submit form" });
     }
   });
