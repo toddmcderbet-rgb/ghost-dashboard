@@ -1,13 +1,13 @@
-# Ghost Media PPL Hub
+# Ghost Leads PPL Hub
 
 ## Overview
 
-Ghost Media PPL Hub is a lead management command center designed to replace GoHighLevel functionality. The application manages lead and client data with two distinct areas:
+Ghost Leads PPL Hub is a multi-domain lead management command center designed to replace GoHighLevel functionality. The system operates across two domains:
 
-- **Internal (Admin)**: Dashboard with View, Create, and Grow tabs for managing clients, leads, and custom forms
-- **External (Client)**: Read-only dashboards accessible via secure tokenized URLs (no authentication required)
+- **ghostleads.app (Admin)**: Internal dashboard with View, Create, and Grow tabs for managing clients, leads, forms, and finances
+- **home-pros-local.com (Public)**: Public-facing domain restricted to form routes only (`/f/*` paths), displaying client branding
 
-Core features include client management, lead tracking with assignment/dispute workflows, a dynamic form builder, and client onboarding submissions.
+Core features include client management, lead tracking with assignment/dispute workflows, a dynamic form builder with drag-and-drop, and client onboarding submissions.
 
 ## User Preferences
 
@@ -15,13 +15,21 @@ Preferred communication style: Simple, everyday language.
 
 ## System Architecture
 
+### Multi-Domain Architecture
+- **Domain Detection**: Server-side middleware inspects hostname to route requests
+- **Route Restrictions**: Public domain (`home-pros-local.com`) only allows `/f/*`, `/api/forms/*`, and `/api/config/*` routes
+- **Admin Domain**: Full access to all routes on `ghostleads.app` and Replit domains
+- **Client-Side Detection**: `use-domain.ts` hook fetches domain config from `/api/config/domain`
+
 ### Frontend Architecture
-- **Framework**: React with Vite (not Next.js despite initial spec)
+- **Framework**: React with Vite
 - **Routing**: Wouter for client-side routing
 - **Styling**: Tailwind CSS v4 with CSS variables for theming
 - **UI Components**: shadcn/ui (New York style) with Radix UI primitives
 - **State Management**: TanStack React Query for server state
-- **Design**: Dark mode first, minimal command-center aesthetic with Inter font
+- **Design**: Dark command-center aesthetic for admin, mobile-first light design for public forms
+- **Fonts**: Inter for UI, JetBrains Mono for data/IDs
+- **Drag-and-Drop**: @dnd-kit library for form field reordering
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express
@@ -39,12 +47,22 @@ Preferred communication style: Simple, everyday language.
 - **Clients**: Company profiles with tokens for external access, ad spend, and balance tracking
 - **Leads**: Contact records with assignment status, pricing, and client relationships
 - **Lead Metadata**: Per-client notes and follow-up status for shared leads
-- **Forms**: Dynamic form definitions with ordered elements
-- **Form Submissions**: Captured form data with optional webhook delivery
+- **Forms**: Dynamic form definitions with branding, thank-you page settings, tracking pixels, webhooks
+- **Form Elements**: Ordered form fields with drag-and-drop support
+- **Form Submissions**: Captured form data with webhook delivery status tracking
 - **Client Submissions**: Onboarding form submissions
+
+### Form Builder Features
+- **Drag-and-Drop**: Field reordering with @dnd-kit (PointerSensor + KeyboardSensor)
+- **Live Preview**: Real-time form and thank-you page preview panels
+- **Branding**: Logo, colors, background customization per form
+- **Thank-You Page**: Custom headline, message, button, and tracking pixel support
+- **Webhooks**: Async processing with status tracking (pending, sent, failed)
+- **Mobile-First**: Large inputs (h-14), clean design optimized for paid ad traffic
 
 ### Security Model
 - External client dashboards use unguessable UUID tokens in URL (`/c/:token`)
+- Public forms accessible without authentication at `/f/:slug`
 - No authentication on external routes; data is read-only
 - Admin routes at `/dashboard/*` (authentication not yet implemented)
 - Form submissions create leads automatically
@@ -54,10 +72,14 @@ Preferred communication style: Simple, everyday language.
 client/           # React frontend
   src/
     pages/        # Route components
+      form-builder.tsx    # Form builder with drag-and-drop
+      public-form.tsx     # Public form renderer
     components/   # UI components (shadcn/ui)
     lib/          # API client, utilities
     hooks/        # Custom React hooks
+      use-domain.ts       # Multi-domain detection
 server/           # Express backend
+  index.ts        # Domain detection middleware
   routes.ts       # API endpoint definitions
   storage.ts      # Database operations interface
   db.ts           # Drizzle database connection
@@ -73,12 +95,22 @@ shared/           # Shared code (schema, types)
 
 ### Third-Party Services
 - **Webhooks**: Form submissions can trigger POST requests to configured URLs
+- **Custom Domains**: home-pros-local.com purchased via Replit (DNS propagation up to 48 hours)
 
 ### Key NPM Packages
 - `express`: HTTP server framework
 - `drizzle-orm` / `drizzle-kit`: Database ORM and migrations
 - `@tanstack/react-query`: Data fetching and caching
+- `@dnd-kit/core`, `@dnd-kit/sortable`: Drag-and-drop functionality
 - `wouter`: Lightweight React router
 - `zod`: Runtime validation
 - `date-fns`: Date formatting
 - Radix UI primitives: Accessible UI components
+
+## Recent Changes
+
+- **Dec 24, 2025**: Fixed form save functionality by filtering read-only fields before API calls
+- **Dec 24, 2025**: Added live thank-you page preview panel in form builder
+- **Dec 24, 2025**: Implemented drag-and-drop field reordering with @dnd-kit
+- **Dec 24, 2025**: Built multi-domain architecture with route restrictions
+- **Dec 24, 2025**: Mobile-first public form design with large inputs and clean styling
