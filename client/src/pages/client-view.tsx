@@ -3,6 +3,8 @@ import { mockClients, mockLeads } from "@/lib/mock-data";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { 
   Table, 
   TableBody, 
@@ -29,18 +31,37 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ShieldAlert, CheckCircle, Gift } from "lucide-react";
+import { ShieldAlert, Gift, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
+
+type FollowUpStatus = "none" | "closed" | "meeting_set" | "not_a_dit" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "follow_up_4" | "follow_up_5" | "follow_up_6" | "follow_up_7";
+
+const followUpOptions: { value: FollowUpStatus; label: string; color: string }[] = [
+  { value: "closed", label: "Closed", color: "bg-green-600 hover:bg-green-700" },
+  { value: "meeting_set", label: "Meeting Set", color: "bg-blue-600 hover:bg-blue-700" },
+  { value: "not_a_dit", label: "Not A Dit", color: "bg-red-600 hover:bg-red-700" },
+  { value: "follow_up_1", label: "Follow Up 1", color: "bg-purple-500 hover:bg-purple-600" },
+  { value: "follow_up_2", label: "Follow Up 2", color: "bg-purple-600 hover:bg-purple-700" },
+  { value: "follow_up_3", label: "Follow Up 3", color: "bg-purple-700 hover:bg-purple-800" },
+  { value: "follow_up_4", label: "Follow Up 4", color: "bg-purple-800 hover:bg-purple-900" },
+  { value: "follow_up_5", label: "Follow Up 5", color: "bg-indigo-600 hover:bg-indigo-700" },
+  { value: "follow_up_6", label: "Follow Up 6", color: "bg-indigo-700 hover:bg-indigo-800" },
+  { value: "follow_up_7", label: "Follow Up 7", color: "bg-indigo-800 hover:bg-indigo-900" },
+];
 
 export default function ClientView() {
   const [, params] = useRoute("/c/:token");
   const token = params?.token;
   const [usedCredits, setUsedCredits] = useState(0);
-  const [creditDialogOpen, setCreditorDialogOpen] = useState(false);
+  const [creditDialogOpen, setCrediorDialogOpen] = useState(false);
   const [selectLeadDialogOpen, setSelectLeadDialogOpen] = useState(false);
   const [creditedLeads, setCreditedLeads] = useState<Set<string>>(new Set());
-  const [selectedLeadForCredit, setSelectedLeadForCredit] = useState<string | null>(null);
+  const [followUpStatuses, setFollowUpStatuses] = useState<Record<string, FollowUpStatus>>({});
+  const [leadNotes, setLeadNotes] = useState<Record<string, string>>({});
+  const [selectedLeadForTracker, setSelectedLeadForTracker] = useState<string | null>(null);
+  const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
+  const [noteText, setNoteText] = useState("");
   
   const client = mockClients.find(c => c.token === token);
   
@@ -64,16 +85,46 @@ export default function ClientView() {
   const availableCredits = leadCredits - usedCredits;
 
   const handleUseCredit = () => {
-    setCreditorDialogOpen(false);
+    setCrediorDialogOpen(false);
     setSelectLeadDialogOpen(true);
   };
 
   const handleSelectLead = (leadId: string) => {
-    setSelectedLeadForCredit(leadId);
     setCreditedLeads(prev => new Set(Array.from(prev).concat([leadId])));
     setUsedCredits(prev => prev + 1);
     setSelectLeadDialogOpen(false);
   };
+
+  const handleOpenTracker = (leadId: string) => {
+    setSelectedLeadForTracker(leadId);
+    setNoteText(leadNotes[leadId] || "");
+    setTrackerDialogOpen(true);
+  };
+
+  const handleSaveNotes = () => {
+    if (selectedLeadForTracker) {
+      setLeadNotes(prev => ({ ...prev, [selectedLeadForTracker]: noteText }));
+    }
+  };
+
+  const handleStatusChange = (status: FollowUpStatus) => {
+    if (selectedLeadForTracker) {
+      setFollowUpStatuses(prev => ({ ...prev, [selectedLeadForTracker]: status }));
+    }
+  };
+
+  const getStatusBadge = (status: FollowUpStatus | undefined) => {
+    if (!status || status === "none") return <span className="text-xs text-muted-foreground">No status</span>;
+    const option = followUpOptions.find(opt => opt.value === status);
+    if (!option) return null;
+    return (
+      <Badge className={`${option.color} text-white text-[10px] px-2`}>
+        {option.label}
+      </Badge>
+    );
+  };
+
+  const selectedLead = clientLeads.find(l => l.id === selectedLeadForTracker);
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -145,7 +196,7 @@ export default function ClientView() {
               <p className="text-sm text-muted-foreground mt-1">Replace a lead at no cost with your Ghost Media lead credit.</p>
             </div>
             <Button 
-              onClick={() => setCreditorDialogOpen(true)}
+              onClick={() => setCrediorDialogOpen(true)}
               className="bg-blue-600 hover:bg-blue-700"
             >
               Use Lead Credit
@@ -167,6 +218,7 @@ export default function ClientView() {
                   <TableHead>Phone</TableHead>
                   <TableHead>Service</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Follow Up Tracker</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -187,11 +239,23 @@ export default function ClientView() {
                         <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10">Delivered</Badge>
                       )}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <button 
+                        onClick={() => handleOpenTracker(lead.id)}
+                        className="text-xs text-primary hover:text-primary/80 transition-colors"
+                      >
+                        {followUpStatuses[lead.id] ? (
+                          <div>{getStatusBadge(followUpStatuses[lead.id])}</div>
+                        ) : (
+                          <span className="text-muted-foreground hover:text-foreground">+ Add Status</span>
+                        )}
+                      </button>
+                    </TableCell>
                   </TableRow>
                 ))}
                 {clientLeads.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
                       No leads found.
                     </TableCell>
                   </TableRow>
@@ -203,7 +267,7 @@ export default function ClientView() {
       </main>
 
       {/* Use Credit Confirmation Dialog */}
-      <AlertDialog open={creditDialogOpen} onOpenChange={setCreditorDialogOpen}>
+      <AlertDialog open={creditDialogOpen} onOpenChange={setCrediorDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Use Lead Credit</AlertDialogTitle>
@@ -249,6 +313,76 @@ export default function ClientView() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setSelectLeadDialogOpen(false)}>
               Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Follow Up Tracker Dialog */}
+      <Dialog open={trackerDialogOpen} onOpenChange={setTrackerDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Follow Up Tracker - {selectedLead?.name}</DialogTitle>
+            <DialogDescription>
+              Select a follow-up status for this lead and add notes.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-6 py-4">
+            {/* Follow Up Status Buttons */}
+            <div>
+              <h4 className="text-sm font-semibold mb-3">Follow Up Status</h4>
+              <div className="grid grid-cols-2 gap-2">
+                {followUpOptions.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => handleStatusChange(option.value)}
+                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                      followUpStatuses[selectedLeadForTracker || ""] === option.value
+                        ? option.color + " text-white"
+                        : `border border-border hover:bg-accent/50`
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Current Status Display */}
+            {followUpStatuses[selectedLeadForTracker || ""] && (
+              <div className="p-3 bg-accent/30 rounded-md border border-border">
+                <p className="text-xs text-muted-foreground">Current Status</p>
+                <div className="mt-2">
+                  {getStatusBadge(followUpStatuses[selectedLeadForTracker || ""])}
+                </div>
+              </div>
+            )}
+
+            {/* Notes Section */}
+            <div>
+              <h4 className="text-sm font-semibold mb-2">Notes</h4>
+              <Textarea
+                placeholder="Add notes about this lead..."
+                value={noteText}
+                onChange={(e) => setNoteText(e.target.value)}
+                className="min-h-[120px] bg-background/50"
+              />
+              <p className="text-xs text-muted-foreground mt-2">
+                {noteText.length} characters
+              </p>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setTrackerDialogOpen(false)}>
+              Close
+            </Button>
+            <Button onClick={() => {
+              handleSaveNotes();
+              setTrackerDialogOpen(false);
+            }} className="bg-primary hover:bg-primary/90">
+              Save Notes & Status
             </Button>
           </DialogFooter>
         </DialogContent>
