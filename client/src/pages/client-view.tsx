@@ -33,7 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { ShieldAlert, Gift, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 type FollowUpStatus = "none" | "closed" | "meeting_set" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "follow_up_4" | "follow_up_5" | "follow_up_6" | "follow_up_7";
 
@@ -52,15 +52,64 @@ const followUpOptions: { value: FollowUpStatus; label: string; color: string }[]
 export default function ClientView() {
   const [, params] = useRoute("/c/:token");
   const token = params?.token;
-  const [usedCredits, setUsedCredits] = useState(0);
+
+  // Initialize states from localStorage
+  const getStorageKey = (key: string) => `client_${token}_${key}`;
+
+  const [usedCredits, setUsedCredits] = useState<number>(() => {
+    if (typeof window === "undefined") return 0;
+    const saved = localStorage.getItem(getStorageKey("usedCredits"));
+    return saved ? parseInt(saved) : 0;
+  });
+
+  const [creditedLeads, setCreditedLeads] = useState<Set<string>>(() => {
+    if (typeof window === "undefined") return new Set();
+    const saved = localStorage.getItem(getStorageKey("creditedLeads"));
+    return new Set(saved ? JSON.parse(saved) : []);
+  });
+
+  const [followUpStatuses, setFollowUpStatuses] = useState<Record<string, FollowUpStatus>>(() => {
+    if (typeof window === "undefined") return {};
+    const saved = localStorage.getItem(getStorageKey("followUpStatuses"));
+    return saved ? JSON.parse(saved) : {};
+  });
+
+  const [leadNotes, setLeadNotes] = useState<Record<string, string>>(() => {
+    if (typeof window === "undefined") return {};
+    const saved = localStorage.getItem(getStorageKey("leadNotes"));
+    return saved ? JSON.parse(saved) : {};
+  });
+
   const [creditDialogOpen, setCrediorDialogOpen] = useState(false);
   const [selectLeadDialogOpen, setSelectLeadDialogOpen] = useState(false);
-  const [creditedLeads, setCreditedLeads] = useState<Set<string>>(new Set());
-  const [followUpStatuses, setFollowUpStatuses] = useState<Record<string, FollowUpStatus>>({});
-  const [leadNotes, setLeadNotes] = useState<Record<string, string>>({});
   const [selectedLeadForTracker, setSelectedLeadForTracker] = useState<string | null>(null);
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+
+  // Save to localStorage whenever states change
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem(getStorageKey("usedCredits"), usedCredits.toString());
+    }
+  }, [usedCredits, token, getStorageKey]);
+
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem(getStorageKey("creditedLeads"), JSON.stringify(Array.from(creditedLeads)));
+    }
+  }, [creditedLeads, token, getStorageKey]);
+
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem(getStorageKey("followUpStatuses"), JSON.stringify(followUpStatuses));
+    }
+  }, [followUpStatuses, token, getStorageKey]);
+
+  useEffect(() => {
+    if (token) {
+      localStorage.setItem(getStorageKey("leadNotes"), JSON.stringify(leadNotes));
+    }
+  }, [leadNotes, token, getStorageKey]);
   
   const client = mockClients.find(c => c.token === token);
   
