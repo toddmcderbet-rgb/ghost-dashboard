@@ -503,5 +503,15 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/client-submissions/:id/approve", async (req, res) => {
+    try {
+      const client = await storage.approveClientSubmission(req.params.id);
+      res.json({ success: true, client });
+    } catch (error) {
+      console.error("Approve client error:", error);
+      res.status(500).json({ error: "Failed to approve client submission" });
+    }
+  });
+
   return httpServer;
 }

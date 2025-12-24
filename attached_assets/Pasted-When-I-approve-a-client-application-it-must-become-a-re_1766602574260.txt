@@ -1,0 +1,57 @@
+When I approve a client application, it must become a real “Client” across the entire system—showing up in the Client Roster, available in the Form Builder integrations, and receiving lead submissions that appear on their client dashboard.
+
+--------------------------------
+1) Approving a Client Application
+--------------------------------
+When I click “Approve” on a client application:
+- Create (or convert into) a real Client record in the database
+- Set status = ACTIVE (or APPROVED)
+- Generate an external client dashboard token (for /c/{token}) if not already created
+- Preserve all onboarding details (company name, phone/email, services, location, radius, etc.)
+
+--------------------------------
+2) Client Roster Population
+--------------------------------
+Immediately after approval:
+- The approved client MUST appear in the Client Roster table on the Overview page
+- The roster row should show correct status + basic metrics (even if 0 for now)
+- Search / filters should include this client
+
+--------------------------------
+3) Form Builder Integration Dropdown
+--------------------------------
+In the Form Builder “Integrations” tab (or wherever client linking is done):
+- Approved/active clients should appear as selectable options
+- Disapproved/pending clients should NOT appear
+- When a client is selected for a form, that form becomes linked to that client
+
+--------------------------------
+4) Lead Routing From Form Submissions
+--------------------------------
+When a lead submits a published form:
+- The system must create a Lead record in the database
+- That lead MUST be linked to:
+  - the correct form
+  - the correct client (based on the form’s linked client)
+- The lead must appear in:
+  - the internal view/client detail page (admin)
+  - the client’s external dashboard (/c/{token})
+- All lead fields should be stored and displayed:
+  - full name, phone, zip, service requested, details, timestamp, status
+
+--------------------------------
+5) Validation / Safety Checks
+--------------------------------
+- If a form has no client linked, block publishing OR show a clear warning and prevent submission from creating an unassigned lead
+- No orphan leads should exist without a clientId
+- Ensure metrics (leads delivered, disputes, total volume, etc.) update correctly based on this linkage
+
+--------------------------------
+Acceptance Criteria (Must Pass)
+--------------------------------
+1) Approve client application → client appears in Client Roster
+2) Approved client appears in Form Builder client selector
+3) Form linked to client → new submissions create leads linked to that client
+4) Leads show in BOTH admin client view and client external dashboard
+5) No unassigned/orphan leads are created
+

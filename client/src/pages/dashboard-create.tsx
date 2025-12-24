@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/table";
 import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission } from "@/lib/api";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
@@ -44,6 +44,25 @@ export default function DashboardCreate() {
     mutationFn: ({ id, status }: { id: string; status: string }) => updateClientSubmissionStatus(id, status),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clientSubmissions"] });
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => approveClientSubmission(id),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["clientSubmissions"] });
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      toast({ 
+        title: "Client Approved", 
+        description: `${data.client.company} is now active and can receive leads.` 
+      });
+    },
+    onError: () => {
+      toast({ 
+        title: "Error", 
+        description: "Failed to approve client.", 
+        variant: "destructive" 
+      });
     },
   });
 
@@ -194,7 +213,8 @@ export default function DashboardCreate() {
                                     size="sm" 
                                     variant="outline"
                                     className="text-green-500 border-green-500/20 hover:bg-green-500/10"
-                                    onClick={() => updateStatusMutation.mutate({ id: submission.id, status: "approved" })}
+                                    onClick={() => approveMutation.mutate(submission.id)}
+                                    disabled={approveMutation.isPending}
                                     data-testid={`button-approve-${submission.id}`}
                                   >
                                     <CheckCircle2 className="w-3 h-3 mr-1" /> Approve

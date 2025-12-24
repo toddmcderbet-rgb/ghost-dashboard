@@ -216,7 +216,18 @@ export async function updateClientSubmissionStatus(id: string, status: string): 
   const response = await fetch(`${API_BASE}/client-submissions/${id}/status`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
+    credentials: "include",
     body: JSON.stringify({ status }),
   });
   if (!response.ok) throw new Error("Failed to update submission status");
+}
+
+export async function approveClientSubmission(id: string): Promise<{ success: boolean; client: Client }> {
+  const response = await fetch(`${API_BASE}/client-submissions/${id}/approve`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  if (!response.ok) throw new Error("Failed to approve client submission");
+  return response.json();
 }

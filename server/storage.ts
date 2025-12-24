@@ -71,8 +71,10 @@ export interface IStorage {
 
   // Client submission operations
   getAllClientSubmissions(): Promise<ClientSubmission[]>;
+  getClientSubmissionById(id: string): Promise<ClientSubmission | undefined>;
   createClientSubmission(submission: InsertClientSubmission): Promise<ClientSubmission>;
   updateClientSubmissionStatus(id: string, status: string): Promise<void>;
+  approveClientSubmission(id: string): Promise<Client>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -266,6 +268,11 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(clientSubmissions).orderBy(desc(clientSubmissions.createdAt));
   }
 
+  async getClientSubmissionById(id: string): Promise<ClientSubmission | undefined> {
+    const [submission] = await db.select().from(clientSubmissions).where(eq(clientSubmissions.id, id));
+    return submission || undefined;
+  }
+
   async createClientSubmission(submission: InsertClientSubmission): Promise<ClientSubmission> {
     const [created] = await db.insert(clientSubmissions).values(submission).returning();
     return created;
@@ -273,6 +280,39 @@ export class DatabaseStorage implements IStorage {
 
   async updateClientSubmissionStatus(id: string, status: string): Promise<void> {
     await db.update(clientSubmissions).set({ status }).where(eq(clientSubmissions.id, id));
+  }
+
+  async approveClientSubmission(id: string): Promise<Client> {
+    const submission = await this.getClientSubmissionById(id);
+    if (!submission) {
+      throw new Error("Client submission not found");
+    }
+
+    // Generate a unique token for the client dashboard
+    const token = crypto.randomUUID();
+
+    // Extract company name from the submission (use name if no website)
+    const companyName = submission.companyWebsite 
+      ? submission.companyWebsite.replace(/^https?:\/\//, '').replace(/^www\./, '').split('.')[0]
+      : submission.name.split(' ')[0] + "'s Business";
+
+    // Create the client record
+    const [client] = await db.insert(clients).values({
+      name: submission.name,
+      company: companyName.charAt(0).toUpperCase() + companyName.slice(1),
+      email: submission.email,
+      token: token,
+      status: "active",
+      adSpend: "0",
+      balance: "0",
+    }).returning();
+
+    // Update the submission status to approved
+    await db.update(clientSubmissions)
+      .set({ status: "approved" })
+      .where(eq(clientSubmissions.id, id));
+
+    return client;
   }
 }
 
