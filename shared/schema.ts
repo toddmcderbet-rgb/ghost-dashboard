@@ -1,18 +1,92 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
+// Clients table
+export const clients = pgTable("clients", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  name: text("name").notNull(),
+  company: text("company").notNull(),
+  email: text("email").notNull(),
+  token: varchar("token").notNull().unique(),
+  status: varchar("status", { length: 20 }).notNull().default("active"),
+  adSpend: decimal("ad_spend", { precision: 10, scale: 2 }).notNull().default("0"),
+  balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default("0"),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const clientsRelations = relations(clients, ({ many }) => ({
+  leads: many(leads),
+  leadMetadata: many(leadMetadata),
+}));
+
+export const insertClientSchema = createInsertSchema(clients).omit({ id: true });
+export type InsertClient = z.infer<typeof insertClientSchema>;
+export type Client = typeof clients.$inferSelect;
+
+// Leads table
+export const leads = pgTable("leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  phone: text("phone").notNull(),
+  zip: varchar("zip", { length: 10 }).notNull(),
+  service: text("service").notNull(),
+  source: text("source").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("unassigned"),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "set null" }),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull().default("50"),
+  date: timestamp("date").notNull().defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export const leadsRelations = relations(leads, ({ one, many }) => ({
+  client: one(clients, {
+    fields: [leads.clientId],
+    references: [clients.id],
+  }),
+  metadata: many(leadMetadata),
+}));
+
+export const insertLeadSchema = createInsertSchema(leads).omit({ id: true });
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+export type Lead = typeof leads.$inferSelect;
+
+// Lead metadata (client-specific: follow-up status, notes, credited flag)
+export const leadMetadata = pgTable("lead_metadata", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leadId: varchar("lead_id").notNull().references(() => leads.id, { onDelete: "cascade" }),
+  clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  followUpStatus: varchar("follow_up_status", { length: 20 }).notNull().default("none"),
+  notes: text("notes").default(""),
+  isCredited: boolean("is_credited").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const leadMetadataRelations = relations(leadMetadata, ({ one }) => ({
+  lead: one(leads, {
+    fields: [leadMetadata.leadId],
+    references: [leads.id],
+  }),
+  client: one(clients, {
+    fields: [leadMetadata.clientId],
+    references: [clients.id],
+  }),
+}));
+
+export const insertLeadMetadataSchema = createInsertSchema(leadMetadata).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertLeadMetadata = z.infer<typeof insertLeadMetadataSchema>;
+export type LeadMetadata = typeof leadMetadata.$inferSelect;
+
+// Forms table
+export const forms = pgTable("forms", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: varchar("slug").notNull().unique(),
+  visits: integer("visits").notNull().default(0),
+  submissions: integer("submissions").notNull().default(0),
+});
+
+export const insertFormSchema = createInsertSchema(forms).omit({ id: true });
+export type InsertForm = z.infer<typeof insertFormSchema>;
+export type Form = typeof forms.$inferSelect;
