@@ -78,18 +78,89 @@ export const insertLeadMetadataSchema = createInsertSchema(leadMetadata).omit({ 
 export type InsertLeadMetadata = z.infer<typeof insertLeadMetadataSchema>;
 export type LeadMetadata = typeof leadMetadata.$inferSelect;
 
-// Forms table
+// Forms table - enhanced for form builder
 export const forms = pgTable("forms", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   slug: varchar("slug").notNull().unique(),
+  clientId: varchar("client_id").references(() => clients.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 20 }).notNull().default("draft"),
   visits: integer("visits").notNull().default(0),
   submissions: integer("submissions").notNull().default(0),
+  logoUrl: text("logo_url"),
+  backgroundColor: varchar("background_color", { length: 20 }).default("#ffffff"),
+  customImageUrl: text("custom_image_url"),
+  brandName: text("brand_name"),
+  headline: text("headline").default("Get A Free Quote!"),
+  subheadline: text("subheadline"),
+  buttonText: text("button_text").default("GET MY QUOTE"),
+  buttonColor: varchar("button_color", { length: 20 }).default("#16a34a"),
+  thankYouHeadline: text("thank_you_headline").default("One of our representatives will contact you ASAP!"),
+  thankYouMessage: text("thank_you_message").default("Keep an eye out for a text!"),
+  thankYouButtonText: text("thank_you_button_text"),
+  thankYouButtonUrl: text("thank_you_button_url"),
+  trackingCode: text("tracking_code"),
+  webhookUrl: text("webhook_url"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
-export const insertFormSchema = createInsertSchema(forms).omit({ id: true });
+export const formsRelations = relations(forms, ({ one, many }) => ({
+  client: one(clients, {
+    fields: [forms.clientId],
+    references: [clients.id],
+  }),
+  elements: many(formElements),
+  formSubmissions: many(formSubmissions),
+}));
+
+export const insertFormSchema = createInsertSchema(forms).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertForm = z.infer<typeof insertFormSchema>;
 export type Form = typeof forms.$inferSelect;
+
+// Form Elements - fields within a form
+export const formElements = pgTable("form_elements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+  elementType: varchar("element_type", { length: 30 }).notNull(),
+  label: text("label").notNull(),
+  placeholder: text("placeholder"),
+  helpText: text("help_text"),
+  isRequired: boolean("is_required").notNull().default(true),
+  position: integer("position").notNull().default(0),
+});
+
+export const formElementsRelations = relations(formElements, ({ one }) => ({
+  form: one(forms, {
+    fields: [formElements.formId],
+    references: [forms.id],
+  }),
+}));
+
+export const insertFormElementSchema = createInsertSchema(formElements).omit({ id: true });
+export type InsertFormElement = z.infer<typeof insertFormElementSchema>;
+export type FormElement = typeof formElements.$inferSelect;
+
+// Form Submissions - lead data from form submissions
+export const formSubmissions = pgTable("form_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  formId: varchar("form_id").notNull().references(() => forms.id, { onDelete: "cascade" }),
+  data: text("data").notNull(),
+  webhookStatus: varchar("webhook_status", { length: 20 }).default("pending"),
+  webhookSentAt: timestamp("webhook_sent_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const formSubmissionsRelations = relations(formSubmissions, ({ one }) => ({
+  form: one(forms, {
+    fields: [formSubmissions.formId],
+    references: [forms.id],
+  }),
+}));
+
+export const insertFormSubmissionSchema = createInsertSchema(formSubmissions).omit({ id: true, createdAt: true });
+export type InsertFormSubmission = z.infer<typeof insertFormSubmissionSchema>;
+export type FormSubmission = typeof formSubmissions.$inferSelect;
 
 // Client Onboarding Submissions table
 export const clientSubmissions = pgTable("client_submissions", {
