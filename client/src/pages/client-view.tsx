@@ -35,12 +35,11 @@ import { ShieldAlert, Gift, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
 
-type FollowUpStatus = "none" | "closed" | "meeting_set" | "not_a_dit" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "follow_up_4" | "follow_up_5" | "follow_up_6" | "follow_up_7";
+type FollowUpStatus = "none" | "closed" | "meeting_set" | "follow_up_1" | "follow_up_2" | "follow_up_3" | "follow_up_4" | "follow_up_5" | "follow_up_6" | "follow_up_7";
 
 const followUpOptions: { value: FollowUpStatus; label: string; color: string }[] = [
   { value: "closed", label: "Closed", color: "bg-green-600 hover:bg-green-700" },
   { value: "meeting_set", label: "Meeting Set", color: "bg-blue-600 hover:bg-blue-700" },
-  { value: "not_a_dit", label: "Not A Dit", color: "bg-red-600 hover:bg-red-700" },
   { value: "follow_up_1", label: "Follow Up 1", color: "bg-purple-500 hover:bg-purple-600" },
   { value: "follow_up_2", label: "Follow Up 2", color: "bg-purple-600 hover:bg-purple-700" },
   { value: "follow_up_3", label: "Follow Up 3", color: "bg-purple-700 hover:bg-purple-800" },
@@ -320,7 +319,7 @@ export default function ClientView() {
 
       {/* Follow Up Tracker Dialog */}
       <Dialog open={trackerDialogOpen} onOpenChange={setTrackerDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Follow Up Tracker - {selectedLead?.name}</DialogTitle>
             <DialogDescription>
@@ -328,16 +327,16 @@ export default function ClientView() {
             </DialogDescription>
           </DialogHeader>
           
-          <div className="space-y-6 py-4">
-            {/* Follow Up Status Buttons */}
+          <div className="grid grid-cols-2 gap-6 py-4">
+            {/* Left: Follow Up Status Buttons */}
             <div>
               <h4 className="text-sm font-semibold mb-3">Follow Up Status</h4>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-2">
                 {followUpOptions.map((option) => (
                   <button
                     key={option.value}
                     onClick={() => handleStatusChange(option.value)}
-                    className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
+                    className={`w-full px-4 py-2 rounded-md text-sm font-medium transition-colors ${
                       followUpStatuses[selectedLeadForTracker || ""] === option.value
                         ? option.color + " text-white"
                         : `border border-border hover:bg-accent/50`
@@ -347,26 +346,26 @@ export default function ClientView() {
                   </button>
                 ))}
               </div>
+
+              {/* Current Status Display */}
+              {followUpStatuses[selectedLeadForTracker || ""] && (
+                <div className="p-3 bg-accent/30 rounded-md border border-border mt-4">
+                  <p className="text-xs text-muted-foreground">Current Status</p>
+                  <div className="mt-2">
+                    {getStatusBadge(followUpStatuses[selectedLeadForTracker || ""])}
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Current Status Display */}
-            {followUpStatuses[selectedLeadForTracker || ""] && (
-              <div className="p-3 bg-accent/30 rounded-md border border-border">
-                <p className="text-xs text-muted-foreground">Current Status</p>
-                <div className="mt-2">
-                  {getStatusBadge(followUpStatuses[selectedLeadForTracker || ""])}
-                </div>
-              </div>
-            )}
-
-            {/* Notes Section */}
+            {/* Right: Notes Section */}
             <div>
               <h4 className="text-sm font-semibold mb-2">Notes</h4>
               <Textarea
                 placeholder="Add notes about this lead..."
                 value={noteText}
                 onChange={(e) => setNoteText(e.target.value)}
-                className="min-h-[120px] bg-background/50"
+                className="min-h-[320px] bg-background/50"
               />
               <p className="text-xs text-muted-foreground mt-2">
                 {noteText.length} characters
