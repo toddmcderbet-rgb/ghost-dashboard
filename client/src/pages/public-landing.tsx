@@ -1,11 +1,22 @@
+import { useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Home, Phone, Shield } from "lucide-react";
 
 export default function PublicLanding() {
+  useEffect(() => {
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex, nofollow';
+    document.head.appendChild(meta);
+    return () => {
+      if (document.head.contains(meta)) {
+        document.head.removeChild(meta);
+      }
+    };
+  }, []);
+
   return (
     <>
-      <meta name="robots" content="noindex, nofollow" />
       <div className="min-h-screen bg-gradient-to-b from-neutral-900 to-neutral-950 flex flex-col items-center justify-center p-4">
         <div className="max-w-2xl w-full text-center space-y-8">
           <div className="space-y-4">
