@@ -21,6 +21,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { ShieldAlert, CheckCircle, Gift } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { useState } from "react";
@@ -30,6 +38,9 @@ export default function ClientView() {
   const token = params?.token;
   const [usedCredits, setUsedCredits] = useState(0);
   const [creditDialogOpen, setCreditorDialogOpen] = useState(false);
+  const [selectLeadDialogOpen, setSelectLeadDialogOpen] = useState(false);
+  const [creditedLeads, setCreditedLeads] = useState<Set<string>>(new Set());
+  const [selectedLeadForCredit, setSelectedLeadForCredit] = useState<string | null>(null);
   
   const client = mockClients.find(c => c.token === token);
   
@@ -53,10 +64,15 @@ export default function ClientView() {
   const availableCredits = leadCredits - usedCredits;
 
   const handleUseCredit = () => {
-    if (availableCredits > 0) {
-      setUsedCredits(prev => prev + 1);
-      setCreditorDialogOpen(false);
-    }
+    setCreditorDialogOpen(false);
+    setSelectLeadDialogOpen(true);
+  };
+
+  const handleSelectLead = (leadId: string) => {
+    setSelectedLeadForCredit(leadId);
+    setCreditedLeads(prev => new Set(Array.from(prev).concat([leadId])));
+    setUsedCredits(prev => prev + 1);
+    setSelectLeadDialogOpen(false);
   };
 
   return (
@@ -163,7 +179,9 @@ export default function ClientView() {
                     <TableCell>{lead.phone}</TableCell>
                     <TableCell>{lead.service}</TableCell>
                     <TableCell>
-                      {lead.status === "disputed" ? (
+                      {creditedLeads.has(lead.id) ? (
+                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600">Credited Lead</Badge>
+                      ) : lead.status === "disputed" ? (
                         <Badge variant="destructive" className="h-5 text-[10px] px-2">Disputed</Badge>
                       ) : (
                         <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10">Delivered</Badge>
@@ -184,6 +202,7 @@ export default function ClientView() {
         </div>
       </main>
 
+      {/* Use Credit Confirmation Dialog */}
       <AlertDialog open={creditDialogOpen} onOpenChange={setCreditorDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -198,11 +217,42 @@ export default function ClientView() {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleUseCredit} className="bg-blue-600 hover:bg-blue-700">
-              Use Credit
+              Continue
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Select Lead Dialog */}
+      <Dialog open={selectLeadDialogOpen} onOpenChange={setSelectLeadDialogOpen}>
+        <DialogContent className="max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Select a Lead to Credit</DialogTitle>
+            <DialogDescription>
+              Choose which lead you would like to use your lead credit on. This lead will be marked as "Credited Lead".
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            {clientLeads.map((lead) => (
+              <button
+                key={lead.id}
+                onClick={() => handleSelectLead(lead.id)}
+                className="w-full text-left p-3 rounded-md border border-border hover:bg-accent/50 transition-colors"
+              >
+                <div className="font-medium">{lead.name}</div>
+                <div className="text-sm text-muted-foreground">
+                  {lead.phone} • {lead.service} • {format(parseISO(lead.date), "MMM d, yyyy")}
+                </div>
+              </button>
+            ))}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setSelectLeadDialogOpen(false)}>
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
