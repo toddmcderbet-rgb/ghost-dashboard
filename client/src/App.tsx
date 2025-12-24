@@ -12,6 +12,7 @@ import DashboardGrow from "@/pages/dashboard-grow";
 import ClientView from "@/pages/client-view";
 import PublicForm from "@/pages/public-form";
 import ClientOnboarding from "@/pages/client-onboarding";
+import FormBuilder from "@/pages/form-builder";
 
 function Router() {
   return (
@@ -21,6 +22,7 @@ function Router() {
       {/* Internal Dashboard Routes */}
       <Route path="/dashboard" component={DashboardView} />
       <Route path="/dashboard/create" component={DashboardCreate} />
+      <Route path="/dashboard/create/form/:id" component={FormBuilder} />
       <Route path="/dashboard/grow" component={DashboardGrow} />
       
       {/* External Client Route */}

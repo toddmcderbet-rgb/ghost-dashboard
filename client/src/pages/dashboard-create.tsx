@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { useLocation } from "wouter";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -5,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { 
   Table, 
   TableBody, 
@@ -15,11 +18,15 @@ import {
 } from "@/components/ui/table";
 import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm } from "@/lib/api";
 import { format } from "date-fns";
+import { toast } from "@/hooks/use-toast";
 
 export default function DashboardCreate() {
+  const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const [newFormName, setNewFormName] = useState("");
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -37,6 +44,30 @@ export default function DashboardCreate() {
       queryClient.invalidateQueries({ queryKey: ["clientSubmissions"] });
     },
   });
+
+  const createFormMutation = useMutation({
+    mutationFn: (data: { name: string; slug: string }) => createForm(data),
+    onSuccess: (form) => {
+      queryClient.invalidateQueries({ queryKey: ["forms"] });
+      setIsDialogOpen(false);
+      setNewFormName("");
+      navigate(`/dashboard/create/form/${form.id}`);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create form.", variant: "destructive" });
+    },
+  });
+
+  const handleCreateForm = () => {
+    if (!newFormName.trim()) return;
+    const slug = newFormName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    createFormMutation.mutate({ name: newFormName, slug });
+  };
+
+  const copyFormLink = (slug: string) => {
+    navigator.clipboard.writeText(`${window.location.origin}/f/${slug}`);
+    toast({ title: "Copied", description: "Form link copied to clipboard." });
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -189,21 +220,53 @@ export default function DashboardCreate() {
 
           <TabsContent value="forms" className="space-y-4">
             <div className="flex justify-between items-center mb-4">
-               <h3 className="text-lg font-semibold">Active Forms</h3>
-               <Button data-testid="button-new-form">
-                 <Plus className="mr-2 h-4 w-4" /> New Form
-               </Button>
+               <h3 className="text-lg font-semibold">Lead Capture Forms</h3>
+               <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                 <DialogTrigger asChild>
+                   <Button data-testid="button-new-form">
+                     <Plus className="mr-2 h-4 w-4" /> New Form
+                   </Button>
+                 </DialogTrigger>
+                 <DialogContent>
+                   <DialogHeader>
+                     <DialogTitle>Create New Form</DialogTitle>
+                   </DialogHeader>
+                   <div className="space-y-4 pt-4">
+                     <div>
+                       <Label>Form Name</Label>
+                       <Input 
+                         value={newFormName}
+                         onChange={(e) => setNewFormName(e.target.value)}
+                         placeholder="e.g., Roofing Leads - Phoenix"
+                         className="mt-1"
+                         data-testid="input-new-form-name"
+                       />
+                     </div>
+                     <Button 
+                       onClick={handleCreateForm}
+                       disabled={!newFormName.trim() || createFormMutation.isPending}
+                       className="w-full"
+                       data-testid="button-create-form-submit"
+                     >
+                       Create Form
+                     </Button>
+                   </div>
+                 </DialogContent>
+               </Dialog>
             </div>
             
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {forms.map((form) => (
-                <Card key={form.id} className="border-border hover:border-primary/50 transition-colors cursor-pointer group">
+                <Card key={form.id} className="border-border hover:border-primary/50 transition-colors group">
                   <CardHeader className="pb-3">
                     <CardTitle className="text-base flex justify-between items-start">
                       {form.name}
-                      <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
+                      <div className="flex items-center gap-2">
+                        {form.isActive && <Badge variant="secondary" className="text-xs bg-green-500/10 text-green-500">Live</Badge>}
+                        <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      </div>
                     </CardTitle>
                     <CardDescription className="font-mono text-xs text-primary/80">
                       /f/{form.slug}
@@ -219,10 +282,22 @@ export default function DashboardCreate() {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      <Button variant="secondary" size="sm" className="w-full" data-testid={`button-edit-form-${form.id}`}>
+                      <Button 
+                        variant="secondary" 
+                        size="sm" 
+                        className="w-full" 
+                        onClick={() => navigate(`/dashboard/create/form/${form.id}`)}
+                        data-testid={`button-edit-form-${form.id}`}
+                      >
                         <Settings className="w-3 h-3 mr-2" /> Edit
                       </Button>
-                      <Button variant="outline" size="sm" className="w-full" data-testid={`button-copy-link-${form.id}`}>
+                      <Button 
+                        variant="outline" 
+                        size="sm" 
+                        className="w-full"
+                        onClick={() => copyFormLink(form.slug)}
+                        data-testid={`button-copy-link-${form.id}`}
+                      >
                         <Copy className="w-3 h-3 mr-2" /> Link
                       </Button>
                     </div>
@@ -230,7 +305,10 @@ export default function DashboardCreate() {
                 </Card>
               ))}
               
-              <Card className="border-dashed border-border flex items-center justify-center p-6 hover:bg-accent/50 transition-colors cursor-pointer min-h-[180px]">
+              <Card 
+                className="border-dashed border-border flex items-center justify-center p-6 hover:bg-accent/50 transition-colors cursor-pointer min-h-[180px]"
+                onClick={() => setIsDialogOpen(true)}
+              >
                 <div className="text-center">
                   <div className="bg-primary/10 rounded-full w-10 h-10 flex items-center justify-center mx-auto mb-3">
                     <Plus className="w-5 h-5 text-primary" />

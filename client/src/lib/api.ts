@@ -1,4 +1,4 @@
-import type { Client, Lead, LeadMetadata, Form } from "@shared/schema";
+import type { Client, Lead, LeadMetadata, Form, FormElement } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -82,6 +82,94 @@ export async function upsertLeadMetadata(metadata: {
 export async function getAllForms(): Promise<Form[]> {
   const response = await fetch(`${API_BASE}/forms`);
   if (!response.ok) throw new Error("Failed to fetch forms");
+  return response.json();
+}
+
+export async function getFormById(id: string): Promise<Form> {
+  const response = await fetch(`${API_BASE}/forms/${id}`);
+  if (!response.ok) throw new Error("Form not found");
+  return response.json();
+}
+
+export async function getFormBySlug(slug: string): Promise<Form> {
+  const response = await fetch(`${API_BASE}/forms/slug/${slug}`);
+  if (!response.ok) throw new Error("Form not found");
+  return response.json();
+}
+
+export async function createForm(data: { name: string; slug: string }): Promise<Form> {
+  const response = await fetch(`${API_BASE}/forms`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to create form");
+  return response.json();
+}
+
+export async function updateForm(id: string, data: Partial<Form>): Promise<Form> {
+  const response = await fetch(`${API_BASE}/forms/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to update form");
+  return response.json();
+}
+
+export async function deleteForm(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/forms/${id}`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Failed to delete form");
+}
+
+// Form elements operations
+export async function getFormElements(formId: string): Promise<FormElement[]> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/elements`);
+  if (!response.ok) throw new Error("Failed to fetch form elements");
+  return response.json();
+}
+
+export async function createFormElement(formId: string, data: Partial<FormElement>): Promise<FormElement> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/elements`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to create form element");
+  return response.json();
+}
+
+export async function updateFormElement(formId: string, elementId: string, data: Partial<FormElement>): Promise<FormElement> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/elements/${elementId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to update form element");
+  return response.json();
+}
+
+export async function deleteFormElement(formId: string, elementId: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/elements/${elementId}`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Failed to delete form element");
+}
+
+export async function reorderFormElements(formId: string, elementIds: string[]): Promise<void> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/elements/reorder`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ elementIds }),
+  });
+  if (!response.ok) throw new Error("Failed to reorder elements");
+}
+
+export async function submitForm(formId: string, data: Record<string, any>): Promise<any> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to submit form");
   return response.json();
 }
 
