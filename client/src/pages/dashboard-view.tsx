@@ -17,6 +17,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { mockClients, mockLeads } from "@/lib/mock-data";
 import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings } from "lucide-react";
 import { useState } from "react";
@@ -32,6 +42,9 @@ export default function DashboardView() {
   const [adSpends, setAdSpends] = useState<Record<string, number>>(
     Object.fromEntries(mockClients.map(c => [c.id, c.adSpend]))
   );
+  const [clientBalances, setClientBalances] = useState<Record<string, number>>(
+    Object.fromEntries(mockClients.map(c => [c.id, c.balance]))
+  );
   const [visibleStats, setVisibleStats] = useState<Record<StatKey, boolean>>({
     revenue: true,
     leads: true,
@@ -40,6 +53,8 @@ export default function DashboardView() {
     adSpend: true,
     profit: true,
   });
+  const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
 
   const totalRevenue = mockClients.reduce((acc, client) => acc + client.totalVolume, 0);
   const totalLeads = mockClients.reduce((acc, client) => acc + client.totalLeads, 0);
@@ -75,6 +90,24 @@ export default function DashboardView() {
 
   const handleAdSpendChange = (clientId: string, value: number) => {
     setAdSpends(prev => ({ ...prev, [clientId]: value }));
+  };
+
+  const calculateClientBalance = (clientId: string) => {
+    const deliveredLeads = mockLeads.filter(l => l.clientId === clientId && l.status === "sold").length;
+    return deliveredLeads * 50;
+  };
+
+  const handleResetBalance = () => {
+    if (selectedClientId) {
+      setClientBalances(prev => ({ ...prev, [selectedClientId]: 0 }));
+      setResetDialogOpen(false);
+      setSelectedClientId(null);
+    }
+  };
+
+  const openResetDialog = (clientId: string) => {
+    setSelectedClientId(clientId);
+    setResetDialogOpen(true);
   };
 
   const toggleStat = (key: StatKey) => {
@@ -175,59 +208,88 @@ export default function DashboardView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedClients.map((client) => (
-                <TableRow key={client.id}>
-                  <TableCell>
-                    <div className="font-medium">{client.company}</div>
-                    <div className="text-xs text-muted-foreground">{client.name}</div>
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Badge variant="outline" className={`${getStatusColor(clientStatuses[client.id])} cursor-pointer`}>
-                          {getStatusLabel(clientStatuses[client.id])}
-                        </Badge>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start">
-                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "active")}>
-                          <span className="text-green-500">● Active</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "paused")}>
-                          <span className="text-yellow-500">● Paused</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => handleStatusChange(client.id, "inactive")}>
-                          <span className="text-red-500">● Inactive</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                  <TableCell className="text-right font-mono">{client.totalLeads}</TableCell>
-                  <TableCell className="text-right font-mono">${client.totalVolume.toLocaleString()}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      <span className="text-sm">$</span>
-                      <Input 
-                        type="number" 
-                        value={adSpends[client.id]} 
-                        onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
-                        className="w-24 bg-background/50 text-right font-mono text-sm"
-                      />
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right font-mono text-muted-foreground">${client.balance}</TableCell>
-                  <TableCell className="text-right">
-                    <Link href={`/c/${client.token}`}>
-                      <a target="_blank" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
-                        View Dashboard <ExternalLink className="w-3 h-3" />
-                      </a>
-                    </Link>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {sortedClients.map((client) => {
+                const calculatedBalance = calculateClientBalance(client.id);
+                const displayBalance = clientBalances[client.id] !== undefined ? clientBalances[client.id] : calculatedBalance;
+                
+                return (
+                  <TableRow key={client.id}>
+                    <TableCell>
+                      <div className="font-medium">{client.company}</div>
+                      <div className="text-xs text-muted-foreground">{client.name}</div>
+                    </TableCell>
+                    <TableCell>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Badge variant="outline" className={`${getStatusColor(clientStatuses[client.id])} cursor-pointer`}>
+                            {getStatusLabel(clientStatuses[client.id])}
+                          </Badge>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start">
+                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "active")}>
+                            <span className="text-green-500">● Active</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "paused")}>
+                            <span className="text-yellow-500">● Paused</span>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleStatusChange(client.id, "inactive")}>
+                            <span className="text-red-500">● Inactive</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                    <TableCell className="text-right font-mono">{client.totalLeads}</TableCell>
+                    <TableCell className="text-right font-mono">${client.totalVolume.toLocaleString()}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <span className="text-sm">$</span>
+                        <Input 
+                          type="number" 
+                          value={adSpends[client.id]} 
+                          onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
+                          className="w-24 bg-background/50 text-right font-mono text-sm"
+                        />
+                      </div>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <button 
+                        onClick={() => openResetDialog(client.id)}
+                        className="font-mono text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                      >
+                        ${displayBalance.toLocaleString()}
+                      </button>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link href={`/c/${client.token}`}>
+                        <a target="_blank" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 transition-colors">
+                          View Dashboard <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </div>
       </div>
+
+      <AlertDialog open={resetDialogOpen} onOpenChange={setResetDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Reset Balance</AlertDialogTitle>
+            <AlertDialogDescription>
+              Would you really like to reset the balance for this client to $0.00?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleResetBalance} className="bg-destructive hover:bg-destructive/90">
+              Reset Balance
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
