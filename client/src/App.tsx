@@ -33,7 +33,9 @@ function useAuth() {
   const { data, isLoading } = useQuery({
     queryKey: ["authCheck"],
     queryFn: async () => {
-      const response = await fetch("/api/auth/check");
+      const response = await fetch("/api/auth/check", {
+        credentials: "include",
+      });
       if (!response.ok) return { authenticated: false };
       return response.json();
     },

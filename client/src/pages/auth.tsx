@@ -61,15 +61,16 @@ export default function AuthPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(credentials),
+        credentials: "include",
       });
       if (!response.ok) {
         throw new Error("Invalid credentials");
       }
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["authCheck"] });
-      setLocation("/dashboard");
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["authCheck"] });
+      window.location.href = "/dashboard";
     },
     onError: () => {
       setError("Invalid email or password");
