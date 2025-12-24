@@ -217,7 +217,7 @@ export default function ClientView() {
                   <TableHead>Phone</TableHead>
                   <TableHead>Service</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Follow Up Tracker</TableHead>
+                  <TableHead className="w-1/3">Follow Up & Notes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -239,16 +239,34 @@ export default function ClientView() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <button 
-                        onClick={() => handleOpenTracker(lead.id)}
-                        className="text-xs text-primary hover:text-primary/80 transition-colors"
-                      >
-                        {followUpStatuses[lead.id] ? (
-                          <div>{getStatusBadge(followUpStatuses[lead.id])}</div>
-                        ) : (
-                          <span className="text-muted-foreground hover:text-foreground">+ Add Status</span>
-                        )}
-                      </button>
+                      <div className="flex flex-col gap-2">
+                        {/* Tracker Status */}
+                        <button 
+                          onClick={() => handleOpenTracker(lead.id)}
+                          className="text-xs text-primary hover:text-primary/80 transition-colors inline-block"
+                        >
+                          {followUpStatuses[lead.id] ? (
+                            <div>{getStatusBadge(followUpStatuses[lead.id])}</div>
+                          ) : (
+                            <span className="text-muted-foreground hover:text-foreground">+ Status</span>
+                          )}
+                        </button>
+
+                        {/* Notes Preview */}
+                        <button 
+                          onClick={() => handleOpenTracker(lead.id)}
+                          className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors line-clamp-2 relative"
+                        >
+                          {leadNotes[lead.id] ? (
+                            <span className="relative block">
+                              {leadNotes[lead.id]}
+                              <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent pointer-events-none" />
+                            </span>
+                          ) : (
+                            <span className="italic">+ Add notes</span>
+                          )}
+                        </button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
