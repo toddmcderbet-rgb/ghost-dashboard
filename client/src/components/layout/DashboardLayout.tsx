@@ -8,7 +8,7 @@ import {
   Database,
   ShieldAlert
 } from "lucide-react";
-import ghostLogo from "@assets/logo_1766534393694.jpg";
+import ghostLogo from "@assets/logo_1766534465927.png";
 
 interface SidebarProps {
   className?: string;
