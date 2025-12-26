@@ -6,11 +6,21 @@ import { z } from "zod";
 
 async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
   try {
+    const jsonBody = JSON.stringify(data);
+    console.log("[Webhook] Sending to:", webhookUrl);
+    console.log("[Webhook] Content-Type: application/json");
+    console.log("[Webhook] Body:", jsonBody);
+    
     const response = await fetch(webhookUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(data),
+      headers: { 
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: jsonBody,
     });
+    
+    console.log("[Webhook] Response status:", response.status);
     
     if (response.ok) {
       await storage.updateFormSubmissionWebhookStatus(submissionId, "sent");
@@ -19,7 +29,7 @@ async function sendWebhook(webhookUrl: string, data: any, submissionId: string):
     }
   } catch (error) {
     await storage.updateFormSubmissionWebhookStatus(submissionId, "failed");
-    console.error("Webhook send failed:", error);
+    console.error("[Webhook] Send failed:", error);
   }
 }
 
@@ -264,6 +274,116 @@ export async function registerRoutes(
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete form" });
+    }
+  });
+
+  // Test webhook endpoint - sends a sample payload so Zapier can discover fields
+  app.post("/api/forms/:formId/test-webhook", async (req, res) => {
+    try {
+      const form = await storage.getFormById(req.params.formId);
+      if (!form) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+      
+      if (!form.webhookUrl) {
+        return res.status(400).json({ error: "No webhook URL configured for this form" });
+      }
+
+      // Get form elements to build realistic test payload
+      const formElements = await storage.getFormElements(form.id);
+      
+      // Map element types to canonical field names
+      const fieldTypeMap: Record<string, string> = {
+        full_name: "fullName",
+        phone: "phone",
+        zip: "zip",
+        service_request: "serviceType",
+        details: "details",
+        email: "email",
+        address: "address",
+      };
+
+      // Build fields object based on actual form elements
+      const fieldsObject: Record<string, string> = {};
+      const presentFields: string[] = [];
+      
+      for (const element of formElements) {
+        const fieldName = fieldTypeMap[element.elementType] || element.elementType;
+        // Generate sample values based on field type
+        let sampleValue = "Sample Value";
+        switch (element.elementType) {
+          case "full_name": sampleValue = "Test User"; break;
+          case "phone": sampleValue = "+15551234567"; break;
+          case "zip": sampleValue = "12345"; break;
+          case "service_request": sampleValue = "Test Service"; break;
+          case "details": sampleValue = "This is a test submission for Zapier field discovery."; break;
+          case "email": sampleValue = "test@example.com"; break;
+          case "address": sampleValue = "123 Test Street"; break;
+        }
+        fieldsObject[fieldName] = sampleValue;
+        presentFields.push(fieldName);
+      }
+
+      // Get client info if form is linked
+      let clientToken: string | null = null;
+      if (form.clientId) {
+        const client = await storage.getClientById(form.clientId);
+        clientToken = client?.token || null;
+      }
+
+      // Build test payload matching real submission structure
+      const testPayload: Record<string, any> = {
+        event: "test_submission",
+        formId: form.id,
+        formSlug: form.slug,
+        formName: form.name,
+        submissionId: "test-" + Date.now(),
+        submittedAt: new Date().toISOString(),
+      };
+
+      // Add top-level normalized fields
+      if (fieldsObject.fullName) testPayload.fullName = fieldsObject.fullName;
+      if (fieldsObject.phone) testPayload.phone = fieldsObject.phone;
+      if (fieldsObject.zip) testPayload.zip = fieldsObject.zip;
+      if (fieldsObject.serviceType) testPayload.serviceType = fieldsObject.serviceType;
+      if (fieldsObject.details) testPayload.details = fieldsObject.details;
+
+      // Add client info if available
+      if (form.clientId) testPayload.clientId = form.clientId;
+      if (clientToken) testPayload.clientToken = clientToken;
+      testPayload.source = "form";
+
+      // Add fields object and field arrays
+      testPayload.fields = fieldsObject;
+      testPayload.presentFields = presentFields;
+      testPayload.missingFields = [];
+      
+      console.log("[Test Webhook] Sending to:", form.webhookUrl);
+      console.log("[Test Webhook] Body:", JSON.stringify(testPayload));
+      
+      const response = await fetch(form.webhookUrl, {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          "Accept": "application/json",
+        },
+        body: JSON.stringify(testPayload),
+      });
+      
+      console.log("[Test Webhook] Response status:", response.status);
+      
+      if (response.ok) {
+        res.json({ success: true, message: "Test webhook sent successfully", status: response.status });
+      } else {
+        res.status(response.status >= 400 && response.status < 500 ? 400 : 502).json({ 
+          success: false, 
+          error: `Webhook endpoint returned status ${response.status}`, 
+          status: response.status 
+        });
+      }
+    } catch (error) {
+      console.error("Test webhook error:", error);
+      res.status(500).json({ error: "Failed to send test webhook" });
     }
   });
 

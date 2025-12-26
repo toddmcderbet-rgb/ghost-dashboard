@@ -25,7 +25,8 @@ import {
   updateFormElement, 
   deleteFormElement,
   reorderFormElements,
-  getAllClients
+  getAllClients,
+  sendTestWebhook
 } from "@/lib/api";
 import type { Form, FormElement, Client } from "@shared/schema";
 import { toast } from "@/hooks/use-toast";
@@ -186,6 +187,50 @@ function SortableElementEditor({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function TestWebhookButton({ formId }: { formId: string | undefined }) {
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const handleTest = async () => {
+    if (!formId) return;
+    setIsLoading(true);
+    try {
+      const result = await sendTestWebhook(formId);
+      if (result.success) {
+        toast({ title: "Test Sent!", description: "Check your Zapier trigger to see the sample data." });
+      } else {
+        toast({ title: "Test Failed", description: result.error || "Could not reach webhook URL.", variant: "destructive" });
+      }
+    } catch {
+      toast({ title: "Network Error", description: "Failed to send test webhook. Check your connection.", variant: "destructive" });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+  
+  return (
+    <div className="pt-2 border-t">
+      <Label className="text-sm">Test Your Webhook</Label>
+      <p className="text-xs text-muted-foreground mt-1 mb-3">
+        Send a test payload so Zapier can discover and map all available fields.
+      </p>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={handleTest}
+        disabled={isLoading || !formId}
+        data-testid="button-test-webhook"
+      >
+        {isLoading ? (
+          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+        ) : (
+          <Sparkles className="w-4 h-4 mr-2" />
+        )}
+        {isLoading ? "Sending..." : "Send Test Webhook"}
+      </Button>
+    </div>
   );
 }
 
@@ -859,6 +904,9 @@ export default function FormBuilder() {
                         Submissions will be POSTed to this URL in JSON format. Works with Zapier, Make, n8n, and more.
                       </p>
                     </div>
+                    {formData.webhookUrl && (
+                      <TestWebhookButton formId={formId} />
+                    )}
                   </CardContent>
                 </Card>
 

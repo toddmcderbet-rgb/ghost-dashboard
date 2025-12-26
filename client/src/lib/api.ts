@@ -231,3 +231,12 @@ export async function approveClientSubmission(id: string): Promise<{ success: bo
   if (!response.ok) throw new Error("Failed to approve client submission");
   return response.json();
 }
+
+export async function sendTestWebhook(formId: string): Promise<{ success: boolean; message?: string; error?: string; status?: number }> {
+  const response = await fetch(`${API_BASE}/forms/${formId}/test-webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+  });
+  return response.json();
+}

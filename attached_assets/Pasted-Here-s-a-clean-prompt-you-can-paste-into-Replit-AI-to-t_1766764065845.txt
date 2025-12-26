@@ -1,0 +1,65 @@
+Here’s a clean prompt you can paste into Replit AI to troubleshoot + fix it (and yes—tell it you’ll attach the screenshot).
+
+Replit Prompt (copy/paste)
+
+We have a webhook integration to Zapier that’s working, but Zapier is only receiving the payload as a single “Raw Body” blob, so we can’t map individual fields (fullName, phone, zip, serviceType, details, etc.) as separate variables in Zapier.
+
+I’m going to attach a screenshot showing Zapier only exposing “Raw Body” and not the parsed fields.
+
+Goal: Make the Zapier integration “Zapier-friendly” so fields are individually selectable/mappable in Zapier without manual parsing every time.
+
+Requirements
+
+Ensure the webhook request is sent as true JSON (not a string blob).
+
+Must send with Content-Type: application/json
+
+Must send a JSON object (not stringified twice)
+
+Use a proper POST body with JSON.stringify(payload) exactly once.
+
+Flatten key fields to the top-level of the payload (even if they also exist inside fields), so Zapier can easily map them:
+
+fullName, phone, zip, serviceType, details
+
+Plus metadata: event, formId, formSlug, formName, submissionId, submittedAt, clientId, clientToken, source
+
+Support variable fields: Not every form has all fields.
+
+Include presentFields: [] and missingFields: []
+
+Always include fields: {} containing all submitted key/value pairs.
+
+Zapier compatibility workaround: If Zapier still treats it as blob, implement a workaround such as:
+
+sending fields as top-level primitives AND
+
+optionally include a zapierFlattenedFields object where each field is a direct key/value pair (no nesting).
+
+Add this in the UI (important)
+
+In the Form Builder → Integrations tab, add:
+
+A toggle to enable/disable Zapier webhook per form
+
+A field for the Zapier webhook URL
+
+A “Send Test Webhook” button that sends a sample submission payload to the webhook URL so Zapier can “learn” and parse the fields.
+
+Deliverables
+
+Identify why Zapier is only showing Raw Body based on our current request and screenshot.
+
+Implement the fix in code.
+
+Confirm with logs that the outgoing request:
+
+is POST
+
+includes Content-Type: application/json
+
+has a JSON body (not string)
+
+Update the integrations UI with the “Test Webhook” button and success/error toast.
+
+Proceed to implement the fix and show me exactly what you changed.
