@@ -480,10 +480,11 @@ export default function FormBuilder() {
       });
       return;
     }
-    if (!formData.leadPrice || parseFloat(formData.leadPrice) <= 0) {
+    const priceNum = parseFloat(formData.leadPrice || "0");
+    if (!formData.leadPrice || isNaN(priceNum) || priceNum <= 0) {
       toast({ 
         title: "Lead Price Required", 
-        description: "Please set a Lead Price in the Integrations tab before publishing.", 
+        description: "Please set a valid Lead Price (greater than 0) in the Integrations tab before publishing.", 
         variant: "destructive" 
       });
       return;

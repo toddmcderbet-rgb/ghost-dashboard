@@ -339,8 +339,8 @@ export async function registerRoutes(
         formName: form.name,
         submissionId: "test-" + Date.now(),
         submittedAt: new Date().toISOString(),
-        source: form.source || "Other",
-        price: form.leadPrice || "0",
+        leadSource: form.source || "Other",
+        leadPrice: String(form.leadPrice || "0"),
       };
 
       // Add top-level normalized fields
@@ -590,8 +590,8 @@ export async function registerRoutes(
           formName: form.name,
           submissionId: submission.id,
           submittedAt: submission.createdAt,
-          source: form.source || "Other",
-          price: form.leadPrice || "0",
+          leadSource: form.source || "Other",
+          leadPrice: String(form.leadPrice || "0"),
         };
 
         // Add top-level normalized fields when present

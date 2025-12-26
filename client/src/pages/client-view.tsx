@@ -274,12 +274,14 @@ export default function ClientView() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead>Date</TableHead>
+                  <TableHead className="w-24">Date</TableHead>
+                  <TableHead className="w-28">Source</TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Phone</TableHead>
+                  <TableHead className="w-20">ZIP</TableHead>
                   <TableHead>Service</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="w-1/3">Follow Up & Notes</TableHead>
+                  <TableHead className="w-24">Status</TableHead>
+                  <TableHead className="w-1/4">Follow Up & Notes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -288,12 +290,31 @@ export default function ClientView() {
                     <TableCell className="font-mono text-xs text-muted-foreground" data-testid={`text-lead-date-${lead.id}`}>
                       {format(new Date(lead.date), "MMM d, HH:mm")}
                     </TableCell>
-                    <TableCell className="font-medium" data-testid={`text-lead-name-${lead.id}`}>{lead.name}</TableCell>
-                    <TableCell data-testid={`text-lead-phone-${lead.id}`}>{lead.phone}</TableCell>
-                    <TableCell data-testid={`text-lead-service-${lead.id}`}>{lead.service}</TableCell>
+                    <TableCell data-testid={`text-lead-source-${lead.id}`}>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg">
+                          {(() => {
+                            const src = lead.source?.toLowerCase() || "";
+                            if (src.includes("google")) return "🔍";
+                            if (src.includes("facebook")) return "📘";
+                            if (src.includes("tiktok")) return "🎵";
+                            if (src.includes("youtube")) return "▶️";
+                            return "📋";
+                          })()}
+                        </span>
+                        <div className="flex flex-col">
+                          <span className="text-xs font-medium">{lead.source || "-"}</span>
+                          <span className="text-xs text-green-500 font-mono">${lead.price || "0"}</span>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="font-medium" data-testid={`text-lead-name-${lead.id}`}>{lead.name || "-"}</TableCell>
+                    <TableCell data-testid={`text-lead-phone-${lead.id}`}>{lead.phone || "-"}</TableCell>
+                    <TableCell className="font-mono text-xs" data-testid={`text-lead-zip-${lead.id}`}>{lead.zip || "-"}</TableCell>
+                    <TableCell data-testid={`text-lead-service-${lead.id}`}>{lead.service || "-"}</TableCell>
                     <TableCell>
                       {creditedLeads.has(lead.id) ? (
-                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600" data-testid={`badge-credited-${lead.id}`}>Credited Lead</Badge>
+                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600" data-testid={`badge-credited-${lead.id}`}>Credited</Badge>
                       ) : lead.status === "disputed" ? (
                         <Badge variant="destructive" className="h-5 text-[10px] px-2" data-testid={`badge-disputed-${lead.id}`}>Disputed</Badge>
                       ) : (
@@ -334,7 +355,7 @@ export default function ClientView() {
                 ))}
                 {clientLeads.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                       No leads found.
                     </TableCell>
                   </TableRow>

@@ -109,14 +109,23 @@ shared/           # Shared code (schema, types)
 
 ### Webhook Payload Structure
 Form submission webhooks send a dynamic JSON payload with:
-- **Stable metadata**: `event`, `formId`, `formSlug`, `formName`, `submissionId`, `submittedAt`, `source`
+- **Stable metadata**: `event`, `formId`, `formSlug`, `formName`, `submissionId`, `submittedAt`
+- **Lead tracking**: `leadSource` (Google/Facebook/TikTok/YouTube/Other), `leadPrice` (string decimal)
 - **Client info** (when form linked): `clientId`, `clientToken`
 - **Normalized top-level fields**: `fullName`, `phone` (E.164 +1XXXXXXXXXX), `zip` (5 digits), `serviceType`, `details`
 - **fields object**: All submitted fields keyed by camelCase names
 - **presentFields/missingFields arrays**: For Zap optional field handling
 
+### Form-Level Required Settings
+Forms require these fields before publishing:
+- **Source**: Google, Facebook, TikTok, YouTube, or Other (traffic source)
+- **Lead Price**: Decimal price charged per lead from this form
+
 ## Recent Changes
 
+- **Dec 26, 2025**: Added required Source and Lead Price fields to forms, with validation before publish
+- **Dec 26, 2025**: Updated client dashboard with stable columns: Date, Source+Price (with emoji icons), Name, Phone, ZIP, Service, Status, Follow Up & Notes
+- **Dec 26, 2025**: Webhook payload now includes leadSource and leadPrice from form settings
 - **Dec 26, 2025**: Enhanced webhook payload with dynamic fields, E.164 phone format, presentFields/missingFields arrays
 - **Dec 24, 2025**: Fixed form save functionality by filtering read-only fields before API calls
 - **Dec 24, 2025**: Added live thank-you page preview panel in form builder
