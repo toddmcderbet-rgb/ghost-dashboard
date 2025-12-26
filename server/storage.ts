@@ -7,6 +7,7 @@ import {
   formElements,
   formSubmissions,
   clientSubmissions,
+  externalIntegrations,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -14,13 +15,15 @@ import {
   type FormElement,
   type FormSubmission,
   type ClientSubmission,
+  type ExternalIntegration,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
   type InsertForm,
   type InsertFormElement,
   type InsertFormSubmission,
-  type InsertClientSubmission
+  type InsertClientSubmission,
+  type InsertExternalIntegration
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -75,6 +78,15 @@ export interface IStorage {
   createClientSubmission(submission: InsertClientSubmission): Promise<ClientSubmission>;
   updateClientSubmissionStatus(id: string, status: string): Promise<void>;
   approveClientSubmission(id: string): Promise<Client>;
+
+  // External integration operations
+  getAllExternalIntegrations(): Promise<ExternalIntegration[]>;
+  getExternalIntegrationById(id: string): Promise<ExternalIntegration | undefined>;
+  getExternalIntegrationByToken(token: string): Promise<ExternalIntegration | undefined>;
+  createExternalIntegration(integration: InsertExternalIntegration): Promise<ExternalIntegration>;
+  updateExternalIntegration(id: string, data: Partial<InsertExternalIntegration>): Promise<ExternalIntegration>;
+  deleteExternalIntegration(id: string): Promise<void>;
+  incrementIntegrationLeads(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -313,6 +325,44 @@ export class DatabaseStorage implements IStorage {
       .where(eq(clientSubmissions.id, id));
 
     return client;
+  }
+
+  // External integration operations
+  async getAllExternalIntegrations(): Promise<ExternalIntegration[]> {
+    return await db.select().from(externalIntegrations).orderBy(desc(externalIntegrations.createdAt));
+  }
+
+  async getExternalIntegrationById(id: string): Promise<ExternalIntegration | undefined> {
+    const [integration] = await db.select().from(externalIntegrations).where(eq(externalIntegrations.id, id));
+    return integration || undefined;
+  }
+
+  async getExternalIntegrationByToken(token: string): Promise<ExternalIntegration | undefined> {
+    const [integration] = await db.select().from(externalIntegrations).where(eq(externalIntegrations.webhookToken, token));
+    return integration || undefined;
+  }
+
+  async createExternalIntegration(integration: InsertExternalIntegration): Promise<ExternalIntegration> {
+    const [created] = await db.insert(externalIntegrations).values(integration).returning();
+    return created;
+  }
+
+  async updateExternalIntegration(id: string, data: Partial<InsertExternalIntegration>): Promise<ExternalIntegration> {
+    const [updated] = await db.update(externalIntegrations)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(externalIntegrations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteExternalIntegration(id: string): Promise<void> {
+    await db.delete(externalIntegrations).where(eq(externalIntegrations.id, id));
+  }
+
+  async incrementIntegrationLeads(id: string): Promise<void> {
+    await db.update(externalIntegrations)
+      .set({ leadsReceived: sql`${externalIntegrations.leadsReceived} + 1` })
+      .where(eq(externalIntegrations.id, id));
   }
 }
 
