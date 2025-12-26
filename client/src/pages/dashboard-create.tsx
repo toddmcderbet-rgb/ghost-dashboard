@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -173,7 +173,7 @@ export default function DashboardCreate() {
                     <code className="text-xs bg-background/50 px-3 py-1 rounded font-mono">/f/client-onboarding</code>
                     <a href="/f/client-onboarding" target="_blank" rel="noopener noreferrer">
                       <Button size="sm" variant="outline" data-testid="button-view-onboarding-form">
-                        <ExternalLink className="w-3 h-3 mr-2" /> Preview
+                        <Eye className="w-3 h-3 mr-2" /> Preview
                       </Button>
                     </a>
                   </div>
@@ -321,14 +321,27 @@ export default function DashboardCreate() {
                       {form.name}
                       <div className="flex items-center gap-2">
                         {form.isActive && <Badge variant="secondary" className="text-xs bg-green-500/10 text-green-500">Live</Badge>}
-                        <a href={getPublicFormUrl(form.slug)} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
-                          <ExternalLink className="h-4 w-4" />
-                        </a>
+                        <button
+                          onClick={() => duplicateFormMutation.mutate(form.id)}
+                          disabled={duplicateFormMutation.isPending}
+                          className="text-muted-foreground hover:text-primary transition-colors"
+                          data-testid={`button-duplicate-form-${form.id}`}
+                          title="Duplicate form"
+                        >
+                          <Files className="h-4 w-4" />
+                        </button>
                       </div>
                     </CardTitle>
-                    <CardDescription className="flex items-center gap-1 font-mono text-xs text-green-500">
-                      <Globe className="w-3 h-3" />
-                      {publicFormDomain}/f/{form.slug}
+                    <CardDescription>
+                      <a 
+                        href={getPublicFormUrl(form.slug)} 
+                        target="_blank" 
+                        rel="noopener noreferrer" 
+                        className="flex items-center gap-1 font-mono text-xs text-green-500 hover:text-green-400 transition-colors"
+                      >
+                        <Globe className="w-3 h-3" />
+                        {publicFormDomain}/f/{form.slug}
+                      </a>
                     </CardDescription>
                   </CardHeader>
                   <CardContent>
@@ -358,16 +371,6 @@ export default function DashboardCreate() {
                         data-testid={`button-copy-link-${form.id}`}
                       >
                         <Copy className="w-3 h-3 mr-2" /> Link
-                      </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="sm"
-                        onClick={() => duplicateFormMutation.mutate(form.id)}
-                        disabled={duplicateFormMutation.isPending}
-                        data-testid={`button-duplicate-form-${form.id}`}
-                        title="Duplicate form"
-                      >
-                        <Files className="w-3 h-3" />
                       </Button>
                       <Button 
                         variant="ghost" 
