@@ -123,6 +123,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Dec 26, 2025**: Added form duplication feature with deep clone of all settings, elements, and branding (unique name/slug generation)
 - **Dec 26, 2025**: Added required Source and Lead Price fields to forms, with validation before publish
 - **Dec 26, 2025**: Updated client dashboard with stable columns: Date, Source+Price (with emoji icons), Name, Phone, ZIP, Service, Status, Follow Up & Notes
 - **Dec 26, 2025**: Webhook payload now includes leadSource and leadPrice from form settings

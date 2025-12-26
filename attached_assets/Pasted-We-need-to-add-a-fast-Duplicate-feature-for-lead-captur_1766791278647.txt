@@ -1,0 +1,99 @@
+We need to add a fast “Duplicate” feature for lead capture forms inside the Create & Build → Form Builder page.
+
+UX / UI
+
+On each form card, add a Duplicate action (icon button + optional dropdown).
+
+Clicking it should instantly create a new form and either:
+
+Option A (fastest): Duplicate immediately and show a toast: “Form duplicated”
+
+Option B: Duplicate then open the new form in the editor
+
+Naming
+
+The duplicated form should be named:
+
+{Original Name} - Copy
+
+If that name already exists, increment:
+
+- Copy 2, - Copy 3, etc.
+
+Duplication Requirements (must be a true clone, not linked)
+
+The duplicated form must be fully separate from the original. No shared references.
+
+Duplicate ALL of the following:
+
+Fields + field settings
+
+Field types, labels, required/optional, placeholders, validation rules, options (dropdowns), order, etc.
+
+Branding
+
+Colors, logos, styling, spacing settings, any custom CSS/theme config
+
+Thank You settings
+
+Redirect URLs, confirmation text, tracking settings, etc.
+
+Integrations
+
+Assigned client
+
+Webhook URL
+
+Any integration toggles/settings
+
+Test webhook capability should remain available (same config copied)
+
+Form-level settings
+
+URL slug rules (see below)
+
+Source + Lead Price settings (and any future form metadata)
+
+What should NOT copy
+
+Do not copy performance metrics:
+
+visits, lead count, conversion stats
+
+Do not copy submissions/leads
+
+Do not reuse identifiers:
+
+new formId, new createdAt, new unique internal IDs
+
+URL Slug (important)
+
+When duplicating:
+
+Generate a new unique slug based on the original, ex:
+
+trimen → trimen-copy
+
+if taken: trimen-copy-2, trimen-copy-3, etc.
+
+Ensure the duplicated form resolves on the correct public domain and does not conflict with the original.
+
+Backend Implementation Notes (avoid shared references)
+
+This must be a deep clone of the form config object(s).
+
+Every nested object/array (fields, options, validation, integrations config, branding config) must be newly created to prevent cross-editing.
+
+After duplication, editing the copy must not impact the original in any way.
+
+Success Criteria
+
+I can duplicate a form in 1 click
+
+The copy opens and has all original settings pre-populated
+
+The copy has a unique name + slug
+
+Original and copy are completely independent
+
+No stats/leads carry over

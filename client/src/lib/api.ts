@@ -122,6 +122,12 @@ export async function deleteForm(id: string): Promise<void> {
   if (!response.ok) throw new Error("Failed to delete form");
 }
 
+export async function duplicateForm(id: string): Promise<Form> {
+  const response = await fetch(`${API_BASE}/forms/${id}/duplicate`, { method: "POST" });
+  if (!response.ok) throw new Error("Failed to duplicate form");
+  return response.json();
+}
+
 // Form elements operations
 export async function getFormElements(formId: string): Promise<FormElement[]> {
   const response = await fetch(`${API_BASE}/forms/${formId}/elements`);

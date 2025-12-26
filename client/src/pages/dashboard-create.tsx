@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe, Trash2 } from "lucide-react";
+import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm } from "@/lib/api";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
@@ -99,6 +99,18 @@ export default function DashboardCreate() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete form.", variant: "destructive" });
+    },
+  });
+
+  const duplicateFormMutation = useMutation({
+    mutationFn: (id: string) => duplicateForm(id),
+    onSuccess: (newForm) => {
+      queryClient.invalidateQueries({ queryKey: ["forms"] });
+      toast({ title: "Form Duplicated", description: `Created "${newForm.name}"` });
+      navigate(`/dashboard/create/form/${newForm.id}`);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to duplicate form.", variant: "destructive" });
     },
   });
 
@@ -346,6 +358,16 @@ export default function DashboardCreate() {
                         data-testid={`button-copy-link-${form.id}`}
                       >
                         <Copy className="w-3 h-3 mr-2" /> Link
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        onClick={() => duplicateFormMutation.mutate(form.id)}
+                        disabled={duplicateFormMutation.isPending}
+                        data-testid={`button-duplicate-form-${form.id}`}
+                        title="Duplicate form"
+                      >
+                        <Files className="w-3 h-3" />
                       </Button>
                       <Button 
                         variant="ghost" 

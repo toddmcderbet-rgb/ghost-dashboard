@@ -277,6 +277,94 @@ export async function registerRoutes(
     }
   });
 
+  // Duplicate form endpoint - creates a deep clone with unique name/slug
+  app.post("/api/forms/:id/duplicate", async (req, res) => {
+    try {
+      const originalForm = await storage.getFormById(req.params.id);
+      if (!originalForm) {
+        return res.status(404).json({ error: "Form not found" });
+      }
+
+      // Get all existing forms to check for name/slug conflicts
+      const allForms = await storage.getAllForms();
+      const existingNames = new Set(allForms.map(f => f.name.toLowerCase()));
+      const existingSlugs = new Set(allForms.map(f => f.slug.toLowerCase()));
+
+      // Strip existing "- Copy" or "- Copy N" suffix from name to get base name
+      const baseName = originalForm.name.replace(/ - Copy( \d+)?$/, "");
+      
+      // Generate unique name: "{Base} - Copy", "{Base} - Copy 2", etc.
+      let newName = `${baseName} - Copy`;
+      let copyNum = 1;
+      while (existingNames.has(newName.toLowerCase())) {
+        copyNum++;
+        newName = `${baseName} - Copy ${copyNum}`;
+      }
+
+      // Strip existing "-copy" or "-copy-N" suffix from slug to get base slug
+      const baseSlug = originalForm.slug.replace(/-copy(-\d+)?$/, "");
+      
+      // Generate unique slug: "{base}-copy", "{base}-copy-2", etc.
+      let newSlug = `${baseSlug}-copy`;
+      let slugNum = 1;
+      while (existingSlugs.has(newSlug.toLowerCase())) {
+        slugNum++;
+        newSlug = `${baseSlug}-copy-${slugNum}`;
+      }
+
+      // Create new form with cloned settings (excluding IDs, stats, timestamps)
+      const newFormData = {
+        name: newName,
+        slug: newSlug,
+        clientId: originalForm.clientId,
+        status: "draft" as const,
+        isActive: false,
+        visits: 0,
+        submissions: 0,
+        logoUrl: originalForm.logoUrl,
+        backgroundColor: originalForm.backgroundColor,
+        backgroundImage: originalForm.backgroundImage,
+        primaryColor: originalForm.primaryColor,
+        customImageUrl: originalForm.customImageUrl,
+        brandName: originalForm.brandName,
+        headline: originalForm.headline,
+        subheadline: originalForm.subheadline,
+        buttonText: originalForm.buttonText,
+        buttonColor: originalForm.buttonColor,
+        thankYouHeadline: originalForm.thankYouHeadline,
+        thankYouMessage: originalForm.thankYouMessage,
+        thankYouButtonText: originalForm.thankYouButtonText,
+        thankYouButtonUrl: originalForm.thankYouButtonUrl,
+        trackingCode: originalForm.trackingCode,
+        webhookUrl: originalForm.webhookUrl,
+        source: originalForm.source,
+        leadPrice: originalForm.leadPrice,
+      };
+
+      const newForm = await storage.createForm(newFormData);
+
+      // Deep clone all form elements
+      const originalElements = await storage.getFormElements(originalForm.id);
+      for (const element of originalElements) {
+        await storage.createFormElement({
+          formId: newForm.id,
+          elementType: element.elementType,
+          label: element.label,
+          placeholder: element.placeholder,
+          helpText: element.helpText,
+          options: element.options ? [...element.options] : null,
+          isRequired: element.isRequired,
+          position: element.position,
+        });
+      }
+
+      res.status(201).json(newForm);
+    } catch (error) {
+      console.error("Failed to duplicate form:", error);
+      res.status(500).json({ error: "Failed to duplicate form" });
+    }
+  });
+
   // Test webhook endpoint - sends a sample payload so Zapier can discover fields
   app.post("/api/forms/:formId/test-webhook", async (req, res) => {
     try {
