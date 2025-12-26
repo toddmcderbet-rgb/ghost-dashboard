@@ -1,4 +1,4 @@
-import type { Client, Lead, LeadMetadata, Form, FormElement } from "@shared/schema";
+import type { Client, Lead, LeadMetadata, Form, FormElement, ExternalIntegration, InsertExternalIntegration } from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -249,4 +249,42 @@ export async function sendTestWebhook(formId: string): Promise<{ success: boolea
     return { success: false, error: data.error || `Request failed with status ${response.status}`, status: response.status };
   }
   return data;
+}
+
+// External Integration operations
+export async function getAllExternalIntegrations(): Promise<ExternalIntegration[]> {
+  const response = await fetch(`${API_BASE}/external-integrations`);
+  if (!response.ok) throw new Error("Failed to fetch external integrations");
+  return response.json();
+}
+
+export async function getExternalIntegrationById(id: string): Promise<ExternalIntegration> {
+  const response = await fetch(`${API_BASE}/external-integrations/${id}`);
+  if (!response.ok) throw new Error("Integration not found");
+  return response.json();
+}
+
+export async function createExternalIntegration(data: InsertExternalIntegration): Promise<ExternalIntegration> {
+  const response = await fetch(`${API_BASE}/external-integrations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to create integration");
+  return response.json();
+}
+
+export async function updateExternalIntegration(id: string, data: Partial<InsertExternalIntegration>): Promise<ExternalIntegration> {
+  const response = await fetch(`${API_BASE}/external-integrations/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to update integration");
+  return response.json();
+}
+
+export async function deleteExternalIntegration(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/external-integrations/${id}`, { method: "DELETE" });
+  if (!response.ok) throw new Error("Failed to delete integration");
 }
