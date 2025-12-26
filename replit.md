@@ -5,7 +5,7 @@
 Ghost Leads PPL Hub is a multi-domain lead management command center designed to replace GoHighLevel functionality. The system operates across two domains:
 
 - **ghostleads.app (Admin)**: Internal dashboard with View, Create, and Grow tabs for managing clients, leads, forms, and finances
-- **home-pros-local.com (Public)**: Public-facing domain restricted to form routes only (`/f/*` paths), displaying client branding
+- **localhomepros-contactus.com (Public)**: Public-facing domain restricted to form routes only (`/f/*` paths), displaying client branding
 
 Core features include client management, lead tracking with assignment/dispute workflows, a dynamic form builder with drag-and-drop, and client onboarding submissions.
 
@@ -17,7 +17,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Multi-Domain Architecture
 - **Domain Detection**: Server-side middleware inspects hostname to route requests
-- **Route Restrictions**: Public domain (`home-pros-local.com`) only allows `/f/*`, `/api/forms/*`, and `/api/config/*` routes
+- **Route Restrictions**: Public domain (`localhomepros-contactus.com`) only allows `/f/*`, `/api/forms/*`, and `/api/config/*` routes
 - **Admin Domain**: Full access to all routes on `ghostleads.app` and Replit domains
 - **Client-Side Detection**: `use-domain.ts` hook fetches domain config from `/api/config/domain`
 
@@ -95,7 +95,7 @@ shared/           # Shared code (schema, types)
 
 ### Third-Party Services
 - **Webhooks**: Form submissions can trigger POST requests to configured URLs
-- **Custom Domains**: home-pros-local.com purchased via Replit (DNS propagation up to 48 hours)
+- **Custom Domains**: localhomepros-contactus.com is the public white-label domain for forms
 
 ### Key NPM Packages
 - `express`: HTTP server framework

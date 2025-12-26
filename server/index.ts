@@ -54,7 +54,7 @@ app.use(
 );
 
 // Domain-based route gating middleware
-const PUBLIC_FORM_DOMAIN = process.env.PUBLIC_FORM_DOMAIN || "home-pros-local.com";
+const PUBLIC_FORM_DOMAIN = process.env.PUBLIC_FORM_DOMAIN || "localhomepros-contactus.com";
 const ADMIN_DOMAIN = process.env.ADMIN_DOMAIN || "ghostleads.app";
 
 // Allowed routes for public form domain
@@ -66,7 +66,7 @@ app.use((req, res, next) => {
   const path = req.path;
   
   // Attach domain info to request for frontend use
-  (req as any).isPublicDomain = host.includes(PUBLIC_FORM_DOMAIN) || host.includes("home-pros");
+  (req as any).isPublicDomain = host.includes(PUBLIC_FORM_DOMAIN) || host.includes("localhomepros");
   (req as any).publicFormDomain = PUBLIC_FORM_DOMAIN;
   
   // If on public form domain, restrict routes

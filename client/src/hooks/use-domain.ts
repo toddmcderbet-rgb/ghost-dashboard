@@ -12,7 +12,7 @@ export function useDomain() {
     queryFn: async () => {
       const response = await fetch("/api/config/domain");
       if (!response.ok) {
-        return { isPublicDomain: false, publicFormDomain: "home-pros-local.com", adminDomain: "ghostleads.app" };
+        return { isPublicDomain: false, publicFormDomain: "localhomepros-contactus.com", adminDomain: "ghostleads.app" };
       }
       return response.json();
     },
@@ -21,9 +21,9 @@ export function useDomain() {
 
   return {
     isPublicDomain: data?.isPublicDomain ?? false,
-    publicFormDomain: data?.publicFormDomain ?? "home-pros-local.com",
+    publicFormDomain: data?.publicFormDomain ?? "localhomepros-contactus.com",
     adminDomain: data?.adminDomain ?? "ghostleads.app",
     isLoading,
-    getPublicFormUrl: (slug: string) => `https://${data?.publicFormDomain || "home-pros-local.com"}/f/${slug}`,
+    getPublicFormUrl: (slug: string) => `https://${data?.publicFormDomain || "localhomepros-contactus.com"}/f/${slug}`,
   };
 }
