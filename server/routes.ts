@@ -339,6 +339,8 @@ export async function registerRoutes(
         formName: form.name,
         submissionId: "test-" + Date.now(),
         submittedAt: new Date().toISOString(),
+        source: form.source || "Other",
+        price: form.leadPrice || "0",
       };
 
       // Add top-level normalized fields
@@ -351,7 +353,6 @@ export async function registerRoutes(
       // Add client info if available
       if (form.clientId) testPayload.clientId = form.clientId;
       if (clientToken) testPayload.clientToken = clientToken;
-      testPayload.source = "form";
 
       // Add fields object and field arrays
       testPayload.fields = fieldsObject;
@@ -524,10 +525,10 @@ export async function registerRoutes(
           phone: formattedPhone,
           zip: zip || "00000",
           service: service || "Form Submission",
-          source: `Form: ${form.name}`,
+          source: form.source || "Other",
           status: "sold",
           clientId: form.clientId,
-          price: "50",
+          price: form.leadPrice || "50",
         });
       }
 
@@ -589,6 +590,8 @@ export async function registerRoutes(
           formName: form.name,
           submissionId: submission.id,
           submittedAt: submission.createdAt,
+          source: form.source || "Other",
+          price: form.leadPrice || "0",
         };
 
         // Add top-level normalized fields when present
@@ -601,7 +604,6 @@ export async function registerRoutes(
         // Add client info if available
         if (form.clientId) webhookPayload.clientId = form.clientId;
         if (clientToken) webhookPayload.clientToken = clientToken;
-        webhookPayload.source = "form";
 
         // Add fields object and field arrays
         webhookPayload.fields = fieldsObject;
