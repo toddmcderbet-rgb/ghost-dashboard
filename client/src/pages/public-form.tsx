@@ -36,8 +36,9 @@ function FormField({ element, value, onChange, error }: {
           <Input 
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            placeholder={element.placeholder || "First Name & Last Name"}
+            placeholder={element.placeholder || "Your Name"}
             required={element.isRequired}
+            autoComplete="name"
             className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
@@ -56,6 +57,7 @@ function FormField({ element, value, onChange, error }: {
             onChange={(e) => onChange(e.target.value)}
             placeholder={element.placeholder || "Phone"}
             required={element.isRequired}
+            autoComplete="tel"
             className={inputClass}
             data-testid={`input-${element.elementType}`}
           />
@@ -77,6 +79,8 @@ function FormField({ element, value, onChange, error }: {
             onChange={(e) => onChange(e.target.value)}
             placeholder={element.placeholder || "12345"}
             required={element.isRequired}
+            autoComplete="postal-code"
+            inputMode="numeric"
             className={`${inputClass} max-w-[180px]`}
             data-testid={`input-${element.elementType}`}
           />

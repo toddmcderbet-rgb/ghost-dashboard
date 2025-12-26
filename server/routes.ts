@@ -462,8 +462,6 @@ export async function registerRoutes(
           fullName = value.trim();
           if (element.isRequired && !fullName) {
             errors[element.id] = "Name is required";
-          } else if (fullName && fullName.split(/\s+/).length < 2) {
-            errors[element.id] = "Please enter your first and last name";
           }
         }
 

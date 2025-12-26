@@ -50,7 +50,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 const ELEMENT_TYPES = [
-  { type: "full_name", label: "Full Name", icon: User, description: "First & Last Name" },
+  { type: "full_name", label: "Full Name", icon: User, description: "Name field" },
   { type: "phone", label: "Phone", icon: Phone, description: "Phone number with validation" },
   { type: "zip", label: "Zip Code", icon: MapPin, description: "Postal/zip code" },
   { type: "service_request", label: "Service Type", icon: FileText, description: "Dropdown selection" },
