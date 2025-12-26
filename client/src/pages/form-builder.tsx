@@ -472,6 +472,22 @@ export default function FormBuilder() {
   };
 
   const handleSave = async () => {
+    if (!formData.source) {
+      toast({ 
+        title: "Source Required", 
+        description: "Please select a Lead Source in the Integrations tab before publishing.", 
+        variant: "destructive" 
+      });
+      return;
+    }
+    if (!formData.leadPrice || parseFloat(formData.leadPrice) <= 0) {
+      toast({ 
+        title: "Lead Price Required", 
+        description: "Please set a Lead Price in the Integrations tab before publishing.", 
+        variant: "destructive" 
+      });
+      return;
+    }
     setIsSaving(true);
     try {
       const { id, createdAt, updatedAt, visits, submissions, ...updateData } = formData as Form;
@@ -878,6 +894,57 @@ export default function FormBuilder() {
                         {formData.clientId 
                           ? "Form submissions will automatically create leads for this client."
                           : "Select a client to automatically create leads from form submissions."}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="text-base flex items-center gap-2">
+                      <Sparkles className="w-4 h-4" /> Lead Source & Pricing
+                    </CardTitle>
+                    <CardDescription>Required settings for lead tracking and billing</CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div>
+                      <Label>Lead Source <span className="text-red-500">*</span></Label>
+                      <Select 
+                        value={formData.source || ""} 
+                        onValueChange={(value) => handleUpdateForm({ source: value })}
+                      >
+                        <SelectTrigger className={`mt-1 ${!formData.source ? 'border-amber-500' : ''}`} data-testid="select-source">
+                          <SelectValue placeholder="Select traffic source" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Google">Google</SelectItem>
+                          <SelectItem value="Facebook">Facebook</SelectItem>
+                          <SelectItem value="TikTok">TikTok</SelectItem>
+                          <SelectItem value="YouTube">YouTube</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Where does traffic for this form come from? Required before publishing.
+                      </p>
+                    </div>
+                    <div>
+                      <Label>Lead Price <span className="text-red-500">*</span></Label>
+                      <div className="relative mt-1">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
+                        <Input 
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={formData.leadPrice || ""} 
+                          onChange={(e) => handleUpdateForm({ leadPrice: e.target.value })}
+                          placeholder="0.00"
+                          className={`pl-7 ${!formData.leadPrice ? 'border-amber-500' : ''}`}
+                          data-testid="input-lead-price"
+                        />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Price charged per lead from this form. Required before publishing.
                       </p>
                     </div>
                   </CardContent>
