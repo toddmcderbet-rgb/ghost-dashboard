@@ -238,5 +238,9 @@ export async function sendTestWebhook(formId: string): Promise<{ success: boolea
     headers: { "Content-Type": "application/json" },
     credentials: "include",
   });
-  return response.json();
+  const data = await response.json();
+  if (!response.ok) {
+    return { success: false, error: data.error || `Request failed with status ${response.status}`, status: response.status };
+  }
+  return data;
 }
