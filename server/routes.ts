@@ -821,7 +821,8 @@ export async function registerRoutes(
 
   app.patch("/api/external-integrations/:id", async (req, res) => {
     try {
-      const integration = await storage.updateExternalIntegration(req.params.id, req.body);
+      const { webhookToken, id, createdAt, updatedAt, leadsReceived, ...allowedFields } = req.body;
+      const integration = await storage.updateExternalIntegration(req.params.id, allowedFields);
       res.json(integration);
     } catch (error) {
       res.status(500).json({ error: "Failed to update integration" });

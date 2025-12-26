@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration } from "@/lib/api";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
@@ -40,6 +41,9 @@ export default function DashboardCreate() {
   const [newFormName, setNewFormName] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formToDelete, setFormToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [isIntegrationDialogOpen, setIsIntegrationDialogOpen] = useState(false);
+  const [newIntegration, setNewIntegration] = useState({ name: "", platform: "Facebook", clientId: "", leadPrice: "50" });
+  const [integrationToDelete, setIntegrationToDelete] = useState<{ id: string; name: string } | null>(null);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -49,6 +53,16 @@ export default function DashboardCreate() {
   const { data: forms = [] } = useQuery({
     queryKey: ["forms"],
     queryFn: getAllForms,
+  });
+
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients"],
+    queryFn: getAllClients,
+  });
+
+  const { data: integrations = [] } = useQuery({
+    queryKey: ["externalIntegrations"],
+    queryFn: getAllExternalIntegrations,
   });
 
   const updateStatusMutation = useMutation({
@@ -114,6 +128,61 @@ export default function DashboardCreate() {
     },
   });
 
+  const createIntegrationMutation = useMutation({
+    mutationFn: (data: { name: string; platform: string; clientId: string; leadPrice: string; webhookToken: string }) => 
+      createExternalIntegration(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
+      setIsIntegrationDialogOpen(false);
+      setNewIntegration({ name: "", platform: "Facebook", clientId: "", leadPrice: "50" });
+      toast({ title: "Integration Created", description: "External lead integration is now active." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create integration.", variant: "destructive" });
+    },
+  });
+
+  const toggleIntegrationMutation = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => 
+      updateExternalIntegration(id, { isActive }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
+    },
+  });
+
+  const deleteIntegrationMutation = useMutation({
+    mutationFn: (id: string) => deleteExternalIntegration(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
+      setIntegrationToDelete(null);
+      toast({ title: "Integration Deleted", description: "The integration has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete integration.", variant: "destructive" });
+    },
+  });
+
+  const handleCreateIntegration = () => {
+    if (!newIntegration.name.trim() || !newIntegration.clientId) return;
+    const webhookToken = crypto.randomUUID();
+    createIntegrationMutation.mutate({ ...newIntegration, webhookToken });
+  };
+
+  const getWebhookUrl = (token: string) => {
+    const host = window.location.origin;
+    return `${host}/api/external-leads/${token}`;
+  };
+
+  const copyWebhookUrl = (token: string) => {
+    navigator.clipboard.writeText(getWebhookUrl(token));
+    toast({ title: "Copied", description: "Webhook URL copied to clipboard." });
+  };
+
+  const getClientName = (clientId: string) => {
+    const client = clients.find(c => c.id === clientId);
+    return client?.company || "Unknown";
+  };
+
   const handleCreateForm = () => {
     if (!newFormName.trim()) return;
     const slug = newFormName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -158,6 +227,10 @@ export default function DashboardCreate() {
               )}
             </TabsTrigger>
             <TabsTrigger value="forms" data-testid="tab-forms">Form Builder</TabsTrigger>
+            <TabsTrigger value="integrations" data-testid="tab-integrations">
+              <Link2 className="w-4 h-4 mr-1" />
+              External Leads
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="clients" className="space-y-4">
@@ -400,6 +473,195 @@ export default function DashboardCreate() {
               </Card>
             </div>
           </TabsContent>
+
+          <TabsContent value="integrations" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold">External Lead Integrations</h3>
+                <p className="text-sm text-muted-foreground">
+                  Connect Facebook, TikTok, and other lead sources via Zapier webhooks
+                </p>
+              </div>
+              <Dialog open={isIntegrationDialogOpen} onOpenChange={setIsIntegrationDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-new-integration">
+                    <Plus className="w-4 h-4 mr-2" /> New Integration
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Create External Lead Integration</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 pt-4">
+                    <div>
+                      <Label htmlFor="integration-name">Integration Name</Label>
+                      <Input
+                        id="integration-name"
+                        placeholder="e.g., Facebook Ads - Kitchen Remodeling"
+                        value={newIntegration.name}
+                        onChange={(e) => setNewIntegration({ ...newIntegration, name: e.target.value })}
+                        data-testid="input-integration-name"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="integration-platform">Platform</Label>
+                      <Select
+                        value={newIntegration.platform}
+                        onValueChange={(value) => setNewIntegration({ ...newIntegration, platform: value })}
+                      >
+                        <SelectTrigger data-testid="select-integration-platform">
+                          <SelectValue placeholder="Select platform" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="Facebook">📘 Facebook</SelectItem>
+                          <SelectItem value="TikTok">🎵 TikTok</SelectItem>
+                          <SelectItem value="Google">🔍 Google</SelectItem>
+                          <SelectItem value="YouTube">📺 YouTube</SelectItem>
+                          <SelectItem value="Other">📋 Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="integration-client">Client</Label>
+                      <Select
+                        value={newIntegration.clientId}
+                        onValueChange={(value) => setNewIntegration({ ...newIntegration, clientId: value })}
+                      >
+                        <SelectTrigger data-testid="select-integration-client">
+                          <SelectValue placeholder="Select client" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {clients.filter(c => c.status === "active").map((client) => (
+                            <SelectItem key={client.id} value={client.id}>
+                              {client.company}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="integration-price">Lead Price ($)</Label>
+                      <Input
+                        id="integration-price"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="50.00"
+                        value={newIntegration.leadPrice}
+                        onChange={(e) => setNewIntegration({ ...newIntegration, leadPrice: e.target.value })}
+                        data-testid="input-integration-price"
+                      />
+                    </div>
+                    <Button
+                      onClick={handleCreateIntegration}
+                      disabled={!newIntegration.name.trim() || !newIntegration.clientId || createIntegrationMutation.isPending}
+                      className="w-full"
+                      data-testid="button-create-integration-submit"
+                    >
+                      Create Integration
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {integrations.length === 0 ? (
+              <Card className="border-dashed">
+                <CardContent className="py-12">
+                  <div className="text-center text-muted-foreground">
+                    <Link2 className="w-12 h-12 mx-auto mb-4 opacity-20" />
+                    <p>No external integrations yet.</p>
+                    <p className="text-sm mt-1">Create an integration to receive leads from Facebook, TikTok, and other sources via Zapier.</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Platform</TableHead>
+                      <TableHead>Client</TableHead>
+                      <TableHead>Price</TableHead>
+                      <TableHead>Leads</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Webhook URL</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {integrations.map((integration) => (
+                      <TableRow key={integration.id} data-testid={`row-integration-${integration.id}`}>
+                        <TableCell className="font-medium">{integration.name}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {integration.platform === "Facebook" && "📘 "}
+                            {integration.platform === "TikTok" && "🎵 "}
+                            {integration.platform === "Google" && "🔍 "}
+                            {integration.platform === "YouTube" && "📺 "}
+                            {integration.platform === "Other" && "📋 "}
+                            {integration.platform}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{getClientName(integration.clientId)}</TableCell>
+                        <TableCell className="font-mono">${integration.leadPrice}</TableCell>
+                        <TableCell className="font-mono">{integration.leadsReceived}</TableCell>
+                        <TableCell>
+                          {integration.isActive ? (
+                            <Badge className="bg-green-500/10 text-green-500 border-green-500/20">
+                              <Power className="w-3 h-3 mr-1" /> Active
+                            </Badge>
+                          ) : (
+                            <Badge variant="secondary" className="text-muted-foreground">
+                              <PowerOff className="w-3 h-3 mr-1" /> Disabled
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <code className="text-xs bg-muted px-2 py-1 rounded font-mono max-w-[200px] truncate block">
+                            /api/external-leads/{integration.webhookToken.slice(0, 8)}...
+                          </code>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => copyWebhookUrl(integration.webhookToken)}
+                              data-testid={`button-copy-webhook-${integration.id}`}
+                            >
+                              <Copy className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => toggleIntegrationMutation.mutate({ 
+                                id: integration.id, 
+                                isActive: !integration.isActive 
+                              })}
+                              data-testid={`button-toggle-integration-${integration.id}`}
+                            >
+                              {integration.isActive ? <PowerOff className="w-3 h-3" /> : <Power className="w-3 h-3" />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setIntegrationToDelete({ id: integration.id, name: integration.name })}
+                              data-testid={`button-delete-integration-${integration.id}`}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -425,6 +687,33 @@ export default function DashboardCreate() {
               data-testid="button-confirm-delete"
             >
               {deleteFormMutation.isPending ? "Deleting..." : "Delete Form"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!integrationToDelete} onOpenChange={(open) => !open && !deleteIntegrationMutation.isPending && setIntegrationToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Integration</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{integrationToDelete?.name}"? This will stop receiving leads from this source. Past leads will not be affected.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteIntegrationMutation.isPending} data-testid="button-cancel-delete-integration">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault();
+                if (integrationToDelete) {
+                  deleteIntegrationMutation.mutate(integrationToDelete.id);
+                }
+              }}
+              disabled={deleteIntegrationMutation.isPending}
+              data-testid="button-confirm-delete-integration"
+            >
+              {deleteIntegrationMutation.isPending ? "Deleting..." : "Delete Integration"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

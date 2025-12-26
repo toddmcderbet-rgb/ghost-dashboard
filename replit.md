@@ -51,6 +51,7 @@ Preferred communication style: Simple, everyday language.
 - **Form Elements**: Ordered form fields with drag-and-drop support
 - **Form Submissions**: Captured form data with webhook delivery status tracking
 - **Client Submissions**: Onboarding form submissions
+- **External Integrations**: Facebook/TikTok/Google/YouTube lead sources via Zapier webhooks with per-integration pricing and lead counters
 
 ### Form Builder Features
 - **Drag-and-Drop**: Field reordering with @dnd-kit (PointerSensor + KeyboardSensor)
@@ -123,6 +124,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Dec 26, 2025**: Added external lead integrations for Facebook/TikTok/Google/YouTube via Zapier webhooks with unique webhook tokens per integration, lead price settings, and leads counter
 - **Dec 26, 2025**: Added form duplication feature with deep clone of all settings, elements, and branding (unique name/slug generation)
 - **Dec 26, 2025**: Added required Source and Lead Price fields to forms, with validation before publish
 - **Dec 26, 2025**: Updated client dashboard with stable columns: Date, Source+Price (with emoji icons), Name, Phone, ZIP, Service, Status, Follow Up & Notes
