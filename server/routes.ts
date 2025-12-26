@@ -414,20 +414,83 @@ export async function registerRoutes(
       }
 
       if (form.webhookUrl) {
-        sendWebhook(form.webhookUrl, {
+        // Format phone to E.164 (+1XXXXXXXXXX)
+        const e164Phone = phone ? `+1${phone.replace(/\D/g, "").slice(-10)}` : null;
+        
+        // Get client token if form is linked to a client
+        let clientToken: string | null = null;
+        if (form.clientId) {
+          const client = await storage.getClientById(form.clientId);
+          clientToken = client?.token || null;
+        }
+
+        // Build dynamic fields object with camelCase keys
+        const fieldsObject: Record<string, string> = {};
+        const presentFields: string[] = [];
+        const missingFields: string[] = [];
+        
+        // Map element types to canonical field names
+        const fieldTypeMap: Record<string, string> = {
+          full_name: "fullName",
+          phone: "phone",
+          zip: "zip",
+          service_request: "serviceType",
+          details: "details",
+          email: "email",
+          address: "address",
+        };
+
+        for (const element of formElements) {
+          const fieldName = fieldTypeMap[element.elementType] || element.elementType;
+          const rawValue = req.body[element.id];
+          
+          // Safe coercion to string
+          const stringValue = rawValue != null ? String(rawValue) : "";
+          const trimmedValue = stringValue.trim();
+          
+          if (trimmedValue) {
+            // Normalize values based on field type
+            let normalizedValue = trimmedValue;
+            if (element.elementType === "phone" && e164Phone) {
+              normalizedValue = e164Phone;
+            } else if (element.elementType === "zip") {
+              normalizedValue = trimmedValue.slice(0, 5);
+            }
+            fieldsObject[fieldName] = normalizedValue;
+            presentFields.push(fieldName);
+          } else {
+            missingFields.push(fieldName);
+          }
+        }
+
+        // Build webhook payload
+        const webhookPayload: Record<string, any> = {
+          event: "form_submission",
           formId: form.id,
+          formSlug: form.slug,
           formName: form.name,
           submissionId: submission.id,
           submittedAt: submission.createdAt,
-          data: {
-            fullName,
-            phone: formattedPhone,
-            zip,
-            service,
-            details,
-            ...req.body,
-          },
-        }, submission.id);
+        };
+
+        // Add top-level normalized fields when present
+        if (fullName) webhookPayload.fullName = fullName;
+        if (e164Phone) webhookPayload.phone = e164Phone;
+        if (zip) webhookPayload.zip = zip.slice(0, 5);
+        if (service) webhookPayload.serviceType = service;
+        if (details) webhookPayload.details = details;
+
+        // Add client info if available
+        if (form.clientId) webhookPayload.clientId = form.clientId;
+        if (clientToken) webhookPayload.clientToken = clientToken;
+        webhookPayload.source = "form";
+
+        // Add fields object and field arrays
+        webhookPayload.fields = fieldsObject;
+        webhookPayload.presentFields = presentFields;
+        webhookPayload.missingFields = missingFields;
+
+        sendWebhook(form.webhookUrl, webhookPayload, submission.id);
       }
 
       res.status(201).json({ 

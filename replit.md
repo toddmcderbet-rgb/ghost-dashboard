@@ -107,8 +107,17 @@ shared/           # Shared code (schema, types)
 - `date-fns`: Date formatting
 - Radix UI primitives: Accessible UI components
 
+### Webhook Payload Structure
+Form submission webhooks send a dynamic JSON payload with:
+- **Stable metadata**: `event`, `formId`, `formSlug`, `formName`, `submissionId`, `submittedAt`, `source`
+- **Client info** (when form linked): `clientId`, `clientToken`
+- **Normalized top-level fields**: `fullName`, `phone` (E.164 +1XXXXXXXXXX), `zip` (5 digits), `serviceType`, `details`
+- **fields object**: All submitted fields keyed by camelCase names
+- **presentFields/missingFields arrays**: For Zap optional field handling
+
 ## Recent Changes
 
+- **Dec 26, 2025**: Enhanced webhook payload with dynamic fields, E.164 phone format, presentFields/missingFields arrays
 - **Dec 24, 2025**: Fixed form save functionality by filtering read-only fields before API calls
 - **Dec 24, 2025**: Added live thank-you page preview panel in form builder
 - **Dec 24, 2025**: Implemented drag-and-drop field reordering with @dnd-kit
