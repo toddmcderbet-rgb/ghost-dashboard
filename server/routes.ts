@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema } from "@shared/schema";
+import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema, insertExternalIntegrationSchema } from "@shared/schema";
 import { z } from "zod";
 
 async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
@@ -784,5 +784,120 @@ export async function registerRoutes(
     }
   });
 
+  // External Lead Integrations (Admin)
+  app.get("/api/external-integrations", async (_req, res) => {
+    try {
+      const integrations = await storage.getAllExternalIntegrations();
+      res.json(integrations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch external integrations" });
+    }
+  });
+
+  app.get("/api/external-integrations/:id", async (req, res) => {
+    try {
+      const integration = await storage.getExternalIntegrationById(req.params.id);
+      if (!integration) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      res.json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch integration" });
+    }
+  });
+
+  app.post("/api/external-integrations", async (req, res) => {
+    try {
+      const validatedData = insertExternalIntegrationSchema.parse(req.body);
+      const integration = await storage.createExternalIntegration(validatedData);
+      res.status(201).json(integration);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid integration data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create integration" });
+    }
+  });
+
+  app.patch("/api/external-integrations/:id", async (req, res) => {
+    try {
+      const integration = await storage.updateExternalIntegration(req.params.id, req.body);
+      res.json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update integration" });
+    }
+  });
+
+  app.delete("/api/external-integrations/:id", async (req, res) => {
+    try {
+      await storage.deleteExternalIntegration(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete integration" });
+    }
+  });
+
+  // External Leads Webhook (for Zapier to send Facebook/TikTok leads)
+  app.post("/api/external-leads/:token", async (req, res) => {
+    try {
+      const { token } = req.params;
+      const integration = await storage.getExternalIntegrationByToken(token);
+      
+      if (!integration) {
+        return res.status(404).json({ error: "Integration not found" });
+      }
+      
+      if (!integration.isActive) {
+        return res.status(403).json({ error: "Integration is disabled" });
+      }
+
+      // Extract lead data from webhook payload (Zapier format)
+      const { name, phone, zip, service, details } = req.body;
+      
+      // Normalize phone to E.164 format
+      const normalizedPhone = normalizePhone(phone || "");
+      const normalizedZip = (zip || "").toString().replace(/\D/g, "").slice(0, 5);
+      
+      // Create the lead with the integration's client and platform
+      const leadData = {
+        name: name || "Unknown",
+        phone: normalizedPhone || "Unknown",
+        zip: normalizedZip || "00000",
+        service: service || details || "Unknown",
+        source: integration.platform, // Facebook or TikTok
+        status: "sold", // Already assigned to client
+        clientId: integration.clientId,
+        price: integration.leadPrice,
+      };
+      
+      const lead = await storage.createLead(leadData);
+      
+      // Increment the leads received counter
+      await storage.incrementIntegrationLeads(integration.id);
+      
+      console.log(`[External Lead] Received ${integration.platform} lead for client ${integration.clientId}:`, lead.id);
+      
+      res.status(201).json({ 
+        success: true, 
+        leadId: lead.id,
+        message: "Lead received successfully" 
+      });
+    } catch (error) {
+      console.error("[External Lead] Error:", error);
+      res.status(500).json({ error: "Failed to process external lead" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper function for phone normalization
+function normalizePhone(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 10) {
+    return `+1${digits}`;
+  } else if (digits.length === 11 && digits.startsWith("1")) {
+    return `+${digits}`;
+  }
+  return raw;
 }
