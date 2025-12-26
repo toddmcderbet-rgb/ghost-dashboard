@@ -16,9 +16,19 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe } from "lucide-react";
+import { Plus, Copy, Settings, ExternalLink, Clock, CheckCircle2, XCircle, User, Globe, Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm } from "@/lib/api";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
@@ -29,6 +39,7 @@ export default function DashboardCreate() {
   const { getPublicFormUrl, publicFormDomain } = useDomain();
   const [newFormName, setNewFormName] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [formToDelete, setFormToDelete] = useState<{ id: string; name: string } | null>(null);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -76,6 +87,18 @@ export default function DashboardCreate() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to create form.", variant: "destructive" });
+    },
+  });
+
+  const deleteFormMutation = useMutation({
+    mutationFn: (id: string) => deleteForm(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["forms"] });
+      setFormToDelete(null);
+      toast({ title: "Form Deleted", description: "The form has been permanently deleted." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete form.", variant: "destructive" });
     },
   });
 
@@ -286,7 +309,7 @@ export default function DashboardCreate() {
                       {form.name}
                       <div className="flex items-center gap-2">
                         {form.isActive && <Badge variant="secondary" className="text-xs bg-green-500/10 text-green-500">Live</Badge>}
-                        <a href={`/f/${form.slug}`} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
+                        <a href={getPublicFormUrl(form.slug)} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary">
                           <ExternalLink className="h-4 w-4" />
                         </a>
                       </div>
@@ -309,7 +332,7 @@ export default function DashboardCreate() {
                       <Button 
                         variant="secondary" 
                         size="sm" 
-                        className="w-full" 
+                        className="flex-1" 
                         onClick={() => navigate(`/dashboard/create/form/${form.id}`)}
                         data-testid={`button-edit-form-${form.id}`}
                       >
@@ -318,11 +341,20 @@ export default function DashboardCreate() {
                       <Button 
                         variant="outline" 
                         size="sm" 
-                        className="w-full"
+                        className="flex-1"
                         onClick={() => copyFormLink(form.slug)}
                         data-testid={`button-copy-link-${form.id}`}
                       >
                         <Copy className="w-3 h-3 mr-2" /> Link
+                      </Button>
+                      <Button 
+                        variant="ghost" 
+                        size="sm"
+                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={() => setFormToDelete({ id: form.id, name: form.name })}
+                        data-testid={`button-delete-form-${form.id}`}
+                      >
+                        <Trash2 className="w-3 h-3" />
                       </Button>
                     </div>
                   </CardContent>
@@ -345,6 +377,33 @@ export default function DashboardCreate() {
           </TabsContent>
         </Tabs>
       </div>
+
+      <AlertDialog open={!!formToDelete} onOpenChange={(open) => !open && !deleteFormMutation.isPending && setFormToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Form</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{formToDelete?.name}"? This action cannot be undone and all form data, submissions, and settings will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteFormMutation.isPending} data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault();
+                if (formToDelete) {
+                  deleteFormMutation.mutate(formToDelete.id);
+                }
+              }}
+              disabled={deleteFormMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteFormMutation.isPending ? "Deleting..." : "Delete Form"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </DashboardLayout>
   );
 }
