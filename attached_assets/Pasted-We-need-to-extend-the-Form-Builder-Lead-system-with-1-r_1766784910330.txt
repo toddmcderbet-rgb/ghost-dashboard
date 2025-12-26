@@ -1,0 +1,58 @@
+We need to extend the Form Builder + Lead system with (1) required Source tracking, (2) required Lead Price, and (3) stabilize the client dashboard tab so that always shows the core fields even if a specific form didn’t collect them.
+
+1) Require “Source” on every form (form-level setting)
+Inside the Form Editor, add a required dropdown called Source. A form cannot be saved/published unless Source is set.
+Allowed values:
+* Google
+* TikTok
+* Facebook
+* Other
+This Source is stored on the form and must be attached to every lead created from that form.
+
+2) Require “Lead Price” on every form (form-level setting)
+Near Source, add a required Lead Price input (currency/number). Form cannot be saved/published unless Price is set.
+Rules:
+* Stored on the form
+* Automatically copied onto each new lead created from that form
+* Reflected everywhere: database, webhook payload, client dashboard
+
+3) Client Dashboard: Always show the core lead columns (with clean placeholders)
+Even though forms are customizable (some will have fewer/more fields), the client dashboard Lead History table must ALWAYS display these columns, in this order:
+Date | Source | Price | Full Name | Phone | Zip Code | Service Type | Status | Follow Up & Notes | Details
+Key requirement:
+* If a lead does not contain a value for a column (because the form didn’t collect it), display a clean placeholder “-” in that cell.
+* No columns should disappear or shift based on missing fields — keep the layout stable and readable.
+
+4) Details behavior (optional field + opens panel/modal)
+“Details” is optional and can be long. In the table:
+* Show “-” if missing
+* If present, show a truncated preview + a View action
+* Clicking View opens a side panel/modal with the full Details text (clean UI)
+
+5) Data model / mapping (supports custom forms + standard fields)
+We need to support both:
+* A flexible fields object for all submitted fields (custom forms)
+* Standardized top-level fields for the dashboard columns above
+Implementation requirements:
+* Store raw submitted fields in a normalized fields object (key/value pairs)
+* Also map the standard fields (fullName, phone, zip, serviceType, details) onto top-level properties when present (or null if not)
+* Include metadata: formId, formSlug, formName, clientId, submittedAt
+
+6) Webhook payload must include Source + Price + fields - BE CAREFUL WHEN EDITING THESE THE CURRENT WEBHOOKS THAT ARE BUILT IN ARE WORKING FLAWLESSLY)
+When posting to Zapier/webhooks, include:
+* source (required)
+* price (required)
+* clientId
+* formId, formSlug, formName
+* submittedAt
+* fields object (all submitted field values)
+* presentFields (array of keys included)
+* missingFields (array of standard keys not present — optional but helpful)
+
+
+7) Validation rules
+* Forms cannot be published without Source + Lead Price
+* Every created lead must always include Source + Price
+* Dashboard must never break or hide columns if the lead is missing optional fields
+* ON THE DASHBOARD WE CAN ACTUALLY CLEANLY SHOW THE LOGO OF WHERE THE LEAD WAS SOURCED FROM (YOUTUBE, TIKTOK ECT.) THEN THE PRICE CLEANY DISPLAYED SOMEWHERE NEAR THERE SO COMBINING THE SOURCE AND PRICING COLUMN. BECAUSE FROM AN OPERATIONAL STANDPOINT LEADS FROM EACH SOURCE ARE ALWAYS THE SAME, FOR EXAMPLE FACEBOOK IS ALWAYS $700 (EXAMPLE) AND TIKTOK IS ALWAYS $30 (EXAMPLE!)
+Proceed with implementation.

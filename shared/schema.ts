@@ -104,6 +104,8 @@ export const forms = pgTable("forms", {
   thankYouButtonUrl: text("thank_you_button_url"),
   trackingCode: text("tracking_code"),
   webhookUrl: text("webhook_url"),
+  source: varchar("source", { length: 20 }),
+  leadPrice: decimal("lead_price", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
