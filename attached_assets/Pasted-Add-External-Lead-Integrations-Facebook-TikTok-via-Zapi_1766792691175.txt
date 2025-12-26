@@ -1,0 +1,92 @@
+Add External Lead Integrations (Facebook + TikTok via Zapier) Without Disrupting Existing Forms
+We need to extend the app to support external lead sources (Facebook Lead Forms and TikTok Lead Forms) using Zapier, while keeping our existing internal form system completely untouched and stable.
+Core Goal
+We are split-testing:
+* Internal lead capture forms (already built and working)
+* Facebook lead forms
+* TikTok lead forms
+All leads — regardless of source — must end up:
+* Normalized into the same lead structure
+* Assigned to a specific client
+* Displayed correctly on that client’s dashboard
+
+1) New Tab: “External Lead Integrations”
+Add a new tab in the Command Center UI, positioned next to the Form Builder, called something like:
+* External Leads
+* Lead Integrations
+* 3rd-Party Lead Sources
+This tab will manage all non-native lead sources.
+
+2) Zapier-First Integration Strategy (No Native Meta/TikTok APIs)
+We are intentionally NOT building direct Facebook or TikTok API integrations.
+Instead:
+* Facebook Lead Forms → Zapier → Webhook → Our App
+* TikTok Lead Forms → Zapier → Webhook → Our App
+This keeps the system safer, simpler, and easier to maintain.
+
+3) Unified Webhook Endpoint for External Leads
+Create (or extend) a webhook endpoint that Zapier can POST to for external leads.
+Requirements:
+* Accept JSON payloads from Zapier
+* Allow flexible field mapping (since Meta/TikTok fields vary)
+* Normalize incoming data to match our internal lead schema
+Required fields (must exist by the time lead is stored):
+* clientId (or client selection during integration setup)
+* source (Facebook or TikTok)
+* price (set during integration setup)
+* submittedAt (timestamp)
+Optional / mapped fields:
+* fullName
+* phone
+* zip
+* serviceType
+* details
+* any additional custom fields (stored in a flexible fields object)
+
+4) Integration Setup Flow (Per Client)
+Inside the External Lead Integrations tab, allow me (admin) to:
+1. Choose the platform:
+    * Facebook
+    * TikTok
+2. Select which client these leads belong to
+3. Set:
+    * Lead Source (auto-set based on platform)
+    * Lead Price
+4. Generate or display:
+    * A webhook URL for Zapier
+    * A sample payload / test webhook button
+5. Save the integration
+Once saved, any lead sent via Zapier should:
+* Be stored as a lead
+* Be attached to the selected client
+* Appear instantly on that client’s dashboard
+
+5) Client Dashboard Behavior (No Changes Needed)
+Once external leads are ingested:
+* They should appear exactly like internal form leads
+* Same columns
+* Same placeholders for missing fields (“-”)
+* Source column should clearly show Facebook or TikTok
+* Price column should reflect the configured price
+The dashboard should not care where the lead came from — only that it belongs to the client.
+
+6) CRITICAL: Do NOT Break Existing Functionality
+This is extremely important:
+* ❌ Do not modify existing internal forms
+* ❌ Do not alter existing form webhooks
+* ❌ Do not change current Zapier flows
+* ❌ Do not touch live production behavior for internal forms
+This update should be additive only:
+* New tab
+* New webhook handling for external sources
+* Shared normalization logic
+Internal forms and their webhooks are working perfectly and must remain untouched.
+
+7) Success Criteria
+* I can send Facebook and TikTok leads via Zapier
+* Leads normalize correctly into our lead model
+* Leads attach to the correct client
+* Leads show on the client dashboard with correct source + price
+* No regressions in existing form or webhook behavior
+
+If anything about the payload format, field mapping, or client assignment flow needs clarification, ask before implementing.

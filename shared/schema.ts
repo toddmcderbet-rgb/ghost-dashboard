@@ -188,3 +188,28 @@ export const clientSubmissions = pgTable("client_submissions", {
 export const insertClientSubmissionSchema = createInsertSchema(clientSubmissions).omit({ id: true, createdAt: true });
 export type InsertClientSubmission = z.infer<typeof insertClientSubmissionSchema>;
 export type ClientSubmission = typeof clientSubmissions.$inferSelect;
+
+// External Lead Integrations - for Facebook/TikTok leads via Zapier
+export const externalIntegrations = pgTable("external_integrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  platform: varchar("platform", { length: 20 }).notNull(), // "Facebook" or "TikTok"
+  clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  webhookToken: varchar("webhook_token").notNull().unique(),
+  leadPrice: decimal("lead_price", { precision: 10, scale: 2 }).notNull().default("50"),
+  isActive: boolean("is_active").notNull().default(true),
+  leadsReceived: integer("leads_received").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const externalIntegrationsRelations = relations(externalIntegrations, ({ one }) => ({
+  client: one(clients, {
+    fields: [externalIntegrations.clientId],
+    references: [clients.id],
+  }),
+}));
+
+export const insertExternalIntegrationSchema = createInsertSchema(externalIntegrations).omit({ id: true, createdAt: true, updatedAt: true, leadsReceived: true });
+export type InsertExternalIntegration = z.infer<typeof insertExternalIntegrationSchema>;
+export type ExternalIntegration = typeof externalIntegrations.$inferSelect;
