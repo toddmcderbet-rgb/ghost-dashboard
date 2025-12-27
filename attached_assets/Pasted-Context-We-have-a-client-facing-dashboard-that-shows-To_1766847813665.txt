@@ -1,0 +1,107 @@
+Context
+
+We have a client-facing dashboard that shows:
+
+Top metric cards (Total Leads, Lead Credits, Valid Rate, Last 24H, etc.)
+
+A “Leads Delivered Over Time” chart
+
+A Lead History table
+
+A “Follow-Up Tracker” modal used to set a follow-up status (Closed, Meeting Set, Follow Up 1–7) + notes.
+
+Important:
+
+The database access issue is already fixed.
+
+Client dashboards must remain publicly accessible.
+
+Do not touch the public lead forms — they are working flawlessly.
+
+Do not disrupt any existing lead ingestion, webhooks, or delivery logic. Only implement UI + metric calculation changes described below.
+
+1) Replace “Valid Rate” with “Meeting Rate” (New Metric)
+Goal
+
+Replace the “Valid Rate” metric card with Meeting Rate.
+
+Definition
+
+Meeting Rate = (# of leads with follow-up status = “Meeting Set”) / (Total Leads) * 100
+
+Requirements
+
+The metric should calculate across all leads shown in the client dashboard (combined from:
+
+our internal forms
+
+TikTok leads via webhook
+
+Facebook leads via webhook
+
+any other webhook sources)
+
+Use the same date range filter used for the dashboard/chart (if the dashboard is filtered by 7/30/6 months, Meeting Rate should reflect that same range).
+
+Display formatting:
+
+Show as a percentage with no more than 1 decimal (ex: 37.5%, 50%)
+
+If Total Leads = 0, Meeting Rate should show — (clean placeholder) to avoid divide-by-zero.
+
+Data / Logic Notes
+
+“Meeting Set” is stored as the follow-up status for a lead.
+
+If follow-up statuses are stored as strings/enums, match exactly whatever value is used for Meeting Set today.
+
+This should update live as statuses are changed (no manual refresh needed).
+
+2) Make Follow-Up Status Selection Visually Obvious (Cleaner UI)
+Problem
+
+In the Follow-Up Tracker modal, when I select a status like “Closed”, it’s not obvious enough which status is currently selected.
+
+Goal
+
+Make the selected status stand out clearly.
+
+UI Requirements
+
+When a follow-up status button is selected:
+
+Add a strong “selected” state (example ideas: white border + subtle glow, or invert style, or a check icon)
+
+It should be immediately obvious at a glance which one is active.
+
+Non-selected buttons should remain visually “inactive” (lower emphasis).
+
+Keep the existing color identity of each status if possible, but make the selected one unmistakable.
+
+Functional Requirements
+
+Selection should persist:
+
+If I close and reopen the modal for the same lead, it should show the currently saved status as selected.
+
+Notes field behavior stays the same:
+
+Notes are optional
+
+Notes should continue saving automatically
+
+Do not change how statuses are stored or how leads are delivered—only enhance UI clarity.
+
+Acceptance Checklist
+
+ “Valid Rate” card replaced with “Meeting Rate”
+
+ Meeting Rate = Meeting Set leads / Total leads * 100
+
+ Meeting Rate updates live when statuses change
+
+ Selected follow-up status is visually obvious in modal
+
+ Persisted status displays correctly when reopening modal
+
+ No changes to lead forms, webhooks, or ingestion logic

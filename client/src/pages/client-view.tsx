@@ -30,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ShieldAlert, Gift, Search } from "lucide-react";
+import { ShieldAlert, Gift, Search, Check } from "lucide-react";
 import { format, subDays, subMonths, startOfDay, eachDayOfInterval, eachWeekOfInterval, startOfWeek } from "date-fns";
 import { useState, useMemo } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -246,6 +246,30 @@ export default function ClientView() {
 
   const selectedLead = clientLeads.find(l => l.id === selectedLeadForTracker);
   const disputedCount = clientLeads.filter(l => l.status === "disputed").length;
+  
+  // Filter leads by chart range for Meeting Rate calculation
+  const leadsInRange = useMemo(() => {
+    const now = new Date();
+    let startDate: Date;
+    
+    if (chartRange === "7d") {
+      startDate = subDays(now, 7);
+    } else if (chartRange === "30d") {
+      startDate = subDays(now, 30);
+    } else {
+      startDate = subMonths(now, 6);
+    }
+    
+    return clientLeads.filter(lead => new Date(lead.date) >= startDate);
+  }, [clientLeads, chartRange]);
+  
+  // Calculate Meeting Rate - leads with "meeting_set" status / total leads (in range)
+  const meetingSetCount = leadsInRange.filter(lead => 
+    metadataMap[lead.id]?.followUpStatus === "meeting_set"
+  ).length;
+  const meetingRate = leadsInRange.length > 0 
+    ? ((meetingSetCount / leadsInRange.length) * 100).toFixed(1)
+    : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
@@ -301,14 +325,15 @@ export default function ClientView() {
           </Card>
           <Card className="bg-card border-border">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Valid Rate</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Meeting Rate</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-green-400" data-testid="text-valid-rate">
-                {clientLeads.length > 0 ? 
-                  Math.round(((clientLeads.length - disputedCount) / clientLeads.length) * 100) 
-                  : 0}%
+              <div className="text-3xl font-bold text-blue-400" data-testid="text-meeting-rate">
+                {meetingRate !== null ? `${meetingRate}%` : "—"}
               </div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {meetingSetCount} of {leadsInRange.length} lead{leadsInRange.length !== 1 ? 's' : ''}
+              </p>
             </CardContent>
           </Card>
           <Card className="bg-card border-border">
@@ -607,17 +632,24 @@ export default function ClientView() {
             <div>
               <label className="text-sm font-medium mb-2 block">Follow-Up Status</label>
               <div className="grid grid-cols-3 gap-2">
-                {followUpOptions.map((option) => (
-                  <Button
-                    key={option.value}
-                    onClick={() => handleStatusChange(option.value)}
-                    className={`${option.color} text-white text-xs`}
-                    variant={metadataMap[selectedLeadForTracker || ""]?.followUpStatus === option.value ? "default" : "outline"}
-                    data-testid={`button-followup-${option.value}`}
-                  >
-                    {option.label}
-                  </Button>
-                ))}
+                {followUpOptions.map((option) => {
+                  const isSelected = metadataMap[selectedLeadForTracker || ""]?.followUpStatus === option.value;
+                  return (
+                    <Button
+                      key={option.value}
+                      onClick={() => handleStatusChange(option.value)}
+                      className={`${option.color} text-white text-xs relative transition-all ${
+                        isSelected 
+                          ? 'ring-2 ring-white ring-offset-2 ring-offset-background shadow-lg shadow-white/20' 
+                          : 'opacity-70 hover:opacity-100'
+                      }`}
+                      data-testid={`button-followup-${option.value}`}
+                    >
+                      {isSelected && <Check className="w-3 h-3 mr-1" />}
+                      {option.label}
+                    </Button>
+                  );
+                })}
               </div>
             </div>
 
