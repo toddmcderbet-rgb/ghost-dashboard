@@ -159,6 +159,9 @@ const PUBLIC_API_ROUTES = [
   "/api/forms/", 
   "/api/config/",
   "/api/auth/",
+  "/api/clients/token/",      // Client dashboard lookup by token (public)
+  "/api/leads/client/",       // Client dashboard lead fetching (public)
+  "/api/lead-metadata/client/", // Client dashboard lead metadata (public read + write)
 ];
 
 app.use((req, res, next) => {

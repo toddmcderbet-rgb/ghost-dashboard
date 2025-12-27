@@ -69,7 +69,8 @@ export async function upsertLeadMetadata(metadata: {
   notes?: string;
   isCredited?: boolean;
 }): Promise<LeadMetadata> {
-  const response = await fetch(`${API_BASE}/lead-metadata`, {
+  // Use client-specific endpoint for public access (client dashboards)
+  const response = await fetch(`${API_BASE}/lead-metadata/client/${metadata.clientId}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(metadata),

@@ -188,6 +188,40 @@ export async function registerRoutes(
     }
   });
 
+  // Client dashboard metadata upsert - validates lead belongs to client
+  app.post("/api/lead-metadata/client/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const { leadId, followUpStatus, notes, isCredited } = req.body;
+      
+      if (!leadId) {
+        return res.status(400).json({ error: "Lead ID is required" });
+      }
+      
+      // Verify the lead belongs to this client
+      const lead = await storage.getLeadById(leadId);
+      if (!lead || lead.clientId !== clientId) {
+        return res.status(403).json({ error: "Lead does not belong to this client" });
+      }
+      
+      const validatedData = insertLeadMetadataSchema.parse({
+        leadId,
+        clientId,
+        followUpStatus: followUpStatus || "none",
+        notes: notes || "",
+        isCredited: isCredited || false,
+      });
+      const metadata = await storage.upsertLeadMetadata(validatedData);
+      res.status(201).json(metadata);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid metadata", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to save lead metadata" });
+    }
+  });
+
+  // Admin-only lead metadata upsert (protected by auth middleware)
   app.post("/api/lead-metadata", async (req, res) => {
     try {
       const validatedData = insertLeadMetadataSchema.parse(req.body);

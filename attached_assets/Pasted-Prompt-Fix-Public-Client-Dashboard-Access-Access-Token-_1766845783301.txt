@@ -1,0 +1,164 @@
+Prompt: Fix Public Client Dashboard Access (Access Token Error) — Do Not Break Anything Else
+What’s happening
+
+When opening a client dashboard link (example):
+
+https://ghostleads.app/c/e44afd9e-7713-4bf3-8924-50355a05fe62
+
+I’m getting:
+
+Access Denied — Invalid access token. Please contact your account manager.
+
+Access Rules (Critical)
+
+We have three different access types, and they must remain clearly separated.
+
+1) Client Dashboards = PUBLIC
+
+Client dashboards must be accessible without login
+
+Client dashboards must not require any access token
+
+Anyone with the client dashboard link can view it (read-only)
+
+This is intentional and required for how we deliver leads to clients
+
+Example routes:
+
+/c/:clientToken
+
+/c/:clientToken/* (if subroutes exist)
+
+2) Lead Forms = PUBLIC (Already Working — DO NOT TOUCH)
+
+Lead capture forms are public by design
+
+Forms are currently working flawlessly:
+
+Form submissions
+
+Lead creation
+
+Webhooks
+
+Zapier integrations
+
+Do not modify, refactor, or touch anything related to lead forms or their routes
+
+This includes:
+
+Form URLs
+
+Submission handlers
+
+Validation logic
+
+Webhooks firing on submit
+
+⚠️ Important:
+If fixing client dashboard access risks impacting lead forms in any way, stop and ask before proceeding.
+
+3) Command Center / Admin = PRIVATE
+
+Admin / command center must remain fully protected
+
+Requires login/session/token (whatever current auth is)
+
+Absolutely no public access
+
+Example protected routes:
+
+/admin/*
+
+/command-center/*
+
+Any internal management APIs (clients, pricing, status, forms, webhooks)
+
+Likely Cause
+
+It appears a global auth middleware / route guard is being applied to client dashboard routes, causing them to incorrectly require an access token.
+
+What to Change (Minimal & Safe)
+Route-Level Access Control
+
+Explicitly allow unauthenticated access to:
+
+Client dashboard routes (/c/:clientToken)
+
+Do not change:
+
+Lead form routes
+
+Lead submission endpoints
+
+Webhook endpoints
+
+Keep auth required for:
+
+Admin routes
+
+Internal APIs
+
+Command center UI
+
+Implementation Rules
+
+Make the smallest possible change
+
+Prefer:
+
+Middleware exceptions
+
+Route-specific guards
+
+Do not refactor the auth system
+
+Do not introduce new tokens
+
+Do not break existing sessions
+
+Security & Data Rules
+
+clientToken should act as an unguessable public identifier
+
+Client dashboards must:
+
+Only load data for that client
+
+Be strictly read-only
+
+No admin actions exposed on client dashboards:
+
+No status toggles
+
+No pricing edits
+
+No form edits
+
+Testing Checklist (Must Pass)
+
+Open client dashboard link:
+
+Incognito browser
+
+Mobile Safari
+
+Logged out
+✅ Loads successfully
+
+Open lead form URLs:
+✅ Still fully functional
+
+Submit a lead:
+✅ Lead created
+✅ Webhooks fire
+✅ Zapier receives data
+✅ Lead appears on dashboard
+
+Attempt admin access while logged out:
+✅ Still blocked
+
+Final Instruction
+
+Fix public access to client dashboards only, without touching lead forms or existing webhooks.
+If anything is unclear or risks impacting current functionality, pause and ask before implementing.
