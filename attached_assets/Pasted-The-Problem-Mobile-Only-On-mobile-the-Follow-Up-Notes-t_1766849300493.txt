@@ -1,0 +1,92 @@
+The Problem (Mobile Only)
+
+On mobile, the Follow Up & Notes text is now:
+
+running super long horizontally (overflowing / not wrapping correctly)
+
+which breaks the visual layout
+
+We need the notes area to behave like a stable, contained box that:
+
+does not expand row height too much
+
+does not overflow horizontally
+
+cleanly tapers off after a few lines
+
+Required Fix (Mobile Only, Visual Only)
+
+For the notes text cell/box in the Lead History mobile layout:
+
+Force proper wrapping
+
+Ensure long text wraps inside the box instead of stretching the width.
+
+Handle long words/strings safely (no horizontal overflow).
+
+Clamp to a fixed number of lines
+
+Show only 2–3 lines max on mobile (pick what looks best).
+
+After that, truncate visually.
+
+Fade-out effect instead of hard cutoff
+
+Instead of only “...”, add a subtle fade gradient at the bottom or right edge so it looks premium/clean.
+
+The goal: it feels like “preview text,” not broken UI.
+
+Stable container
+
+The notes preview should live inside a consistent height area so it doesn’t blow up row height.
+
+The row should remain compact and consistent across leads.
+
+Full text still accessible
+
+Users should still be able to tap into the lead / open the follow-up modal to see the full note (this already exists — don’t change it).
+
+Hard Constraints (Do Not Break Anything)
+
+✅ Change ONLY the notes text preview styling on mobile
+❌ Do not change:
+
+webhooks / lead delivery
+
+lead forms (they’re public and working flawlessly)
+
+dashboard routing / auth
+
+database structure
+
+table layout logic beyond the notes cell styling
+
+desktop styling (leave desktop unchanged)
+
+Suggested Implementation (CSS approach)
+
+Use mobile breakpoint-only styling for the notes preview area:
+
+max-width: 100%
+
+overflow: hidden
+
+enforce wrapping: white-space: normal;
+
+safe breaks: overflow-wrap: anywhere; word-break: break-word;
+
+clamp: -webkit-line-clamp + display: -webkit-box + -webkit-box-orient: vertical
+
+fade: a pseudo-element overlay gradient on the bottom/right of the notes container
+
+Acceptance Criteria
+
+Mobile notes no longer overflow horizontally
+
+Mobile notes no longer create giant vertical rows
+
+Notes preview clamps cleanly and fades out
+
+Desktop remains unchanged
+
+No other parts of the app are affected

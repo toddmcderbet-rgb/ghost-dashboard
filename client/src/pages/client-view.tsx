@@ -528,16 +528,28 @@ export default function ClientView() {
 
                         <button 
                           onClick={() => handleOpenTracker(lead.id)}
-                          className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors line-clamp-2 md:line-clamp-3 max-h-[2.5rem] md:max-h-none overflow-hidden relative"
+                          className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors w-full max-w-full overflow-hidden relative"
                           data-testid={`button-notes-${lead.id}`}
                         >
                           {metadataMap[lead.id]?.notes ? (
-                            <span className="relative block truncate md:whitespace-normal">
+                            <span 
+                              className="relative block max-h-[3rem] md:max-h-none overflow-hidden"
+                              style={{
+                                display: '-webkit-box',
+                                WebkitLineClamp: 2,
+                                WebkitBoxOrient: 'vertical' as const,
+                                wordBreak: 'break-word',
+                                overflowWrap: 'anywhere',
+                                whiteSpace: 'normal',
+                              }}
+                            >
                               {metadataMap[lead.id].notes}
-                              <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent pointer-events-none hidden md:block" />
                             </span>
                           ) : (
                             <span className="italic">+ Add notes</span>
+                          )}
+                          {metadataMap[lead.id]?.notes && (
+                            <div className="absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-background to-transparent pointer-events-none md:hidden" />
                           )}
                         </button>
                       </div>
