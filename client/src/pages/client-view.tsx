@@ -153,6 +153,30 @@ export default function ClientView() {
     }
   }, [clientLeads, chartRange]);
 
+  // Filter leads by chart range for Meeting Rate calculation
+  const leadsInRange = useMemo(() => {
+    const now = new Date();
+    let startDate: Date;
+    
+    if (chartRange === "7d") {
+      startDate = subDays(now, 7);
+    } else if (chartRange === "30d") {
+      startDate = subDays(now, 30);
+    } else {
+      startDate = subMonths(now, 6);
+    }
+    
+    return clientLeads.filter(lead => new Date(lead.date) >= startDate);
+  }, [clientLeads, chartRange]);
+  
+  // Calculate Meeting Rate - leads with "meeting_set" status / total leads (in range)
+  const meetingSetCount = leadsInRange.filter(lead => 
+    metadataMap[lead.id]?.followUpStatus === "meeting_set"
+  ).length;
+  const meetingRate = leadsInRange.length > 0 
+    ? ((meetingSetCount / leadsInRange.length) * 100).toFixed(1)
+    : null;
+
   // Mutation for upserting lead metadata
   const updateMetadataMutation = useMutation({
     mutationFn: upsertLeadMetadata,
@@ -246,30 +270,6 @@ export default function ClientView() {
 
   const selectedLead = clientLeads.find(l => l.id === selectedLeadForTracker);
   const disputedCount = clientLeads.filter(l => l.status === "disputed").length;
-  
-  // Filter leads by chart range for Meeting Rate calculation
-  const leadsInRange = useMemo(() => {
-    const now = new Date();
-    let startDate: Date;
-    
-    if (chartRange === "7d") {
-      startDate = subDays(now, 7);
-    } else if (chartRange === "30d") {
-      startDate = subDays(now, 30);
-    } else {
-      startDate = subMonths(now, 6);
-    }
-    
-    return clientLeads.filter(lead => new Date(lead.date) >= startDate);
-  }, [clientLeads, chartRange]);
-  
-  // Calculate Meeting Rate - leads with "meeting_set" status / total leads (in range)
-  const meetingSetCount = leadsInRange.filter(lead => 
-    metadataMap[lead.id]?.followUpStatus === "meeting_set"
-  ).length;
-  const meetingRate = leadsInRange.length > 0 
-    ? ((meetingSetCount / leadsInRange.length) * 100).toFixed(1)
-    : null;
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
