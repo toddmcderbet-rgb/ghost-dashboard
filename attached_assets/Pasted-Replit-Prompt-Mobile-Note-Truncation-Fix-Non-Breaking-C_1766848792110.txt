@@ -1,0 +1,81 @@
+Replit Prompt — Mobile Note Truncation Fix (Non-Breaking)
+
+Context / Status
+
+All previous changes from the last prompt were implemented successfully and look great.
+
+Client dashboard access, charts, meeting rate, follow-up status UI, and search are all working as expected.
+
+Webhooks, lead delivery, and public lead forms are functioning perfectly and must not be modified.
+
+Objective
+
+Implement a minor mobile-only UI fix for long notes in the Lead History table on the client dashboard, without affecting desktop behavior or any backend logic.
+
+Issue Description
+
+On desktop, long notes display cleanly and do not expand the row excessively.
+
+On mobile, long notes cause the lead row to stretch vertically, breaking the layout and creating extremely tall lead cards.
+
+Required Behavior (Mobile Only)
+
+When a note exceeds a defined number of lines (e.g. 2–3 lines):
+
+Truncate the visible text
+
+Apply an ellipsis (…)
+
+Prevent the lead row from expanding vertically
+
+Users should click/tap into the lead or follow-up modal to view the full note (existing behavior).
+
+Explicit Constraints (Very Important)
+
+✅ Desktop behavior should remain exactly the same
+
+✅ No changes to:
+
+Lead data structure
+
+Notes storage
+
+Webhooks
+
+Lead forms (these are public and working flawlessly)
+
+Lead delivery logic
+
+✅ This is a pure UI / responsive layout fix
+
+❌ Do NOT introduce new modals, buttons, or logic
+
+❌ Do NOT affect admin or command center views
+
+Implementation Guidance
+
+Apply truncation only under mobile breakpoints
+
+Use CSS-based solutions where possible:
+
+line-clamp
+
+overflow: hidden
+
+text-overflow: ellipsis
+
+Ensure table row height remains consistent across leads
+
+Notes should visually behave the same way they do on desktop, just constrained for mobile
+
+Acceptance Criteria
+
+Mobile lead rows remain compact regardless of note length
+
+Long notes no longer break formatting on mobile
+
+Desktop UI remains unchanged
+
+No regressions to existing functionality
+
+If anything here conflicts with existing layout constraints, pause and ask before proceeding.

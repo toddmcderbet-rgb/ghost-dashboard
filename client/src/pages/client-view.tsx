@@ -528,13 +528,13 @@ export default function ClientView() {
 
                         <button 
                           onClick={() => handleOpenTracker(lead.id)}
-                          className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors line-clamp-2 relative"
+                          className="text-xs text-left text-muted-foreground hover:text-foreground transition-colors line-clamp-2 md:line-clamp-3 max-h-[2.5rem] md:max-h-none overflow-hidden relative"
                           data-testid={`button-notes-${lead.id}`}
                         >
                           {metadataMap[lead.id]?.notes ? (
-                            <span className="relative block">
+                            <span className="relative block truncate md:whitespace-normal">
                               {metadataMap[lead.id].notes}
-                              <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent pointer-events-none" />
+                              <div className="absolute right-0 top-0 bottom-0 w-12 bg-gradient-to-l from-background to-transparent pointer-events-none hidden md:block" />
                             </span>
                           ) : (
                             <span className="italic">+ Add notes</span>
