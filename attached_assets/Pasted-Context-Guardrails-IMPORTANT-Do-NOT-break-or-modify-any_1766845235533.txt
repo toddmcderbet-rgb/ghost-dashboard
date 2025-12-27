@@ -1,0 +1,200 @@
+Context / Guardrails (IMPORTANT)
+
+Do NOT break or modify any existing working functionality:
+
+Existing form submissions
+
+Existing webhook delivery + Zapier flows
+
+Existing lead ingestion + display logic
+
+Existing client dashboard rendering
+
+These updates are additive only. If anything requires refactoring, do it in a way that is backwards-compatible and covered with quick checks.
+
+Part 1 — Add a Dynamic Leads-Over-Time Chart (Client Dashboard)
+Goal
+
+Add a clean, modern chart to the client dashboard that shows leads delivered over time, combining leads from:
+
+Our internal forms (Form Submissions)
+
+TikTok webhook leads
+
+Facebook webhook leads
+
+Any other webhook-based sources we ingest
+
+No filtering by lead source on the client side.
+This chart should always reflect ALL leads combined.
+
+Placement (UI)
+
+On the client dashboard page:
+
+We already have top metric cards (Total Leads, Lead Credits, Valid Rate, Last 24H).
+
+We already have Lead History below.
+
+Insert the chart cleanly between the metrics section and the Lead History table.
+
+Chart Requirements
+
+Title: “Leads Delivered Over Time”
+
+Chart Type: simple and readable (line or bar is fine — pick what matches the UI best)
+
+X-axis: date/time buckets depending on range
+
+Y-axis: lead count
+
+Must feel fast and lightweight.
+
+Range Selector (Required)
+
+Add a small segmented control / dropdown above the chart:
+
+Last 7 Days
+
+Last 30 Days
+
+Last 6 Months
+
+(Optional nice-to-have: Custom date range later — not required now)
+
+When the user changes the range:
+
+The chart updates instantly (or near instantly)
+
+Data should bucket appropriately:
+
+7/30 days: daily buckets
+
+6 months: weekly buckets (or daily if performance is fine)
+
+Data Rules
+
+The data source should be the same “leads” dataset currently populating Lead History.
+
+Do not add a new parallel system — use what we already have.
+
+The chart should respect the client scope:
+
+Only show leads belonging to that client.
+
+Part 2 — Add a Simple Lead Search Bar (Client Dashboard)
+Goal
+
+Add a simple, clean search input so clients can quickly find specific leads.
+
+Placement
+
+Place the search bar:
+
+Above the Lead History table (top-right is ideal)
+
+Should look clean and consistent with the current dark UI.
+
+Behavior
+
+Keep it simple (no fancy filters).
+
+Search should match across:
+
+Name
+
+Phone
+
+Service
+
+Searching should narrow the visible Lead History rows.
+
+If no results:
+
+Show a clean empty state like: “No leads found.”
+
+Performance
+
+If the lead list is large, implement basic debouncing or minimal optimization so it stays smooth.
+
+Part 3 — Admin Client Status Toggle + Sync to Client Dashboard (Top Right Badge)
+Goal
+
+In the internal admin command center, add a status toggle for each client:
+
+Active
+
+Paused
+
+Inactive
+
+This is admin-only.
+Clients cannot change their own status.
+
+Critical Behavior Rule
+
+This status is VISUAL ONLY for now:
+
+Leads should still be accepted + delivered exactly the same.
+
+This is NOT a functional pause. It’s just a clear indicator for the client.
+
+Client Dashboard Sync (Required)
+
+On the client dashboard (top right where it currently shows “LIVE”):
+
+Reflect the admin-set status:
+
+If Active → show “LIVE” (green)
+If Paused → show “PAUSED” (yellow)
+If Inactive → show “INACTIVE” (red)
+
+Implementation Detail
+
+Store this status on the client record in the database.
+
+Ensure it loads consistently and doesn’t flicker.
+
+Default status for existing clients should be Active unless otherwise set.
+
+Testing / Verification Checklist (Must Do)
+
+Before considering complete:
+
+Submit a lead through an internal form → confirm it still:
+
+logs to Lead History
+
+fires existing webhooks
+
+triggers any existing delivery behavior
+
+Send a webhook lead through Zapier → confirm it still:
+
+maps correctly
+
+shows in Lead History
+
+Confirm chart updates correctly for:
+
+last 7 days
+
+last 30 days
+
+last 6 months
+
+Confirm search narrows leads properly by:
+
+name
+
+phone
+
+service
+
+Change client status in admin command center → confirm it updates the client dashboard badge immediately on refresh (or live if already supported).
+
+Notes on UI Feel
+
+Keep everything clean, minimal, and consistent with the current black/gray theme.
+
+The chart + controls should feel “native” to the existing dashboard style (not bolted on).

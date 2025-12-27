@@ -30,9 +30,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ShieldAlert, Gift, X } from "lucide-react";
-import { format, parseISO } from "date-fns";
-import { useState } from "react";
+import { ShieldAlert, Gift, Search } from "lucide-react";
+import { format, subDays, subMonths, startOfDay, eachDayOfInterval, eachWeekOfInterval, startOfWeek } from "date-fns";
+import { useState, useMemo } from "react";
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getClientByToken, getLeadsByClientId, getLeadMetadataByClientId, upsertLeadMetadata } from "@/lib/api";
 import type { Lead, LeadMetadata } from "@shared/schema";
@@ -61,6 +62,8 @@ export default function ClientView() {
   const [selectedLeadForTracker, setSelectedLeadForTracker] = useState<string | null>(null);
   const [trackerDialogOpen, setTrackerDialogOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [chartRange, setChartRange] = useState<"7d" | "30d" | "6m">("7d");
 
   // Fetch client by token
   const { data: client, isLoading: clientLoading } = useQuery({
@@ -91,6 +94,64 @@ export default function ClientView() {
 
   const creditedLeads = new Set(leadMetadataList.filter(m => m.isCredited).map(m => m.leadId));
   const usedCredits = creditedLeads.size;
+
+  // Search filter
+  const filteredLeads = useMemo(() => {
+    if (!searchQuery.trim()) return clientLeads;
+    const query = searchQuery.toLowerCase();
+    return clientLeads.filter(lead => 
+      lead.name?.toLowerCase().includes(query) ||
+      lead.phone?.toLowerCase().includes(query) ||
+      lead.service?.toLowerCase().includes(query)
+    );
+  }, [clientLeads, searchQuery]);
+
+  // Chart data computation
+  const chartData = useMemo(() => {
+    const now = new Date();
+    let startDate: Date;
+    let useWeeklyBuckets = false;
+
+    if (chartRange === "7d") {
+      startDate = subDays(now, 7);
+    } else if (chartRange === "30d") {
+      startDate = subDays(now, 30);
+    } else {
+      startDate = subMonths(now, 6);
+      useWeeklyBuckets = true;
+    }
+
+    if (useWeeklyBuckets) {
+      const weeks = eachWeekOfInterval({ start: startDate, end: now }, { weekStartsOn: 0 });
+      return weeks.map(weekStart => {
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekEnd.getDate() + 7);
+        const count = clientLeads.filter(lead => {
+          const leadDate = new Date(lead.date);
+          return leadDate >= weekStart && leadDate < weekEnd;
+        }).length;
+        return {
+          date: format(weekStart, "MMM d"),
+          leads: count,
+        };
+      });
+    } else {
+      const days = eachDayOfInterval({ start: startDate, end: now });
+      return days.map(day => {
+        const dayStart = startOfDay(day);
+        const dayEnd = new Date(dayStart);
+        dayEnd.setDate(dayEnd.getDate() + 1);
+        const count = clientLeads.filter(lead => {
+          const leadDate = new Date(lead.date);
+          return leadDate >= dayStart && leadDate < dayEnd;
+        }).length;
+        return {
+          date: format(day, chartRange === "7d" ? "EEE" : "MMM d"),
+          leads: count,
+        };
+      });
+    }
+  }, [clientLeads, chartRange]);
 
   // Mutation for upserting lead metadata
   const updateMetadataMutation = useMutation({
@@ -195,8 +256,22 @@ export default function ClientView() {
             <p className="text-xs text-muted-foreground font-mono" data-testid="text-client-id">ID: {client.id} • LIVE REPORT</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
-            <span className="text-xs font-medium text-green-500">LIVE</span>
+            {client.status === "paused" ? (
+              <>
+                <span className="flex h-2 w-2 rounded-full bg-yellow-500"></span>
+                <span className="text-xs font-medium text-yellow-500">PAUSED</span>
+              </>
+            ) : client.status === "inactive" ? (
+              <>
+                <span className="flex h-2 w-2 rounded-full bg-red-500"></span>
+                <span className="text-xs font-medium text-red-500">INACTIVE</span>
+              </>
+            ) : (
+              <>
+                <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+                <span className="text-xs font-medium text-green-500">LIVE</span>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -265,10 +340,101 @@ export default function ClientView() {
           </div>
         )}
 
+        {/* Leads Over Time Chart */}
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg font-semibold">Leads Delivered Over Time</CardTitle>
+              <div className="flex gap-1">
+                <Button
+                  size="sm"
+                  variant={chartRange === "7d" ? "default" : "outline"}
+                  onClick={() => setChartRange("7d")}
+                  className="text-xs h-7 px-2"
+                  data-testid="button-chart-7d"
+                >
+                  7 Days
+                </Button>
+                <Button
+                  size="sm"
+                  variant={chartRange === "30d" ? "default" : "outline"}
+                  onClick={() => setChartRange("30d")}
+                  className="text-xs h-7 px-2"
+                  data-testid="button-chart-30d"
+                >
+                  30 Days
+                </Button>
+                <Button
+                  size="sm"
+                  variant={chartRange === "6m" ? "default" : "outline"}
+                  onClick={() => setChartRange("6m")}
+                  className="text-xs h-7 px-2"
+                  data-testid="button-chart-6m"
+                >
+                  6 Months
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="leadGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <XAxis 
+                    dataKey="date" 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fill: '#6b7280', fontSize: 10 }}
+                  />
+                  <YAxis 
+                    axisLine={false} 
+                    tickLine={false} 
+                    tick={{ fill: '#6b7280', fontSize: 10 }}
+                    allowDecimals={false}
+                  />
+                  <Tooltip 
+                    contentStyle={{ 
+                      backgroundColor: '#1f2937', 
+                      border: '1px solid #374151', 
+                      borderRadius: '8px',
+                      fontSize: '12px'
+                    }}
+                    labelStyle={{ color: '#9ca3af' }}
+                    itemStyle={{ color: '#3b82f6' }}
+                  />
+                  <Area 
+                    type="monotone" 
+                    dataKey="leads" 
+                    stroke="#3b82f6" 
+                    strokeWidth={2}
+                    fill="url(#leadGradient)" 
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Lead Table */}
         <div className="bg-card border border-border rounded-lg shadow-sm overflow-hidden">
-          <div className="p-4 border-b border-border">
+          <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="text-lg font-semibold">Lead History</h3>
+            <div className="relative w-64">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search leads..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-9 h-9"
+                data-testid="input-search-leads"
+              />
+            </div>
           </div>
           <div className="overflow-x-auto">
             <Table>
@@ -285,7 +451,7 @@ export default function ClientView() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {clientLeads.map((lead) => (
+                {filteredLeads.map((lead) => (
                   <TableRow key={lead.id} data-testid={`row-lead-${lead.id}`}>
                     <TableCell className="font-mono text-xs text-muted-foreground" data-testid={`text-lead-date-${lead.id}`}>
                       {format(new Date(lead.date), "MMM d, HH:mm")}
@@ -353,10 +519,10 @@ export default function ClientView() {
                     </TableCell>
                   </TableRow>
                 ))}
-                {clientLeads.length === 0 && (
+                {filteredLeads.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      No leads found.
+                      {searchQuery ? "No leads found matching your search." : "No leads found."}
                     </TableCell>
                   </TableRow>
                 )}
