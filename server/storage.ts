@@ -87,6 +87,8 @@ export interface IStorage {
   updateExternalIntegration(id: string, data: Partial<InsertExternalIntegration>): Promise<ExternalIntegration>;
   deleteExternalIntegration(id: string): Promise<void>;
   incrementIntegrationLeads(id: string): Promise<void>;
+  saveTestPayload(id: string, payload: object): Promise<ExternalIntegration>;
+  saveFieldMapping(id: string, mapping: object): Promise<ExternalIntegration>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -363,6 +365,29 @@ export class DatabaseStorage implements IStorage {
     await db.update(externalIntegrations)
       .set({ leadsReceived: sql`${externalIntegrations.leadsReceived} + 1` })
       .where(eq(externalIntegrations.id, id));
+  }
+
+  async saveTestPayload(id: string, payload: object): Promise<ExternalIntegration> {
+    const [updated] = await db.update(externalIntegrations)
+      .set({ 
+        testPayload: JSON.stringify(payload),
+        lastTestAt: new Date(),
+        updatedAt: new Date()
+      })
+      .where(eq(externalIntegrations.id, id))
+      .returning();
+    return updated;
+  }
+
+  async saveFieldMapping(id: string, mapping: object): Promise<ExternalIntegration> {
+    const [updated] = await db.update(externalIntegrations)
+      .set({ 
+        fieldMapping: JSON.stringify(mapping),
+        updatedAt: new Date()
+      })
+      .where(eq(externalIntegrations.id, id))
+      .returning();
+    return updated;
   }
 }
 
