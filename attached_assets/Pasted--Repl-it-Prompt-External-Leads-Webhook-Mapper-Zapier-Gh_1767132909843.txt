@@ -1,0 +1,88 @@
+✅ Repl.it Prompt — External Leads “Webhook Mapper” (Zapier → GhostLeads)
+Context / What’s working (do not break): Everything we built previously is working great (forms, lead delivery, webhooks, client dashboard, external lead integrations list, lead history, search, chart, follow-up tracker, etc.). Do not change any existing lead form functionality or existing webhooks — lead forms are public + flawless, and the lead delivery pipeline is working.
+
+Goal: I want to add a clean configuration flow inside Create & Build → External Leads that lets me to send a Zapier web hook to GhostLeads, and map incoming webhook fields to our internal lead schema (name, phone, zip, service, etc.) so these external leads show up correctly in the client’s dashboard.
+
+1) New Feature: “Webhook Mapper” UI (per External Integration)
+Inside Create & Build → External Leads, add in the rows from the client dashboard so I can map the incoming web hook data to the right row ex: Name, Phone, ZIP, Service
+
+Add a new action: “Configure / Map”
+* Add a button/icon in the Actions column: Configure (or “Map Fields”).
+* Clicking it opens a modal or dedicated page for that integration:
+    * Title: Configure Webhook Mapping — {Integration Name}
+    * Show the integration’s webhook endpoint URL clearly at the top with a Copy button.
+
+2) “Test Webhook” Capture (Zapier-like)
+Inside the Configure/Map screen, add a section:
+Step A — Send Test Webhook
+* Button: “Listen for Test Webhook” (starts a listener window)
+* While listening:
+    * Show status: “Waiting for webhook…”
+    * When a webhook hits the endpoint, capture the JSON payload and display:
+        * Timestamp
+        * Raw JSON viewer (collapsed by default, expandable)
+        * A preview of top-level keys
+✅ This should mimic Zapier’s “Catch Hook” UX: Start listening → send test webhook from Zapier → GhostLeads captures it → we map fields.
+Important: This is ONLY for configuration. It should NOT disrupt real incoming lead delivery.
+
+3) Field Mapping UI (Incoming JSON → Internal Lead Fields)
+After a webhook is captured, show:
+Step B — Map Fields
+Create a mapping table with:
+Left column (Internal GhostLeads fields):
+* Name
+* Phone
+* ZIP
+* Service
+Right column (Incoming webhook fields):
+* A dropdown for each internal field populated from captured JSON keys
+    * Support nested keys (example: lead.phone, data.contact.phone, etc.)
+    * If nested keys are too hard, support a simple dot-path selector.
+Also add:
+* Optional “Transform” options per field:
+    * Trim spaces
+    * Phone normalize (strip non-numeric, format)
+    * Combine fields (firstName + lastName → fullName) if available
+        * If both exist, allow mapping fullName = “firstName + lastName”
+Required validation:
+* Must map at least fullName and phone before saving.
+* If zip/service not provided, allow it (don’t break delivery).
+
+4) Save Mapping + Apply to Live Incoming Webhooks
+Once mapping is set:
+Step C — Save & Activate Mapping
+* Button: Save Mapping
+* Store mapping config in DB linked to that integration.
+From then on:
+* Every webhook received on that integration endpoint should:
+    1. Parse JSON body
+    2. Apply mapping + transforms
+    3. Create a lead in the same unified leads table used by:
+        * our native lead forms
+        * other external lead sources
+    4. Associate the lead to the integration’s selected Client
+    5. Trigger the same downstream behavior as other leads (whatever currently happens)
+    6. Show in client dashboard lead history + metrics + chart, etc.
+Do not add “sorting by platform” features. All leads stay combined.
+
+5) Integration Endpoint Behavior (Important)
+Each external integration should have a stable endpoint like:
+POST /api/external-leads/{integrationId}
+Requirements:
+* Must accept JSON payloads from Zapier reliably.
+* Return 200 quickly (fast response for Zapier).
+* Log failures gracefully (don’t crash).
+* If mapping is missing, store payload in a “pending/unmapped” state (or reject with clear error) — but do NOT break existing integrations.
+
+6) Safety / Non-Regressions (DO NOT TOUCH)
+Absolutely do not modify:
+* Existing public lead capture forms
+* Existing working webhook sending logic
+* Existing lead delivery + client dashboard display logic (beyond adding this feature)
+* Existing auth rules (command center remains locked down)
+This is an additive feature only.
+
+7) Clarifying Questions (only if needed before coding)
+If anything is unclear, ask ONLY what’s necessary, for example:
+* Do we already have an internal standardized lead object? If yes, confirm the exact field names.
+* Should we store raw webhook payloads for debugging?

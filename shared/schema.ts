@@ -199,6 +199,9 @@ export const externalIntegrations = pgTable("external_integrations", {
   leadPrice: decimal("lead_price", { precision: 10, scale: 2 }).notNull().default("50"),
   isActive: boolean("is_active").notNull().default(true),
   leadsReceived: integer("leads_received").notNull().default(0),
+  fieldMapping: text("field_mapping"), // JSON string: maps internal fields to incoming webhook paths
+  testPayload: text("test_payload"), // JSON string: captured test webhook payload
+  lastTestAt: timestamp("last_test_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
