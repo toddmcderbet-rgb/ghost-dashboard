@@ -927,12 +927,12 @@ export default function DashboardCreate() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="map-name">Full Name</Label>
-                        <Select value={fieldMapping.name} onValueChange={(v) => setFieldMapping({ ...fieldMapping, name: v })}>
+                        <Select value={fieldMapping.name || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, name: v === "__none__" ? "" : v })}>
                           <SelectTrigger data-testid="select-map-name">
                             <SelectValue placeholder="Select field..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">-- None --</SelectItem>
+                            <SelectItem value="__none__">-- None --</SelectItem>
                             {getAllKeys(testPayload).map(key => (
                               <SelectItem key={key} value={key}>{key}</SelectItem>
                             ))}
@@ -941,12 +941,12 @@ export default function DashboardCreate() {
                       </div>
                       <div>
                         <Label htmlFor="map-phone">Phone *</Label>
-                        <Select value={fieldMapping.phone} onValueChange={(v) => setFieldMapping({ ...fieldMapping, phone: v })}>
+                        <Select value={fieldMapping.phone || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, phone: v === "__none__" ? "" : v })}>
                           <SelectTrigger data-testid="select-map-phone">
                             <SelectValue placeholder="Select field..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">-- None --</SelectItem>
+                            <SelectItem value="__none__">-- None --</SelectItem>
                             {getAllKeys(testPayload).map(key => (
                               <SelectItem key={key} value={key}>{key}</SelectItem>
                             ))}
@@ -958,12 +958,12 @@ export default function DashboardCreate() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <Label htmlFor="map-zip">ZIP Code</Label>
-                        <Select value={fieldMapping.zip} onValueChange={(v) => setFieldMapping({ ...fieldMapping, zip: v })}>
+                        <Select value={fieldMapping.zip || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, zip: v === "__none__" ? "" : v })}>
                           <SelectTrigger data-testid="select-map-zip">
                             <SelectValue placeholder="Select field..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">-- None --</SelectItem>
+                            <SelectItem value="__none__">-- None --</SelectItem>
                             {getAllKeys(testPayload).map(key => (
                               <SelectItem key={key} value={key}>{key}</SelectItem>
                             ))}
@@ -972,12 +972,12 @@ export default function DashboardCreate() {
                       </div>
                       <div>
                         <Label htmlFor="map-service">Service Type</Label>
-                        <Select value={fieldMapping.service} onValueChange={(v) => setFieldMapping({ ...fieldMapping, service: v })}>
+                        <Select value={fieldMapping.service || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, service: v === "__none__" ? "" : v })}>
                           <SelectTrigger data-testid="select-map-service">
                             <SelectValue placeholder="Select field..." />
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="">-- None --</SelectItem>
+                            <SelectItem value="__none__">-- None --</SelectItem>
                             {getAllKeys(testPayload).map(key => (
                               <SelectItem key={key} value={key}>{key}</SelectItem>
                             ))}
@@ -991,12 +991,12 @@ export default function DashboardCreate() {
                       <div className="grid grid-cols-2 gap-4">
                         <div>
                           <Label htmlFor="map-firstname">First Name</Label>
-                          <Select value={fieldMapping.firstName} onValueChange={(v) => setFieldMapping({ ...fieldMapping, firstName: v })}>
+                          <Select value={fieldMapping.firstName || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, firstName: v === "__none__" ? "" : v })}>
                             <SelectTrigger data-testid="select-map-firstname">
                               <SelectValue placeholder="Select field..." />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">-- None --</SelectItem>
+                              <SelectItem value="__none__">-- None --</SelectItem>
                               {getAllKeys(testPayload).map(key => (
                                 <SelectItem key={key} value={key}>{key}</SelectItem>
                               ))}
@@ -1005,12 +1005,12 @@ export default function DashboardCreate() {
                         </div>
                         <div>
                           <Label htmlFor="map-lastname">Last Name</Label>
-                          <Select value={fieldMapping.lastName} onValueChange={(v) => setFieldMapping({ ...fieldMapping, lastName: v })}>
+                          <Select value={fieldMapping.lastName || "__none__"} onValueChange={(v) => setFieldMapping({ ...fieldMapping, lastName: v === "__none__" ? "" : v })}>
                             <SelectTrigger data-testid="select-map-lastname">
                               <SelectValue placeholder="Select field..." />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="">-- None --</SelectItem>
+                              <SelectItem value="__none__">-- None --</SelectItem>
                               {getAllKeys(testPayload).map(key => (
                                 <SelectItem key={key} value={key}>{key}</SelectItem>
                               ))}
