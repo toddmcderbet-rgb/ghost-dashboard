@@ -1,0 +1,61 @@
+🔧 Prompt for Replit — External Lead Integration → Client Database Fix
+Context (Important – please read first): Everything built so far is working extremely well and looks great.
+* External lead webhooks are being received successfully
+* Test payload capture works
+* Field mapping UI works perfectly
+* Field mapping → internal GhostLeads fields is correct
+* Platform (TikTok), price, integration name, and client association display correctly in the External Leads table
+* Client dashboards, lead history UI, charts, follow-ups, and internal logic are all working as expected
+⚠️ Please do NOT modify any existing webhooks, lead forms, client dashboards, UI components, or logic unless explicitly stated below.
+
+🎯 Goal
+Ensure that incoming external webhook leads are correctly written into the assigned client’s lead database, using the existing integration configuration.
+
+🔍 Current Issue
+* External webhook payloads are:
+    * Received ✅
+    * Parsed ✅
+    * Mapped correctly ✅
+* HOWEVER:
+    * The mapped lead data is not being automatically inserted into the client’s lead database after mapping is completed and saved
+    * As a result, the lead does not appear in the client’s dashboard Lead History
+
+✅ Expected Behavior
+When a webhook is received for an External Lead Integration:
+1. The system should:
+    * Identify the External Integration
+    * Read the assigned Client
+    * Read the Platform (e.g. TikTok)
+    * Read the Price
+    * Read the mapped fields (Name, Phone, ZIP, Service, etc.)
+2. Then:
+    * Create a new lead record in the client’s lead database
+    * Populate the lead with:
+        * Full Name
+        * Phone
+        * ZIP
+        * Service
+        * Source Platform (e.g. TikTok)
+        * Lead Price
+        * Source = External Integration
+        * Integration name (optional metadata)
+3. That lead should:
+    * Appear immediately in the client’s Lead History
+    * Behave exactly like a normal internal form lead
+    * Work with follow-ups, meeting rate, charts, notes, etc.
+
+🧠 Important Constraints
+* The client association already exists in the integration — use that
+* The platform and price already exist — include them in the lead record
+* Do NOT:
+    * Change the mapping UI
+    * Change webhook endpoints
+    * Change client dashboards
+    * Change lead schemas unless required to insert the data
+    * Break existing internal or external lead flows
+This should be a backend insertion / routing fix only.
+
+✅ Summary
+Everything looks amazing and is working as intended except for one missing link:
+External webhook → mapped data → client lead database insertion
+Please connect that final step so external leads behave identically to internal leads once received.

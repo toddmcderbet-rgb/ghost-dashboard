@@ -914,6 +914,15 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Integration is disabled" });
       }
 
+      // Helper to try common field names as fallback
+      const tryCommonFields = (body: Record<string, any>) => ({
+        name: body.name || body.Name || body.fullName || body.full_name || body.FullName ||
+              `${body.firstName || body.first_name || body.FirstName || ""} ${body.lastName || body.last_name || body.LastName || ""}`.trim() || "",
+        phone: body.phone || body.Phone || body.phoneNumber || body.phone_number || body.PhoneNumber || "",
+        zip: body.zip || body.ZIP || body.zipCode || body.zip_code || body.ZipCode || body.postalCode || body.postal_code || "",
+        service: body.service || body.Service || body.serviceType || body.service_type || body.ServiceType || body.details || ""
+      });
+
       // Apply field mapping if configured
       let name = "", phone = "", zip = "", service = "";
       
@@ -932,14 +941,20 @@ export async function registerRoutes(
             name = `${firstName} ${lastName}`.trim();
           }
         }
+        
+        // Fallback to common field names if mapping didn't extract values
+        const fallback = tryCommonFields(req.body);
+        if (!name) name = fallback.name;
+        if (!phone) phone = fallback.phone;
+        if (!zip) zip = fallback.zip;
+        if (!service) service = fallback.service;
       } else {
-        // Fallback: try common field names
-        const body = req.body;
-        name = body.name || body.fullName || body.full_name || 
-               `${body.firstName || body.first_name || ""} ${body.lastName || body.last_name || ""}`.trim() || "";
-        phone = body.phone || body.phoneNumber || body.phone_number || "";
-        zip = body.zip || body.zipCode || body.zip_code || body.postalCode || body.postal_code || "";
-        service = body.service || body.serviceType || body.service_type || body.details || "";
+        // No mapping configured: try common field names
+        const fallback = tryCommonFields(req.body);
+        name = fallback.name;
+        phone = fallback.phone;
+        zip = fallback.zip;
+        service = fallback.service;
       }
       
       // Normalize phone to E.164 format
