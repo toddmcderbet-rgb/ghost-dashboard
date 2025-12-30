@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping } from "@/lib/api";
+import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
@@ -44,6 +45,11 @@ export default function DashboardCreate() {
   const [isIntegrationDialogOpen, setIsIntegrationDialogOpen] = useState(false);
   const [newIntegration, setNewIntegration] = useState({ name: "", platform: "Facebook", clientId: "", leadPrice: "50" });
   const [integrationToDelete, setIntegrationToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [configuringIntegration, setConfiguringIntegration] = useState<ExternalIntegration | null>(null);
+  const [isListening, setIsListening] = useState(false);
+  const [testPayload, setTestPayload] = useState<Record<string, any> | null>(null);
+  const [fieldMapping, setFieldMapping] = useState<Record<string, string>>({ name: "", phone: "", zip: "", service: "", firstName: "", lastName: "" });
+  const [showRawJson, setShowRawJson] = useState(false);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -161,6 +167,95 @@ export default function DashboardCreate() {
       toast({ title: "Error", description: "Failed to delete integration.", variant: "destructive" });
     },
   });
+
+  const saveFieldMappingMutation = useMutation({
+    mutationFn: ({ id, mapping }: { id: string; mapping: Record<string, string> }) => 
+      saveFieldMapping(id, mapping),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
+      setConfiguringIntegration(null);
+      toast({ title: "Mapping Saved", description: "Field mapping has been saved and will be applied to incoming webhooks." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save field mapping.", variant: "destructive" });
+    },
+  });
+
+  const openConfigureModal = useCallback((integration: ExternalIntegration) => {
+    setConfiguringIntegration(integration);
+    setIsListening(false);
+    setShowRawJson(false);
+    if (integration.testPayload) {
+      try {
+        setTestPayload(JSON.parse(integration.testPayload));
+      } catch {
+        setTestPayload(null);
+      }
+    } else {
+      setTestPayload(null);
+    }
+    if (integration.fieldMapping) {
+      try {
+        setFieldMapping(JSON.parse(integration.fieldMapping));
+      } catch {
+        setFieldMapping({ name: "", phone: "", zip: "", service: "", firstName: "", lastName: "" });
+      }
+    } else {
+      setFieldMapping({ name: "", phone: "", zip: "", service: "", firstName: "", lastName: "" });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isListening || !configuringIntegration) return;
+    
+    const pollInterval = setInterval(async () => {
+      try {
+        const updated = await getExternalIntegrationById(configuringIntegration.id);
+        if (updated.lastTestAt && (!configuringIntegration.lastTestAt || new Date(updated.lastTestAt) > new Date(configuringIntegration.lastTestAt))) {
+          setIsListening(false);
+          setConfiguringIntegration(updated);
+          if (updated.testPayload) {
+            try {
+              setTestPayload(JSON.parse(updated.testPayload));
+            } catch {
+              setTestPayload(null);
+            }
+          }
+          toast({ title: "Webhook Captured!", description: "Test webhook received. You can now map the fields." });
+        }
+      } catch (error) {
+        console.error("Polling error:", error);
+      }
+    }, 2000);
+
+    return () => clearInterval(pollInterval);
+  }, [isListening, configuringIntegration]);
+
+  const getAllKeys = useCallback((obj: Record<string, any>, prefix = ""): string[] => {
+    const keys: string[] = [];
+    for (const key in obj) {
+      const fullKey = prefix ? `${prefix}.${key}` : key;
+      keys.push(fullKey);
+      if (obj[key] && typeof obj[key] === "object" && !Array.isArray(obj[key])) {
+        keys.push(...getAllKeys(obj[key], fullKey));
+      }
+    }
+    return keys;
+  }, []);
+
+  const getTestWebhookUrl = (token: string) => {
+    const host = window.location.origin;
+    return `${host}/api/external-leads/${token}?test=true`;
+  };
+
+  const copyTestWebhookUrl = (token: string) => {
+    navigator.clipboard.writeText(getTestWebhookUrl(token));
+    toast({ title: "Copied", description: "Test webhook URL copied to clipboard." });
+  };
+
+  const hasRequiredFields = () => {
+    return (fieldMapping.name || (fieldMapping.firstName && fieldMapping.lastName)) && fieldMapping.phone;
+  };
 
   const handleCreateIntegration = () => {
     if (!newIntegration.name.trim() || !newIntegration.clientId) return;
@@ -636,6 +731,14 @@ export default function DashboardCreate() {
                             <Button
                               size="sm"
                               variant="outline"
+                              onClick={() => openConfigureModal(integration)}
+                              data-testid={`button-configure-integration-${integration.id}`}
+                            >
+                              <Settings className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
                               onClick={() => toggleIntegrationMutation.mutate({ 
                                 id: integration.id, 
                                 isActive: !integration.isActive 
@@ -718,6 +821,230 @@ export default function DashboardCreate() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={!!configuringIntegration} onOpenChange={(open) => !open && setConfiguringIntegration(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Configure Webhook Mapping — {configuringIntegration?.name}</DialogTitle>
+          </DialogHeader>
+          
+          {configuringIntegration && (
+            <div className="space-y-6">
+              <div className="space-y-2">
+                <Label>Webhook URL (for Zapier)</Label>
+                <div className="flex gap-2">
+                  <code className="flex-1 text-xs bg-muted p-3 rounded font-mono break-all">
+                    {getTestWebhookUrl(configuringIntegration.webhookToken)}
+                  </code>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => copyTestWebhookUrl(configuringIntegration.webhookToken)}
+                    data-testid="button-copy-test-webhook"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-muted-foreground">Use this URL in Zapier to send test webhooks. Remove <code>?test=true</code> for production.</p>
+              </div>
+
+              <div className="border rounded-lg p-4 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h4 className="font-medium">Step 1 — Send Test Webhook</h4>
+                    <p className="text-sm text-muted-foreground">Send a test webhook from Zapier to capture the payload structure.</p>
+                  </div>
+                  <Button
+                    variant={isListening ? "secondary" : "default"}
+                    onClick={() => setIsListening(!isListening)}
+                    disabled={isListening}
+                    data-testid="button-listen-webhook"
+                  >
+                    {isListening ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Listening...
+                      </>
+                    ) : (
+                      "Listen for Test Webhook"
+                    )}
+                  </Button>
+                </div>
+
+                {isListening && (
+                  <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-lg p-4 text-center">
+                    <Loader2 className="w-8 h-8 mx-auto mb-2 animate-spin text-yellow-500" />
+                    <p className="text-sm text-yellow-600">Waiting for webhook...</p>
+                    <p className="text-xs text-muted-foreground mt-1">Send a webhook from Zapier to capture the payload</p>
+                  </div>
+                )}
+
+                {testPayload && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                        <span className="text-sm font-medium">Payload Captured</span>
+                        {configuringIntegration.lastTestAt && (
+                          <span className="text-xs text-muted-foreground">
+                            {format(new Date(configuringIntegration.lastTestAt), "MMM d, h:mm a")}
+                          </span>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setShowRawJson(!showRawJson)}
+                        data-testid="button-toggle-raw-json"
+                      >
+                        {showRawJson ? <ChevronDown className="w-4 h-4 mr-1" /> : <ChevronRight className="w-4 h-4 mr-1" />}
+                        {showRawJson ? "Hide" : "Show"} Raw JSON
+                      </Button>
+                    </div>
+                    {showRawJson && (
+                      <pre className="text-xs bg-muted p-3 rounded overflow-x-auto max-h-48 overflow-y-auto">
+                        {JSON.stringify(testPayload, null, 2)}
+                      </pre>
+                    )}
+                    <div className="text-xs text-muted-foreground">
+                      Available fields: {getAllKeys(testPayload).slice(0, 10).join(", ")}
+                      {getAllKeys(testPayload).length > 10 && ` +${getAllKeys(testPayload).length - 10} more`}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="border rounded-lg p-4 space-y-4">
+                <div>
+                  <h4 className="font-medium">Step 2 — Map Fields</h4>
+                  <p className="text-sm text-muted-foreground">Map incoming webhook fields to GhostLeads internal fields.</p>
+                </div>
+
+                {!testPayload ? (
+                  <p className="text-sm text-muted-foreground text-center py-4">Send a test webhook first to see available fields.</p>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="map-name">Full Name</Label>
+                        <Select value={fieldMapping.name} onValueChange={(v) => setFieldMapping({ ...fieldMapping, name: v })}>
+                          <SelectTrigger data-testid="select-map-name">
+                            <SelectValue placeholder="Select field..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">-- None --</SelectItem>
+                            {getAllKeys(testPayload).map(key => (
+                              <SelectItem key={key} value={key}>{key}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="map-phone">Phone *</Label>
+                        <Select value={fieldMapping.phone} onValueChange={(v) => setFieldMapping({ ...fieldMapping, phone: v })}>
+                          <SelectTrigger data-testid="select-map-phone">
+                            <SelectValue placeholder="Select field..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">-- None --</SelectItem>
+                            {getAllKeys(testPayload).map(key => (
+                              <SelectItem key={key} value={key}>{key}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <Label htmlFor="map-zip">ZIP Code</Label>
+                        <Select value={fieldMapping.zip} onValueChange={(v) => setFieldMapping({ ...fieldMapping, zip: v })}>
+                          <SelectTrigger data-testid="select-map-zip">
+                            <SelectValue placeholder="Select field..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">-- None --</SelectItem>
+                            {getAllKeys(testPayload).map(key => (
+                              <SelectItem key={key} value={key}>{key}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label htmlFor="map-service">Service Type</Label>
+                        <Select value={fieldMapping.service} onValueChange={(v) => setFieldMapping({ ...fieldMapping, service: v })}>
+                          <SelectTrigger data-testid="select-map-service">
+                            <SelectValue placeholder="Select field..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">-- None --</SelectItem>
+                            {getAllKeys(testPayload).map(key => (
+                              <SelectItem key={key} value={key}>{key}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="border-t pt-3 mt-3">
+                      <p className="text-sm text-muted-foreground mb-3">Or combine first + last name:</p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div>
+                          <Label htmlFor="map-firstname">First Name</Label>
+                          <Select value={fieldMapping.firstName} onValueChange={(v) => setFieldMapping({ ...fieldMapping, firstName: v })}>
+                            <SelectTrigger data-testid="select-map-firstname">
+                              <SelectValue placeholder="Select field..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">-- None --</SelectItem>
+                              {getAllKeys(testPayload).map(key => (
+                                <SelectItem key={key} value={key}>{key}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label htmlFor="map-lastname">Last Name</Label>
+                          <Select value={fieldMapping.lastName} onValueChange={(v) => setFieldMapping({ ...fieldMapping, lastName: v })}>
+                            <SelectTrigger data-testid="select-map-lastname">
+                              <SelectValue placeholder="Select field..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="">-- None --</SelectItem>
+                              {getAllKeys(testPayload).map(key => (
+                                <SelectItem key={key} value={key}>{key}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-4 border-t">
+                <p className="text-sm text-muted-foreground">
+                  {hasRequiredFields() ? (
+                    <span className="text-green-500 flex items-center gap-1">
+                      <CheckCircle2 className="w-4 h-4" /> Required fields mapped
+                    </span>
+                  ) : (
+                    "Map at least Name (or First+Last) and Phone"
+                  )}
+                </p>
+                <Button
+                  onClick={() => saveFieldMappingMutation.mutate({ id: configuringIntegration.id, mapping: fieldMapping })}
+                  disabled={!hasRequiredFields() || saveFieldMappingMutation.isPending}
+                  data-testid="button-save-mapping"
+                >
+                  {saveFieldMappingMutation.isPending ? "Saving..." : "Save Mapping"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }

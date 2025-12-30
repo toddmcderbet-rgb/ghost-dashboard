@@ -122,8 +122,20 @@ Forms require these fields before publishing:
 - **Source**: Google, Facebook, TikTok, YouTube, or Other (traffic source)
 - **Lead Price**: Decimal price charged per lead from this form
 
+### External Lead Integrations & Webhook Mapper
+- **Integration Endpoint**: `POST /api/external-leads/{webhookToken}` accepts JSON from Zapier
+- **Test Mode**: Append `?test=true` to capture payload without creating a lead
+- **Field Mapping**: Configure via Settings button to map incoming webhook fields to internal lead schema
+  - Supports dot notation for nested paths (e.g., `lead.firstName`, `data.contact.phone`)
+  - Required fields: Name (or firstName + lastName combined) and Phone
+  - Optional fields: ZIP Code, Service Type
+- **Polling Listener**: UI polls every 2s when listening for test webhooks
+- **Automatic Normalization**: Phone numbers normalized to E.164 format, ZIP codes cleaned to 5 digits
+- **Schema Columns**: `fieldMapping` (JSON), `testPayload` (JSON), `lastTestAt` (timestamp)
+
 ## Recent Changes
 
+- **Dec 30, 2025**: Added Webhook Mapper for external lead integrations with test webhook capture, field mapping UI, nested path support, and automatic data normalization
 - **Dec 26, 2025**: Added external lead integrations for Facebook/TikTok/Google/YouTube via Zapier webhooks with unique webhook tokens per integration, lead price settings, and leads counter
 - **Dec 26, 2025**: Added form duplication feature with deep clone of all settings, elements, and branding (unique name/slug generation)
 - **Dec 26, 2025**: Added required Source and Lead Price fields to forms, with validation before publish
