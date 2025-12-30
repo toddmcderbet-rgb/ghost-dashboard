@@ -872,25 +872,78 @@ export async function registerRoutes(
     }
   });
 
+  // Save field mapping for external integration
+  app.post("/api/external-integrations/:id/mapping", async (req, res) => {
+    try {
+      const { mapping } = req.body;
+      if (!mapping) {
+        return res.status(400).json({ error: "Mapping is required" });
+      }
+      const integration = await storage.saveFieldMapping(req.params.id, mapping);
+      res.json(integration);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to save field mapping" });
+    }
+  });
+
   // External Leads Webhook (for Zapier to send Facebook/TikTok leads)
   app.post("/api/external-leads/:token", async (req, res) => {
     try {
       const { token } = req.params;
+      const isTestMode = req.query.test === "true";
       const integration = await storage.getExternalIntegrationByToken(token);
       
       if (!integration) {
         return res.status(404).json({ error: "Integration not found" });
       }
       
+      // For test mode, we capture the payload regardless of active status
+      if (isTestMode) {
+        const updated = await storage.saveTestPayload(integration.id, req.body);
+        console.log(`[External Lead] Test webhook captured for integration ${integration.id}`);
+        return res.status(200).json({ 
+          success: true, 
+          mode: "test",
+          message: "Test webhook captured successfully",
+          payload: req.body,
+          timestamp: updated.lastTestAt
+        });
+      }
+      
       if (!integration.isActive) {
         return res.status(403).json({ error: "Integration is disabled" });
       }
 
-      // Extract lead data from webhook payload (Zapier format)
-      const { name, phone, zip, service, details } = req.body;
+      // Apply field mapping if configured
+      let name = "", phone = "", zip = "", service = "";
+      
+      if (integration.fieldMapping) {
+        const mapping = JSON.parse(integration.fieldMapping);
+        name = extractFieldValue(req.body, mapping.name) || "";
+        phone = extractFieldValue(req.body, mapping.phone) || "";
+        zip = extractFieldValue(req.body, mapping.zip) || "";
+        service = extractFieldValue(req.body, mapping.service) || "";
+        
+        // Handle firstName + lastName combination
+        if (mapping.firstName && mapping.lastName) {
+          const firstName = extractFieldValue(req.body, mapping.firstName) || "";
+          const lastName = extractFieldValue(req.body, mapping.lastName) || "";
+          if (firstName || lastName) {
+            name = `${firstName} ${lastName}`.trim();
+          }
+        }
+      } else {
+        // Fallback: try common field names
+        const body = req.body;
+        name = body.name || body.fullName || body.full_name || 
+               `${body.firstName || body.first_name || ""} ${body.lastName || body.last_name || ""}`.trim() || "";
+        phone = body.phone || body.phoneNumber || body.phone_number || "";
+        zip = body.zip || body.zipCode || body.zip_code || body.postalCode || body.postal_code || "";
+        service = body.service || body.serviceType || body.service_type || body.details || "";
+      }
       
       // Normalize phone to E.164 format
-      const normalizedPhone = normalizePhone(phone || "");
+      const normalizedPhone = normalizePhone(phone);
       const normalizedZip = (zip || "").toString().replace(/\D/g, "").slice(0, 5);
       
       // Create the lead with the integration's client and platform
@@ -898,7 +951,7 @@ export async function registerRoutes(
         name: name || "Unknown",
         phone: normalizedPhone || "Unknown",
         zip: normalizedZip || "00000",
-        service: service || details || "Unknown",
+        service: service || "Unknown",
         source: integration.platform, // Facebook or TikTok
         status: "sold", // Already assigned to client
         clientId: integration.clientId,
@@ -935,4 +988,19 @@ function normalizePhone(raw: string): string {
     return `+${digits}`;
   }
   return raw;
+}
+
+// Helper function to extract nested field values using dot notation
+function extractFieldValue(obj: Record<string, any>, path: string | undefined): string | undefined {
+  if (!path || !obj) return undefined;
+  
+  const parts = path.split(".");
+  let current: any = obj;
+  
+  for (const part of parts) {
+    if (current === null || current === undefined) return undefined;
+    current = current[part];
+  }
+  
+  return current !== null && current !== undefined ? String(current) : undefined;
 }
