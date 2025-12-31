@@ -1,0 +1,45 @@
+We have a bug on the published app: the Client Onboarding Form fails at the end of Step 3 when clicking “Place Order”. The UI shows this alert:
+
+Submission failed: Failed to submit onboarding form
+
+Because the onboarding form submission fails, the redirect to the saved Post-Onboarding Redirect URL never triggers. The redirect should only happen after a successful submit.
+
+Goal: Fix the root cause of the failed onboarding submission in production and ensure redirect happens on success. Do not change any other flows or UI besides what’s needed to fix this bug and to properly surface errors.
+
+Requirements
+
+Fix the submit failure
+
+Identify why the onboarding form submission endpoint is failing in the published environment (validation mismatch, DB write failure, auth/session issue, env vars, wrong API URL, etc.).
+
+Ensure the backend accepts the exact payload the frontend sends.
+
+Ensure all required fields are included and correctly named in the payload, especially signature data (canvas export), full name, date, phone, etc.
+
+If signature is required, confirm the payload contains a real base64 signature or serialized strokes (not null/empty).
+
+Return the real error
+
+Replace the generic client-side error with the actual server error message (safe for user display).
+
+Add backend logging for the submit endpoint so we can see the exact failure reason in production logs.
+
+On failure, show a clear error toast/modal with the returned message.
+
+Redirect after success
+
+After the submit endpoint returns success (200/201), redirect the user to the saved Post-Onboarding Redirect URL (if present).
+
+If redirect URL is empty, do nothing (stay on confirmation screen).
+
+Verification
+
+Provide steps to reproduce + confirm fix:
+
+Submit onboarding with valid inputs → success → redirect occurs.
+
+Submit with missing required fields → blocked with validation.
+
+Submit when server errors → client shows real error.
+
+Important: Do not refactor unrelated components. Do not change the webhook logic, external leads logic, or other onboarding steps. Only fix the submit failure + error visibility + post-submit redirect behavior.
