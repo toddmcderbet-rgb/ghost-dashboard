@@ -136,6 +136,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Dec 31, 2025**: Improved mobile UI for public forms - reduced header visual weight (smaller logo h-12, text-lg brand name, text-xl headline), added skeleton loader for faster perceived loading, tightened spacing throughout, increased side padding to px-6
 - **Dec 31, 2025**: Replaced Logo URL input with drag-and-drop file upload (JPEG only, 1MB max) using Replit Object Storage; added LogoUploader component with preview, success/error states, and "Remove logo" button
 - **Dec 30, 2025**: Added Webhook Mapper for external lead integrations with test webhook capture, field mapping UI, nested path support, and automatic data normalization
 - **Dec 26, 2025**: Added external lead integrations for Facebook/TikTok/Google/YouTube via Zapier webhooks with unique webhook tokens per integration, lead price settings, and leads counter
