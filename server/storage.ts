@@ -8,6 +8,7 @@ import {
   formSubmissions,
   clientSubmissions,
   externalIntegrations,
+  appSettings,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -89,6 +90,10 @@ export interface IStorage {
   incrementIntegrationLeads(id: string): Promise<void>;
   saveTestPayload(id: string, payload: object): Promise<ExternalIntegration>;
   saveFieldMapping(id: string, mapping: object): Promise<ExternalIntegration>;
+
+  // App settings operations
+  getAppSetting(key: string): Promise<string | null>;
+  setAppSetting(key: string, value: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -388,6 +393,21 @@ export class DatabaseStorage implements IStorage {
       .where(eq(externalIntegrations.id, id))
       .returning();
     return updated;
+  }
+
+  // App settings operations
+  async getAppSetting(key: string): Promise<string | null> {
+    const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+    return setting?.value || null;
+  }
+
+  async setAppSetting(key: string, value: string): Promise<void> {
+    await db.insert(appSettings)
+      .values({ key, value, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: appSettings.key,
+        set: { value, updatedAt: new Date() }
+      });
   }
 }
 

@@ -1033,6 +1033,29 @@ export async function registerRoutes(
     }
   });
 
+  // App Settings routes
+  app.get("/api/settings/:key", async (req, res) => {
+    try {
+      const value = await storage.getAppSetting(req.params.key);
+      res.json({ key: req.params.key, value });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch setting" });
+    }
+  });
+
+  app.put("/api/settings/:key", async (req, res) => {
+    try {
+      const { value } = req.body;
+      if (value !== undefined && typeof value !== "string") {
+        return res.status(400).json({ error: "Value must be a string" });
+      }
+      await storage.setAppSetting(req.params.key, value ?? "");
+      res.json({ success: true, key: req.params.key, value: value ?? "" });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to save setting" });
+    }
+  });
+
   return httpServer;
 }
 

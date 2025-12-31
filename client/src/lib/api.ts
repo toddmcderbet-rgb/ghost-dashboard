@@ -305,7 +305,7 @@ export async function getAppSetting(key: string): Promise<string | null> {
   const response = await fetch(`${API_BASE}/settings/${key}`);
   if (!response.ok) return null;
   const data = await response.json();
-  return data.value;
+  return data.value ?? null;
 }
 
 export async function setAppSetting(key: string, value: string): Promise<void> {

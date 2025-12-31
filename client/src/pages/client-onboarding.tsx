@@ -45,7 +45,7 @@ export default function ClientOnboarding() {
     mutationFn: createClientSubmission,
     onSuccess: () => {
       setIsSubmitted(true);
-      if (redirectUrl) {
+      if (redirectUrl && typeof redirectUrl === "string" && redirectUrl.trim()) {
         setTimeout(() => {
           window.location.href = redirectUrl;
         }, 3000);

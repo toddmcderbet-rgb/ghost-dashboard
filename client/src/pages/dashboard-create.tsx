@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting } from "@/lib/api";
 import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
@@ -50,6 +50,9 @@ export default function DashboardCreate() {
   const [testPayload, setTestPayload] = useState<Record<string, any> | null>(null);
   const [fieldMapping, setFieldMapping] = useState<Record<string, string>>({ name: "", phone: "", zip: "", service: "", firstName: "", lastName: "" });
   const [showRawJson, setShowRawJson] = useState(false);
+  const [redirectUrl, setRedirectUrl] = useState("");
+  const [redirectUrlError, setRedirectUrlError] = useState("");
+  const [redirectUrlSaved, setRedirectUrlSaved] = useState(false);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -70,6 +73,40 @@ export default function DashboardCreate() {
     queryKey: ["externalIntegrations"],
     queryFn: getAllExternalIntegrations,
   });
+
+  const { data: savedRedirectUrl } = useQuery({
+    queryKey: ["appSetting", "onboarding_redirect_url"],
+    queryFn: () => getAppSetting("onboarding_redirect_url"),
+  });
+
+  // Sync local state with fetched redirect URL
+  useEffect(() => {
+    if (savedRedirectUrl !== undefined && savedRedirectUrl !== null) {
+      setRedirectUrl(savedRedirectUrl);
+    }
+  }, [savedRedirectUrl]);
+
+  const saveRedirectUrlMutation = useMutation({
+    mutationFn: (url: string) => setAppSetting("onboarding_redirect_url", url),
+    onSuccess: () => {
+      setRedirectUrlSaved(true);
+      setTimeout(() => setRedirectUrlSaved(false), 2000);
+      queryClient.invalidateQueries({ queryKey: ["appSetting", "onboarding_redirect_url"] });
+      toast({ title: "Saved", description: "Redirect URL updated successfully." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to save redirect URL.", variant: "destructive" });
+    },
+  });
+
+  const handleSaveRedirectUrl = () => {
+    setRedirectUrlError("");
+    if (redirectUrl.trim() && !redirectUrl.match(/^https?:\/\/.+/)) {
+      setRedirectUrlError("URL must start with http:// or https://");
+      return;
+    }
+    saveRedirectUrlMutation.mutate(redirectUrl.trim());
+  };
 
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => updateClientSubmissionStatus(id, status),
@@ -343,7 +380,7 @@ export default function DashboardCreate() {
           <TabsContent value="clients" className="space-y-4">
             {/* Onboarding Form Link */}
             <Card className="bg-primary/5 border-primary/20">
-              <CardContent className="pt-6">
+              <CardContent className="pt-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-semibold">Client Onboarding Form</h3>
@@ -357,6 +394,40 @@ export default function DashboardCreate() {
                       </Button>
                     </a>
                   </div>
+                </div>
+                
+                {/* Redirect URL Setting */}
+                <div className="border-t border-primary/10 pt-4">
+                  <Label htmlFor="redirectUrl" className="text-sm font-medium">Post-Onboarding Redirect URL</Label>
+                  <p className="text-xs text-muted-foreground mb-2">After completing onboarding, users will be redirected to this URL. Leave empty to disable.</p>
+                  <div className="flex gap-2">
+                    <Input
+                      id="redirectUrl"
+                      placeholder="https://example.com/payment"
+                      value={redirectUrl}
+                      onChange={(e) => {
+                        setRedirectUrl(e.target.value);
+                        setRedirectUrlError("");
+                      }}
+                      className={`flex-1 ${redirectUrlError ? "border-red-500" : ""}`}
+                      data-testid="input-redirect-url"
+                    />
+                    <Button 
+                      onClick={handleSaveRedirectUrl}
+                      disabled={saveRedirectUrlMutation.isPending}
+                      size="sm"
+                      data-testid="button-save-redirect-url"
+                    >
+                      {saveRedirectUrlMutation.isPending ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : redirectUrlSaved ? (
+                        <CheckCircle2 className="w-4 h-4 text-green-500" />
+                      ) : (
+                        "Save"
+                      )}
+                    </Button>
+                  </div>
+                  {redirectUrlError && <p className="text-xs text-red-500 mt-1">{redirectUrlError}</p>}
                 </div>
               </CardContent>
             </Card>

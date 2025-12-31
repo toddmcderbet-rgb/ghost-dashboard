@@ -1,0 +1,23 @@
+Context: The client onboarding flow is working great overall. The signature box looks great and works well (draw w mouse/finger + clear). The final “Place Order” button is green and easy to follow. 
+
+Issue: After completing the onboarding form (and/or completing payment), I am NOT getting redirected. Also, in the admin UI I do NOT see a place under “Client Onboarding Form” to set/save the redirect URL.
+
+Request (IMPORTANT: do NOT change anything else in onboarding or payment flow besides this redirect feature):
+1) Add a configurable Redirect URL setting in the admin UI under the “Client Onboarding Form” card (same page where the /f/client-onboarding link + Preview button appear).
+   - It should be a simple input field labeled something like “Post-Onboarding Redirect URL”
+   - Include a “Save” button (or reuse existing save pattern) so I can update it anytime.
+   - Persist it in the database (or existing config storage) so it survives refresh/redeploy.
+   - Validate it as a proper URL (must start with http:// or https://). Show a small inline error if invalid. Allow empty to disable redirect.
+
+2) Implement the redirect behavior:
+   - After a user successfully completes the onboarding flow (successful final submission), redirect them to the saved Redirect URL.
+   - If there is also a “payment success” moment/page, ensure the redirect happens after success as well (whichever is the correct “done” event in our current implementation).
+   - Do not redirect on validation errors or failed submission/payment.
+   - If no Redirect URL is set, keep current behavior (no redirect).
+
+3) Non-negotiables:
+   - Do NOT alter any existing onboarding steps, data collection, signature capture, pricing, Stripe logic, or styling beyond adding this one admin field + the redirect.
+   - Keep the current look/spacing as-is. Just add this setting neatly under the Client Onboarding Form section.
+   - Make sure the redirect is reliable on mobile + desktop.
+
+Deliverable: Add the admin setting + persistence + the redirect trigger so I can set a URL and have users automatically sent there after onboarding completion.

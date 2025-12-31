@@ -134,8 +134,16 @@ Forms require these fields before publishing:
 - **Automatic Normalization**: Phone numbers normalized to E.164 format, ZIP codes cleaned to 5 digits
 - **Schema Columns**: `fieldMapping` (JSON), `testPayload` (JSON), `lastTestAt` (timestamp)
 
+### Client Onboarding Features
+- **Signature Collection**: Step 2 collects typed full name, date picker (default today), and drawn signature pad with clear button
+- **Signature Storage**: signatureDate and signatureImage fields in clientSubmissions table
+- **Post-Onboarding Redirect**: Configurable redirect URL via admin UI under Client Onboarding Form card
+- **App Settings**: Key-value store in app_settings table for configurable values (e.g., `onboarding_redirect_url`)
+
 ## Recent Changes
 
+- **Dec 31, 2025**: Added post-onboarding redirect URL setting with admin UI input field under Client Onboarding Form card, URL validation, and automatic redirect 3 seconds after successful submission
+- **Dec 31, 2025**: Enhanced signature collection in Step 2 with three inputs (full name, date picker, signature pad) and validation; green "Place Order" button in Step 3
 - **Dec 31, 2025**: Improved mobile UI for public forms - reduced header visual weight (smaller logo h-12, text-lg brand name, text-xl headline), added skeleton loader for faster perceived loading, tightened spacing throughout, increased side padding to px-6
 - **Dec 31, 2025**: Replaced Logo URL input with drag-and-drop file upload (JPEG only, 1MB max) using Replit Object Storage; added LogoUploader component with preview, success/error states, and "Remove logo" button
 - **Dec 30, 2025**: Added Webhook Mapper for external lead integrations with test webhook capture, field mapping UI, nested path support, and automatic data normalization
