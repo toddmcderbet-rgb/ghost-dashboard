@@ -1,0 +1,65 @@
+We already implemented the onboarding UI changes and they look great:
+
+Signature box works perfectly (type name + date + draw signature).
+
+“Place Order” button is green and easy to follow.
+
+The “Post-Onboarding Redirect URL” input now appears under Create & Build → Client Onboarding Form and it saves successfully (toast confirms).
+
+BUT the redirect flow is broken:
+
+After finishing Step 3 and clicking Place Order, nothing happens (no redirect, no navigation, no confirmation). The button appears to do nothing.
+
+Goal (only fix this — do not change anything else)
+
+When a user completes onboarding and clicks Place Order, the app must reliably redirect them to the saved Post-Onboarding Redirect URL.
+
+Requirements
+
+Redirect source of truth: Use the saved “Post-Onboarding Redirect URL” value from the admin dashboard settings.
+
+When to redirect: After the onboarding submission is successfully completed (and if payment is part of that flow, redirect after success).
+
+If redirect URL is empty: Do nothing (or show a small message like “Redirect not configured”) — but do NOT break the submission.
+
+Do not change existing functionality:
+
+Do NOT change webhook logic
+
+Do NOT change onboarding steps content/layout
+
+Do NOT change client creation/approval logic
+
+Do NOT change external leads behavior
+
+Only fix the submit/redirect behavior so it works consistently in production
+
+Debug expectations (please implement + confirm)
+
+Add console/server logs to confirm:
+
+Step 3 click handler fires
+
+Submission request is sent
+
+Backend returns success
+
+Frontend receives success and then redirects
+
+If it’s failing silently, surface the error (toast + console error) so we can see what broke.
+
+Likely causes to investigate (fix whatever is true)
+
+Button is missing type="submit" or is blocked by form validation / disabled state.
+
+preventDefault() is preventing submit without manually calling the submit function.
+
+Redirect URL is stored but not accessible in the published environment (wrong env var / DB table / auth).
+
+CORS/auth issue in production causing submission to fail but UI not showing it.
+
+The redirect logic is only in Preview/dev and not in the production build path.
+
+Deliverable:
+
+After publish, Step 3 “Place Order” should submit successfully and then redirect to the saved URL every time.

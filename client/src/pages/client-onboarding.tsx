@@ -44,12 +44,20 @@ export default function ClientOnboarding() {
   const submitMutation = useMutation({
     mutationFn: createClientSubmission,
     onSuccess: () => {
+      console.log("[Onboarding] Submission successful, redirectUrl:", redirectUrl);
       setIsSubmitted(true);
       if (redirectUrl && typeof redirectUrl === "string" && redirectUrl.trim()) {
+        console.log("[Onboarding] Redirecting to:", redirectUrl);
         setTimeout(() => {
           window.location.href = redirectUrl;
         }, 3000);
+      } else {
+        console.log("[Onboarding] No redirect URL configured");
       }
+    },
+    onError: (error: any) => {
+      console.error("[Onboarding] Submission failed:", error);
+      alert("Submission failed: " + (error?.message || "Unknown error"));
     },
   });
 
@@ -67,6 +75,12 @@ export default function ClientOnboarding() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    console.log("[Onboarding] Step 3 click handler fired");
+    console.log("[Onboarding] Sending submission request with data:", { 
+      name: formData.name, 
+      phone: formData.phone, 
+      email: formData.email 
+    });
     submitMutation.mutate({
       name: formData.name,
       companyWebsite: formData.companyWebsite || undefined,
