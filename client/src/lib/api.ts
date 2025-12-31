@@ -208,6 +208,8 @@ export async function createClientSubmission(submission: {
   services: string;
   additionalNotes?: string;
   signatureText: string;
+  signatureDate?: string;
+  signatureImage?: string;
   smsConsent: boolean;
 }): Promise<any> {
   const response = await fetch(`${API_BASE}/client-submissions`, {
@@ -215,7 +217,10 @@ export async function createClientSubmission(submission: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(submission),
   });
-  if (!response.ok) throw new Error("Failed to submit onboarding form");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || data.error || "Failed to submit onboarding form");
+  }
   return response.json();
 }
 

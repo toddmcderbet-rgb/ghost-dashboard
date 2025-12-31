@@ -785,14 +785,18 @@ export async function registerRoutes(
 
   app.post("/api/client-submissions", async (req, res) => {
     try {
+      console.log("[client-submissions] Received payload keys:", Object.keys(req.body));
       const validatedData = insertClientSubmissionSchema.parse(req.body);
       const submission = await storage.createClientSubmission(validatedData);
+      console.log("[client-submissions] Created submission:", submission.id);
       res.status(201).json(submission);
     } catch (error) {
+      console.error("[client-submissions] Error:", error);
       if (error instanceof z.ZodError) {
-        return res.status(400).json({ error: "Invalid submission data", details: error.errors });
+        console.error("[client-submissions] Validation errors:", error.errors);
+        return res.status(400).json({ message: "Invalid submission data", details: error.errors });
       }
-      res.status(500).json({ error: "Failed to create submission" });
+      res.status(500).json({ message: "Failed to create submission", error: String(error) });
     }
   });
 
