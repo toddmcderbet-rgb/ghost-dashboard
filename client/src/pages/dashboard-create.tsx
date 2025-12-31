@@ -156,6 +156,18 @@ export default function DashboardCreate() {
     },
   });
 
+  const updateIntegrationClientMutation = useMutation({
+    mutationFn: ({ id, clientId }: { id: string; clientId: string }) => 
+      updateExternalIntegration(id, { clientId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
+      toast({ title: "Client Updated", description: "Leads from this integration will now go to the new client." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update client.", variant: "destructive" });
+    },
+  });
+
   const deleteIntegrationMutation = useMutation({
     mutationFn: (id: string) => deleteExternalIntegration(id),
     onSuccess: () => {
@@ -699,7 +711,23 @@ export default function DashboardCreate() {
                             {integration.platform}
                           </Badge>
                         </TableCell>
-                        <TableCell>{getClientName(integration.clientId)}</TableCell>
+                        <TableCell>
+                          <Select
+                            value={integration.clientId}
+                            onValueChange={(value) => updateIntegrationClientMutation.mutate({ id: integration.id, clientId: value })}
+                          >
+                            <SelectTrigger className="w-[140px] h-8" data-testid={`select-integration-client-${integration.id}`}>
+                              <SelectValue placeholder="Select client" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {clients.filter(c => c.status === "active").map((client) => (
+                                <SelectItem key={client.id} value={client.id}>
+                                  {client.company}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </TableCell>
                         <TableCell className="font-mono">${integration.leadPrice}</TableCell>
                         <TableCell className="font-mono">{integration.leadsReceived}</TableCell>
                         <TableCell>
