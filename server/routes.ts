@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema, insertExternalIntegrationSchema } from "@shared/schema";
 import { z } from "zod";
+import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 
 async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
   try {
@@ -988,6 +989,47 @@ export async function registerRoutes(
     } catch (error) {
       console.error("[External Lead] Error:", error);
       res.status(500).json({ error: "Failed to process external lead" });
+    }
+  });
+
+  // Register object storage routes for file uploads
+  registerObjectStorageRoutes(app);
+
+  // Logo upload endpoint with JPEG validation and 1MB limit
+  app.post("/api/uploads/logo", async (req, res) => {
+    try {
+      const { name, size, contentType } = req.body;
+
+      // Validate JPEG only
+      const validTypes = ["image/jpeg", "image/jpg"];
+      if (!validTypes.includes(contentType)) {
+        return res.status(400).json({ 
+          error: "Invalid file type. Only JPEG images (.jpg, .jpeg) are allowed." 
+        });
+      }
+
+      // Validate 1MB max
+      const maxSize = 1 * 1024 * 1024; // 1MB
+      if (size > maxSize) {
+        return res.status(400).json({ 
+          error: "File too large. Maximum size is 1MB." 
+        });
+      }
+
+      // Use the object storage service to get upload URL
+      const { ObjectStorageService } = await import("./replit_integrations/object_storage");
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+      res.json({
+        uploadURL,
+        objectPath,
+        metadata: { name, size, contentType },
+      });
+    } catch (error) {
+      console.error("Error generating logo upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
     }
   });
 

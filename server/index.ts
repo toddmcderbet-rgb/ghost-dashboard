@@ -58,7 +58,7 @@ const PUBLIC_FORM_DOMAIN = process.env.PUBLIC_FORM_DOMAIN || "localhomepros-cont
 const ADMIN_DOMAIN = process.env.ADMIN_DOMAIN || "ghostleads.app";
 
 // Allowed routes for public form domain
-const PUBLIC_ALLOWED_ROUTES = ["/f/", "/thanks/", "/api/forms/slug/", "/api/forms/", "/api/config/", "/assets/", "/@"];
+const PUBLIC_ALLOWED_ROUTES = ["/f/", "/thanks/", "/api/forms/slug/", "/api/forms/", "/api/config/", "/assets/", "/@", "/objects/"];
 const PUBLIC_BLOCKED_PATTERNS = ["/dashboard", "/admin", "/c/", "/api/clients", "/api/leads", "/api/stats", "/api/client-submissions"];
 
 app.use((req, res, next) => {

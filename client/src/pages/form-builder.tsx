@@ -16,6 +16,7 @@ import {
   User, Phone, MapPin, FileText, MessageSquare, Settings2, Palette,
   Link2, Code, Sparkles, Copy, Globe, Lock, Loader2, Building2
 } from "lucide-react";
+import { LogoUploader } from "@/components/LogoUploader";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { 
   getFormById, 
@@ -745,14 +746,14 @@ export default function FormBuilder() {
                         />
                       </div>
                       <div>
-                        <Label>Logo URL</Label>
-                        <Input 
-                          value={formData.logoUrl || ""} 
-                          onChange={(e) => handleUpdateForm({ logoUrl: e.target.value })}
-                          placeholder="https://example.com/logo.png"
-                          className="mt-1"
-                          data-testid="input-logo-url"
-                        />
+                        <Label>Logo</Label>
+                        <div className="mt-1">
+                          <LogoUploader
+                            currentLogo={formData.logoUrl?.startsWith("/objects/") ? formData.logoUrl : null}
+                            legacyLogoUrl={formData.logoUrl && !formData.logoUrl.startsWith("/objects/") ? formData.logoUrl : null}
+                            onLogoChange={(logoPath) => handleUpdateForm({ logoUrl: logoPath || "" })}
+                          />
+                        </div>
                       </div>
                       <div>
                         <Label>Primary Button Color</Label>
