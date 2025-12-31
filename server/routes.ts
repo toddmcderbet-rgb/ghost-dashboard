@@ -790,13 +790,16 @@ export async function registerRoutes(
       const submission = await storage.createClientSubmission(validatedData);
       console.log("[client-submissions] Created submission:", submission.id);
       res.status(201).json(submission);
-    } catch (error) {
+    } catch (error: any) {
       console.error("[client-submissions] Error:", error);
+      console.error("[client-submissions] Error stack:", error?.stack);
       if (error instanceof z.ZodError) {
         console.error("[client-submissions] Validation errors:", error.errors);
         return res.status(400).json({ message: "Invalid submission data", details: error.errors });
       }
-      res.status(500).json({ message: "Failed to create submission", error: String(error) });
+      const errorMessage = error?.message || error?.toString() || "Unknown error";
+      console.error("[client-submissions] Returning error message:", errorMessage);
+      res.status(500).json({ message: errorMessage });
     }
   });
 

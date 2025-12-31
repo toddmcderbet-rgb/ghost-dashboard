@@ -1,0 +1,136 @@
+Replit Prompt (READ CAREFULLY — DO NOT CHANGE ANYTHING ELSE)
+
+We have a production-only bug on the onboarding flow.
+
+✅ IMPORTANT: This feature works flawlessly in Preview.
+❌ It fails only on the Published app.
+
+On the published onboarding form, Step 3: Pay, clicking “Place Order” throws:
+
+Submission failed: Failed to create submission
+
+So the submission is not being created in production, and the redirect never happens.
+
+This is NOT a UI problem. The underlying API request / backend logic is failing in Published only.
+
+NON-NEGOTIABLES
+
+Do not change any other functionality besides fixing this prod-only submission + redirect issue.
+
+Do not refactor unrelated code.
+
+Do not touch external leads/webhooks/dashboard logic.
+
+Keep the existing onboarding UX the same (signature box + green button already good).
+
+What you must do (in order)
+1) Reproduce in BOTH environments and compare
+
+Test the same flow in:
+
+Preview (works)
+
+Published (fails)
+
+In DevTools → Network tab, capture the exact request made when clicking “Place Order” in both environments:
+
+URL + method
+
+request payload/body
+
+headers (especially cookies/auth)
+
+status code
+
+response body
+
+Goal: identify the exact difference between Preview vs Published.
+
+2) Find the real backend error (don’t guess)
+
+Add server-side logging around “create submission” in the production API route:
+
+Log the parsed payload (redact sensitive)
+
+Log the exact thrown error + stack trace
+
+Log DB errors explicitly (constraint violations, missing columns, etc.)
+
+Return structured JSON:
+
+{ "ok": false, "message": "<real error reason>", "code": "<optional>" }
+
+
+Right now the UI only shows a generic error. That’s not acceptable for debugging.
+
+3) Common preview-vs-prod causes to check FIRST
+
+Since Preview works and Published fails, focus on environment/build differences:
+
+A) Environment variables
+
+DB connection string / credentials
+
+API base URL / public URL
+
+any Stripe keys (if used)
+
+any feature flags
+
+B) Database mismatch
+
+Preview using a different DB than production
+
+Production missing migrations / table / column / constraint
+
+Schema mismatch (e.g., required field added but prod table not updated)
+
+C) Auth/session differences
+
+Published route requiring auth/cookie but onboarding is public
+
+Cookie domain/SameSite differences in production
+
+D) API route path / base URL differences
+
+Preview calling relative /api/...
+
+Published calling absolute wrong host, or hitting 404/401/500
+
+E) Payload mismatch
+
+Signature data too large / missing / key name differs
+
+Field names differ between environments
+
+4) Fix submission creation in Published
+
+Whatever is causing “Failed to create submission” must be fixed at the source.
+No hacks. No bypass. Submission must reliably create in production.
+
+5) Redirect AFTER successful submission only
+
+Once submission returns success (200/201):
+
+Fetch/read the saved Post-Onboarding Redirect URL
+
+If present + valid → redirect using:
+window.location.href = redirectUrl
+
+If empty → show success screen, no redirect
+
+Never redirect on failure
+
+6) Make the UI show the real error
+
+If submission fails, show the backend message from the JSON response (not generic “failed”).
+
+Acceptance Criteria
+
+Preview still works exactly as-is.
+
+Published app successfully creates the submission.
+
+After successful submit, user redirects to the saved Post-Onboarding Redirect URL.
+
+If it fails, user sees a specific error reason.
