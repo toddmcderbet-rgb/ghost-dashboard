@@ -57,6 +57,7 @@ Preferred communication style: Simple, everyday language.
 - **Drag-and-Drop**: Field reordering with @dnd-kit (PointerSensor + KeyboardSensor)
 - **Live Preview**: Real-time form and thank-you page preview panels
 - **Branding**: Logo, colors, background customization per form
+- **Logo Upload**: Drag-and-drop JPEG upload (1MB max) via Replit Object Storage, replaces legacy URL input
 - **Thank-You Page**: Custom headline, message, button, and tracking pixel support
 - **Webhooks**: Async processing with status tracking (pending, sent, failed)
 - **Mobile-First**: Large inputs (h-14), clean design optimized for paid ad traffic
@@ -135,6 +136,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Dec 31, 2025**: Replaced Logo URL input with drag-and-drop file upload (JPEG only, 1MB max) using Replit Object Storage; added LogoUploader component with preview, success/error states, and "Remove logo" button
 - **Dec 30, 2025**: Added Webhook Mapper for external lead integrations with test webhook capture, field mapping UI, nested path support, and automatic data normalization
 - **Dec 26, 2025**: Added external lead integrations for Facebook/TikTok/Google/YouTube via Zapier webhooks with unique webhook tokens per integration, lead price settings, and leads counter
 - **Dec 26, 2025**: Added form duplication feature with deep clone of all settings, elements, and branding (unique name/slug generation)
