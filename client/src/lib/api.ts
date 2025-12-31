@@ -314,5 +314,8 @@ export async function setAppSetting(key: string, value: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ value }),
   });
-  if (!response.ok) throw new Error("Failed to save setting");
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.message || data.error || "Failed to save setting");
+  }
 }

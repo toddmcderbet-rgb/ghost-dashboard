@@ -94,8 +94,8 @@ export default function DashboardCreate() {
       queryClient.invalidateQueries({ queryKey: ["appSetting", "onboarding_redirect_url"] });
       toast({ title: "Saved", description: "Redirect URL updated successfully." });
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to save redirect URL.", variant: "destructive" });
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to save redirect URL.", variant: "destructive" });
     },
   });
 

@@ -397,17 +397,56 @@ export class DatabaseStorage implements IStorage {
 
   // App settings operations
   async getAppSetting(key: string): Promise<string | null> {
-    const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, key));
-    return setting?.value || null;
+    try {
+      const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+      return setting?.value || null;
+    } catch (error: any) {
+      // If table doesn't exist, try to create it
+      if (error?.message?.includes("does not exist") || error?.message?.includes("relation")) {
+        await this.ensureAppSettingsTable();
+        const [setting] = await db.select().from(appSettings).where(eq(appSettings.key, key));
+        return setting?.value || null;
+      }
+      throw error;
+    }
   }
 
   async setAppSetting(key: string, value: string): Promise<void> {
-    await db.insert(appSettings)
-      .values({ key, value, updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: appSettings.key,
-        set: { value, updatedAt: new Date() }
-      });
+    try {
+      await db.insert(appSettings)
+        .values({ key, value, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: appSettings.key,
+          set: { value, updatedAt: new Date() }
+        });
+    } catch (error: any) {
+      // If table doesn't exist, try to create it and retry
+      if (error?.message?.includes("does not exist") || error?.message?.includes("relation")) {
+        await this.ensureAppSettingsTable();
+        await db.insert(appSettings)
+          .values({ key, value, updatedAt: new Date() })
+          .onConflictDoUpdate({
+            target: appSettings.key,
+            set: { value, updatedAt: new Date() }
+          });
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  private async ensureAppSettingsTable(): Promise<void> {
+    try {
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS app_settings (
+          key VARCHAR(100) PRIMARY KEY,
+          value TEXT,
+          updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+        )
+      `);
+    } catch (error) {
+      console.error("[Storage] Failed to create app_settings table:", error);
+    }
   }
 }
 

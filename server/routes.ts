@@ -1038,8 +1038,9 @@ export async function registerRoutes(
     try {
       const value = await storage.getAppSetting(req.params.key);
       res.json({ key: req.params.key, value });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to fetch setting" });
+    } catch (error: any) {
+      console.error("[Settings] GET error:", error?.message || error);
+      res.status(500).json({ error: "Failed to fetch setting", message: error?.message });
     }
   });
 
@@ -1051,8 +1052,9 @@ export async function registerRoutes(
       }
       await storage.setAppSetting(req.params.key, value ?? "");
       res.json({ success: true, key: req.params.key, value: value ?? "" });
-    } catch (error) {
-      res.status(500).json({ error: "Failed to save setting" });
+    } catch (error: any) {
+      console.error("[Settings] PUT error:", error?.message || error);
+      res.status(500).json({ error: "Failed to save setting", message: error?.message });
     }
   });
 
