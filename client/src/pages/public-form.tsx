@@ -4,11 +4,46 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { CheckCircle2, Loader2, Lock, Phone as PhoneIcon } from "lucide-react";
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { getFormBySlug, getFormElements, submitForm } from "@/lib/api";
 import type { Form, FormElement } from "@shared/schema";
+
+function FormSkeleton() {
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col">
+      <div className="flex-1 flex flex-col items-center px-6 py-6 sm:py-8">
+        <div className="w-full max-w-md">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-6 sm:px-7 sm:py-8 mb-6">
+            <div className="flex justify-center mb-3">
+              <Skeleton className="h-12 w-24" />
+            </div>
+            <Skeleton className="h-5 w-32 mx-auto mb-2" />
+            <Skeleton className="h-7 w-48 mx-auto mb-2" />
+            <Skeleton className="h-4 w-40 mx-auto" />
+          </div>
+          <div className="space-y-5">
+            <div>
+              <Skeleton className="h-4 w-20 mb-2" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-16 mb-2" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+            <div>
+              <Skeleton className="h-4 w-20 mb-2" />
+              <Skeleton className="h-12 w-32 rounded-xl" />
+            </div>
+            <Skeleton className="h-14 w-full rounded-xl mt-4" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function FormField({ element, value, onChange, error }: { 
   element: FormElement; 
@@ -16,7 +51,7 @@ function FormField({ element, value, onChange, error }: {
   onChange: (value: string) => void;
   error?: string;
 }) {
-  const inputClass = `h-14 px-4 text-base bg-white border rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900 ${error ? 'border-red-500 border-2' : 'border-gray-200'}`;
+  const inputClass = `h-12 sm:h-14 px-4 text-base bg-white border rounded-xl focus:border-green-500 focus:ring-2 focus:ring-green-500/20 placeholder:text-gray-400 text-gray-900 ${error ? 'border-red-500 border-2' : 'border-gray-200'}`;
   
   const renderLabel = () => (
     <Label className="text-gray-800 text-base font-medium block mb-2">
@@ -294,11 +329,7 @@ export default function PublicForm() {
   });
 
   if (formLoading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-green-600" />
-      </div>
-    );
+    return <FormSkeleton />;
   }
 
   if (formError || !form) {
@@ -334,31 +365,31 @@ export default function PublicForm() {
 
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col">
-      <div className="flex-1 flex flex-col items-center px-5 py-6 sm:py-8">
+      <div className="flex-1 flex flex-col items-center px-6 py-5 sm:py-8">
         <div className="w-full max-w-md">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-6 py-8 sm:px-8 sm:py-10 mb-8">
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 px-5 py-5 sm:px-7 sm:py-7 mb-6">
             {form.logoUrl && (
-              <div className="flex justify-center mb-5">
-                <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-16 object-contain" data-testid="form-logo" />
+              <div className="flex justify-center mb-3">
+                <img src={form.logoUrl} alt={form.brandName || "Logo"} className="h-12 sm:h-14 object-contain" data-testid="form-logo" />
               </div>
             )}
             
             {form.brandName && (
-              <h2 className="text-center text-xl text-gray-500 mb-3">{form.brandName}</h2>
+              <h2 className="text-center text-lg text-gray-500 mb-1.5">{form.brandName}</h2>
             )}
             
-            <h1 className="text-center text-2xl sm:text-3xl font-bold text-gray-900 mb-3" data-testid="form-headline">
+            <h1 className="text-center text-xl sm:text-2xl font-bold text-gray-900 mb-1.5" data-testid="form-headline">
               ✅ {form.headline || "Get A Free Quote!"}
             </h1>
             
             {form.subheadline && (
-              <p className="text-center text-gray-600 flex items-center justify-center gap-1">
+              <p className="text-center text-sm text-gray-600 flex items-center justify-center gap-1">
                 📍 {form.subheadline}
               </p>
             )}
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form onSubmit={handleSubmit} className="space-y-5">
             {elements.map((element) => (
               <FormField
                 key={element.id}
@@ -369,10 +400,10 @@ export default function PublicForm() {
               />
             ))}
 
-            <div className="pt-4">
+            <div className="pt-3">
               <Button 
                 type="submit" 
-                className="w-full h-16 text-lg font-bold rounded-xl"
+                className="w-full h-14 text-base sm:text-lg font-bold rounded-xl"
                 style={{ backgroundColor: primaryColor }}
                 disabled={submitMutation.isPending}
                 data-testid="button-submit"
@@ -387,8 +418,8 @@ export default function PublicForm() {
               </Button>
             </div>
             
-            <p className="text-sm text-center text-gray-500 pt-1">
-              Click "<span className="font-semibold">{form.buttonText || "GET MY QUOTE"}</span>" above and our team will text you shortly with pricing. 📱
+            <p className="text-xs sm:text-sm text-center text-gray-500 pt-1">
+              We'll text you shortly. 📱
             </p>
           </form>
         </div>
