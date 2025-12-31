@@ -1,0 +1,40 @@
+Everything about the forms is working well. Do NOT change any backend, submission logic, validations, integrations, routing, or database behavior. This is UI + performance only.
+
+1) Mobile UI: Make the form feel less clunky
+On mobile screens, the form container feels too large/heavy. Please make a small spacing + scale adjustment so it looks more premium/trustworthy.
+
+Requirements
+* Increase left/right padding/margins slightly so the card doesn’t feel edge-to-edge.
+* Reduce overall card “visual weight” a bit:
+    * Slightly smaller header block (logo + brand name + headline section)
+    * Slightly reduced vertical spacing between elements in the header block
+    * Keep font sizes readable (don’t make it tiny), just less oversized
+* Maintain current layout and hierarchy (logo → title → subheadline → fields).
+* Must remain responsive and look correct on common iPhones (SE, 12/13/14, Plus/Max).
+
+2) Faster load: improve speed without changing behavior
+On a fresh phone, forms can take 2–3 seconds to load. Please reduce that load time without changing any functionality.
+Do this in order:
+1. Measure first: identify what’s slow (bundle size, blocking JS, image load, API call latency, font load, etc.).
+2. Implement low-risk speed wins:
+    * Ensure the form page sends minimal JS/CSS (remove unused deps, code split if possible)
+    * Defer non-critical scripts
+    * Optimize font loading (avoid blocking render)
+    * Ensure logo/image is optimized and cached
+    * Add caching headers where safe
+3. If real load can’t be improved much, improve perceived speed with a loader.
+
+3) Add a clean loader (only when needed)
+If the form isn’t ready instantly, show a simple loader/skeleton so users know it’s loading.
+Requirements
+* Loader should appear within ~100–200ms if the form isn’t ready yet.
+* Use a minimal skeleton UI (card placeholder + field placeholders) or a subtle spinner.
+* Loader disappears immediately when the form is ready.
+* This must not interfere with typing, autofill, or submission.
+Constraints (Important)
+* Do not touch: lead capture logic, webhooks, client dashboard, command center, database writes, or validation rules.
+* Don’t change field names, IDs, or tracking.
+* Keep forms public and working exactly as-is.
+Deliverable
+* Implement changes + include a short note on what was actually slowing the load (1–3 bullets).
+* Provide before/after load measurement.
