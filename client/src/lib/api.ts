@@ -299,3 +299,20 @@ export async function saveFieldMapping(id: string, mapping: Record<string, strin
   if (!response.ok) throw new Error("Failed to save field mapping");
   return response.json();
 }
+
+// App Settings operations
+export async function getAppSetting(key: string): Promise<string | null> {
+  const response = await fetch(`${API_BASE}/settings/${key}`);
+  if (!response.ok) return null;
+  const data = await response.json();
+  return data.value;
+}
+
+export async function setAppSetting(key: string, value: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/settings/${key}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ value }),
+  });
+  if (!response.ok) throw new Error("Failed to save setting");
+}

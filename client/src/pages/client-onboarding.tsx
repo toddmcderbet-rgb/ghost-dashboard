@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle2, ArrowRight, ArrowLeft, Rocket } from "lucide-react";
-import { useMutation } from "@tanstack/react-query";
-import { createClientSubmission } from "@/lib/api";
+import { CheckCircle2, ArrowRight, ArrowLeft, Rocket, X } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createClientSubmission, getAppSetting } from "@/lib/api";
+import SignatureCanvas from "react-signature-canvas";
 
 type FormStep = 1 | 2 | 3;
 
@@ -16,6 +17,13 @@ export default function ClientOnboarding() {
   const [, setLocation] = useLocation();
   const [step, setStep] = useState<FormStep>(1);
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const signaturePadRef = useRef<SignatureCanvas>(null);
+  const [signatureErrors, setSignatureErrors] = useState<{ name?: string; date?: string; signature?: string }>({});
+  
+  const { data: redirectUrl } = useQuery({
+    queryKey: ["appSetting", "onboarding_redirect_url"],
+    queryFn: () => getAppSetting("onboarding_redirect_url"),
+  });
   
   // Form state
   const [formData, setFormData] = useState({
@@ -28,6 +36,8 @@ export default function ClientOnboarding() {
     services: "",
     additionalNotes: "",
     signatureText: "",
+    signatureDate: new Date().toISOString().split("T")[0],
+    signatureImage: "",
     smsConsent: false,
   });
 
@@ -35,6 +45,11 @@ export default function ClientOnboarding() {
     mutationFn: createClientSubmission,
     onSuccess: () => {
       setIsSubmitted(true);
+      if (redirectUrl) {
+        setTimeout(() => {
+          window.location.href = redirectUrl;
+        }, 3000);
+      }
     },
   });
 
@@ -62,12 +77,47 @@ export default function ClientOnboarding() {
       services: formData.services,
       additionalNotes: formData.additionalNotes || undefined,
       signatureText: formData.signatureText,
+      signatureDate: formData.signatureDate,
+      signatureImage: formData.signatureImage,
       smsConsent: formData.smsConsent,
     });
   };
 
+  const validateStep2 = () => {
+    const errors: { name?: string; date?: string; signature?: string } = {};
+    if (!formData.signatureText.trim()) {
+      errors.name = "Please enter your full name";
+    }
+    if (!formData.signatureDate) {
+      errors.date = "Please select a date";
+    }
+    if (!formData.signatureImage || signaturePadRef.current?.isEmpty()) {
+      errors.signature = "Please draw your signature";
+    }
+    setSignatureErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleStep2Next = () => {
+    if (signaturePadRef.current && !signaturePadRef.current.isEmpty()) {
+      const signatureData = signaturePadRef.current.toDataURL("image/png");
+      setFormData(prev => ({ ...prev, signatureImage: signatureData }));
+    }
+    setTimeout(() => {
+      if (validateStep2()) {
+        handleNext();
+      }
+    }, 50);
+  };
+
+  const clearSignature = () => {
+    signaturePadRef.current?.clear();
+    setFormData(prev => ({ ...prev, signatureImage: "" }));
+    setSignatureErrors(prev => ({ ...prev, signature: undefined }));
+  };
+
   const isStep1Valid = formData.name && formData.phone && formData.email && formData.centralAddress && formData.radius && formData.services;
-  const isStep2Valid = formData.signatureText.trim().length > 0;
+  const isStep2Valid = formData.signatureText.trim().length > 0 && formData.signatureDate && formData.signatureImage;
 
   if (isSubmitted) {
     return (
@@ -305,17 +355,79 @@ export default function ClientOnboarding() {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="signature">By signing below, I acknowledge I have reviewed and accepted the service terms above: *</Label>
-                    <Input 
-                      id="signature" 
-                      placeholder="Type your full name as signature" 
-                      value={formData.signatureText}
-                      onChange={(e) => updateField("signatureText", e.target.value)}
-                      required 
-                      className="bg-neutral-800 border-neutral-700 h-16 text-lg"
-                      data-testid="input-signature"
-                    />
+                  <div className="space-y-4">
+                    <p className="text-sm text-muted-foreground">
+                      By signing below, I acknowledge I have reviewed and accepted the service terms above: *
+                    </p>
+                    
+                    <div className="grid md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="signatureName">Full Name *</Label>
+                        <Input 
+                          id="signatureName" 
+                          placeholder="Type your full name" 
+                          value={formData.signatureText}
+                          onChange={(e) => {
+                            updateField("signatureText", e.target.value);
+                            setSignatureErrors(prev => ({ ...prev, name: undefined }));
+                          }}
+                          className={`bg-neutral-800 border-neutral-700 ${signatureErrors.name ? 'border-red-500' : ''}`}
+                          data-testid="input-signature-name"
+                        />
+                        {signatureErrors.name && <p className="text-xs text-red-500">{signatureErrors.name}</p>}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="signatureDate">Date *</Label>
+                        <Input 
+                          id="signatureDate" 
+                          type="date"
+                          value={formData.signatureDate}
+                          onChange={(e) => {
+                            updateField("signatureDate", e.target.value);
+                            setSignatureErrors(prev => ({ ...prev, date: undefined }));
+                          }}
+                          className={`bg-neutral-800 border-neutral-700 ${signatureErrors.date ? 'border-red-500' : ''}`}
+                          data-testid="input-signature-date"
+                        />
+                        {signatureErrors.date && <p className="text-xs text-red-500">{signatureErrors.date}</p>}
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label>Signature *</Label>
+                        <Button 
+                          type="button" 
+                          variant="ghost" 
+                          size="sm" 
+                          onClick={clearSignature}
+                          className="text-xs h-7"
+                          data-testid="button-clear-signature"
+                        >
+                          <X className="w-3 h-3 mr-1" /> Clear
+                        </Button>
+                      </div>
+                      <div className={`bg-white rounded-lg border-2 ${signatureErrors.signature ? 'border-red-500' : 'border-neutral-700'}`}>
+                        <SignatureCanvas
+                          ref={signaturePadRef}
+                          canvasProps={{
+                            className: "w-full h-32 rounded-lg",
+                            style: { width: "100%", height: "128px" }
+                          }}
+                          backgroundColor="white"
+                          penColor="black"
+                          onEnd={() => {
+                            if (signaturePadRef.current && !signaturePadRef.current.isEmpty()) {
+                              const data = signaturePadRef.current.toDataURL("image/png");
+                              setFormData(prev => ({ ...prev, signatureImage: data }));
+                              setSignatureErrors(prev => ({ ...prev, signature: undefined }));
+                            }
+                          }}
+                        />
+                      </div>
+                      {signatureErrors.signature && <p className="text-xs text-red-500">{signatureErrors.signature}</p>}
+                      <p className="text-xs text-muted-foreground">Draw your signature using your mouse or finger</p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 p-3 bg-green-500/10 border border-green-500/20 rounded-lg">
@@ -329,8 +441,7 @@ export default function ClientOnboarding() {
                     </Button>
                     <Button 
                       type="button" 
-                      onClick={handleNext} 
-                      disabled={!isStep2Valid}
+                      onClick={handleStep2Next} 
                       className="flex-1 h-12"
                       data-testid="button-next-step2"
                     >
@@ -363,7 +474,7 @@ export default function ClientOnboarding() {
 
                   <Button 
                     type="submit" 
-                    className="w-full h-14 text-lg bg-neutral-900 hover:bg-neutral-800 border border-neutral-700"
+                    className="w-full h-14 text-lg bg-green-600 hover:bg-green-700 text-white"
                     disabled={submitMutation.isPending}
                     data-testid="button-place-order"
                   >

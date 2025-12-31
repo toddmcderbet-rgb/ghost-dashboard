@@ -1,0 +1,79 @@
+Make the following very targeted UI/UX improvements to the Client Onboarding flow only.
+⚠️ Do NOT change, refactor, or touch any other logic, styles, routes, APIs, webhooks, billing, or onboarding flow behavior beyond what’s explicitly listed below. Everything else must remain exactly as-is.
+
+1. Step 2: “Sign & Activate” — Proper Signature Collection
+
+Update the signature section to require three distinct inputs, all mandatory before continuing:
+
+Typed Full Name input (required)
+
+Date input (required, default to today but editable)
+
+Drawn Signature Pad (required)
+
+Signature pad requirements:
+
+User can draw with mouse or finger (desktop + mobile)
+
+Use a canvas/signature-pad style component
+
+Include a Clear button (Undo optional)
+
+Validate that a real signature is present (not blank)
+
+Prevent advancing if any of the 3 items are missing and show clean inline errors
+
+Persist the data on submit:
+
+Typed name → string
+
+Date → date
+
+Signature → base64 PNG or existing file-storage method (whichever matches current architecture)
+
+Do not alter layout, wording, or flow outside of this signature section.
+
+2. Step 3: Final Submit Button Visibility
+
+On the final onboarding page (Step 3: Pay), improve CTA visibility:
+
+Change the primary submit button (e.g. “Place Order” / “Continue”) to green
+
+Match existing green used for “Active” status elsewhere in the app
+
+White text, proper hover/active states, accessible contrast
+
+No layout, copy, or behavior changes beyond button styling.
+
+3. Post-Submit Redirect (Configurable from Admin)
+
+After successful onboarding submission, redirect the user to a configurable URL (typically a Stripe payment link).
+
+Admin-side configuration:
+
+On the Create & Build → Client Onboarding Form section, add a labeled field:
+“Post-Onboarding Redirect URL (Payment Link)”
+
+This field must:
+
+Be editable at any time
+
+Persist/save correctly
+
+Validate proper URL format (http/https)
+
+Behavior:
+
+After onboarding completes successfully, redirect the user to the saved URL
+
+If the field is empty, preserve the current behavior (no redirect / existing success screen)
+
+Scope rules:
+
+Keep this scoped to onboarding only
+
+Do not modify submission logic, Stripe logic, or success states beyond adding the redirect
+
+🔒 Critical Constraint:
+These are isolated onboarding UX fixes only.
+Do not modify any other system behavior, integrations, dashboards, pricing, lead delivery, or backend logic.

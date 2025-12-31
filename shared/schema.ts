@@ -180,9 +180,18 @@ export const clientSubmissions = pgTable("client_submissions", {
   services: text("services").notNull(),
   additionalNotes: text("additional_notes"),
   signatureText: text("signature_text").notNull(),
+  signatureDate: text("signature_date"),
+  signatureImage: text("signature_image"),
   smsConsent: boolean("sms_consent").notNull().default(false),
   status: varchar("status", { length: 20 }).notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+// App Settings for configurable values
+export const appSettings = pgTable("app_settings", {
+  key: varchar("key", { length: 100 }).primaryKey(),
+  value: text("value"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
 export const insertClientSubmissionSchema = createInsertSchema(clientSubmissions).omit({ id: true, createdAt: true });
