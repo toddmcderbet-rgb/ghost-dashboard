@@ -753,6 +753,34 @@ export async function registerRoutes(
     }
   });
 
+  // Admin lead management endpoints
+  app.patch("/api/admin/leads/:leadId", async (req, res) => {
+    try {
+      const { name, phone, zip, service } = req.body;
+      const updateData: { name?: string; phone?: string; zip?: string; service?: string } = {};
+      if (name !== undefined) updateData.name = name;
+      if (phone !== undefined) updateData.phone = phone;
+      if (zip !== undefined) updateData.zip = zip;
+      if (service !== undefined) updateData.service = service;
+      
+      const updated = await storage.updateLead(req.params.leadId, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update lead error:", error);
+      res.status(500).json({ error: "Failed to update lead" });
+    }
+  });
+
+  app.delete("/api/admin/leads/:leadId", async (req, res) => {
+    try {
+      await storage.deleteLead(req.params.leadId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete lead error:", error);
+      res.status(500).json({ error: "Failed to delete lead" });
+    }
+  });
+
   // Client stats aggregation (for admin dashboard)
   app.get("/api/stats/clients/:clientId", async (req, res) => {
     try {

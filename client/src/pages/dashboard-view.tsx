@@ -27,11 +27,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList } from "lucide-react";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, getLeadsByClientId, updateLead, deleteLead } from "@/lib/api";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import type { Lead, Client } from "@shared/schema";
 
 type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
 
@@ -48,6 +57,15 @@ export default function DashboardView() {
   });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+  
+  // Manage Leads modal state
+  const [manageLeadsOpen, setManageLeadsOpen] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [leadSearchQuery, setLeadSearchQuery] = useState("");
+  const [editingLeadId, setEditingLeadId] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ name: "", phone: "", zip: "", service: "" });
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -79,6 +97,42 @@ export default function DashboardView() {
     mutationFn: ({ id, balance }: { id: string; balance: number }) => updateClientBalance(id, balance),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+
+  // Fetch leads for selected client
+  const { data: clientLeads = [], isLoading: leadsLoading } = useQuery({
+    queryKey: ["clientLeads", selectedClient?.id],
+    queryFn: () => selectedClient ? getLeadsByClientId(selectedClient.id) : Promise.resolve([]),
+    enabled: !!selectedClient && manageLeadsOpen,
+  });
+
+  // Lead mutations
+  const updateLeadMutation = useMutation({
+    mutationFn: ({ leadId, data }: { leadId: string; data: { name?: string; phone?: string; zip?: string; service?: string } }) => 
+      updateLead(leadId, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clientLeads", selectedClient?.id] });
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast.success("Lead updated");
+      setEditingLeadId(null);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to update lead");
+    },
+  });
+
+  const deleteLeadMutation = useMutation({
+    mutationFn: (leadId: string) => deleteLead(leadId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clientLeads", selectedClient?.id] });
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+      toast.success("Lead deleted");
+      setDeleteDialogOpen(false);
+      setLeadToDelete(null);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || "Failed to delete lead");
     },
   });
 
@@ -145,6 +199,69 @@ export default function DashboardView() {
   const openResetDialog = (clientId: string) => {
     setSelectedClientId(clientId);
     setResetDialogOpen(true);
+  };
+
+  // Manage Leads helpers
+  const openManageLeads = (client: Client) => {
+    setSelectedClient(client);
+    setManageLeadsOpen(true);
+    setLeadSearchQuery("");
+    setEditingLeadId(null);
+  };
+
+  const closeManageLeads = () => {
+    setManageLeadsOpen(false);
+    setSelectedClient(null);
+    setLeadSearchQuery("");
+    setEditingLeadId(null);
+  };
+
+  const startEditLead = (lead: Lead) => {
+    setEditingLeadId(lead.id);
+    setEditForm({
+      name: lead.name || "",
+      phone: lead.phone || "",
+      zip: lead.zip || "",
+      service: lead.service || "",
+    });
+  };
+
+  const cancelEditLead = () => {
+    setEditingLeadId(null);
+    setEditForm({ name: "", phone: "", zip: "", service: "" });
+  };
+
+  const saveEditLead = () => {
+    if (editingLeadId) {
+      updateLeadMutation.mutate({ leadId: editingLeadId, data: editForm });
+    }
+  };
+
+  const confirmDeleteLead = (lead: Lead) => {
+    setLeadToDelete(lead);
+    setDeleteDialogOpen(true);
+  };
+
+  const executeDeleteLead = () => {
+    if (leadToDelete) {
+      deleteLeadMutation.mutate(leadToDelete.id);
+    }
+  };
+
+  const filteredClientLeads = clientLeads.filter((lead: Lead) =>
+    lead.name?.toLowerCase().includes(leadSearchQuery.toLowerCase()) ||
+    lead.phone?.toLowerCase().includes(leadSearchQuery.toLowerCase()) ||
+    lead.zip?.toLowerCase().includes(leadSearchQuery.toLowerCase()) ||
+    lead.service?.toLowerCase().includes(leadSearchQuery.toLowerCase())
+  );
+
+  const getSourceIcon = (source: string | null) => {
+    const src = source?.toLowerCase() || "";
+    if (src.includes("google")) return "🔍";
+    if (src.includes("facebook")) return "📘";
+    if (src.includes("tiktok")) return "🎵";
+    if (src.includes("youtube")) return "▶️";
+    return "📋";
   };
 
   const toggleStat = (key: StatKey) => {
@@ -239,6 +356,7 @@ export default function DashboardView() {
               <TableRow>
                 <TableHead>Client</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead className="text-center">Manage Leads</TableHead>
                 <TableHead className="text-right">Leads</TableHead>
                 <TableHead className="text-right">Spent</TableHead>
                 <TableHead className="text-right">Ad Spend</TableHead>
@@ -272,6 +390,18 @@ export default function DashboardView() {
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openManageLeads(client)}
+                      className="gap-1"
+                      data-testid={`button-manage-leads-${client.id}`}
+                    >
+                      <ClipboardList className="w-3 h-3" />
+                      Manage Leads
+                    </Button>
                   </TableCell>
                   <TableCell className="text-right font-mono" data-testid={`text-leads-${client.id}`}>{client.totalLeads}</TableCell>
                   <TableCell className="text-right font-mono" data-testid={`text-volume-${client.id}`}>${client.totalVolume.toLocaleString()}</TableCell>
@@ -326,6 +456,190 @@ export default function DashboardView() {
             <AlertDialogCancel data-testid="button-cancel-reset">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleResetBalance} className="bg-destructive hover:bg-destructive/90" data-testid="button-confirm-reset">
               Reset Balance
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Manage Leads Modal */}
+      <Dialog open={manageLeadsOpen} onOpenChange={(open) => !open && closeManageLeads()}>
+        <DialogContent className="max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ClipboardList className="w-5 h-5" />
+              Manage Leads - {selectedClient?.company}
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div className="flex-1 overflow-hidden flex flex-col">
+            <div className="mb-4">
+              <div className="relative w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="Search leads..."
+                  value={leadSearchQuery}
+                  onChange={(e) => setLeadSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-search-manage-leads"
+                />
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-auto border rounded-lg">
+              {leadsLoading ? (
+                <div className="flex items-center justify-center h-40">
+                  <div className="text-muted-foreground">Loading leads...</div>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-24">Date</TableHead>
+                      <TableHead className="w-24">Source</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead className="w-20">ZIP</TableHead>
+                      <TableHead>Service</TableHead>
+                      <TableHead className="w-24 text-center">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredClientLeads.map((lead: Lead) => (
+                      <TableRow key={lead.id} data-testid={`row-manage-lead-${lead.id}`}>
+                        <TableCell className="font-mono text-xs text-muted-foreground">
+                          {format(new Date(lead.date), "MMM d, HH:mm")}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1">
+                            <span>{getSourceIcon(lead.source)}</span>
+                            <span className="text-xs">${lead.price || "0"}</span>
+                          </div>
+                        </TableCell>
+                        {editingLeadId === lead.id ? (
+                          <>
+                            <TableCell>
+                              <Input
+                                value={editForm.name}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, name: e.target.value }))}
+                                className="h-8 text-sm"
+                                data-testid="input-edit-name"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                value={editForm.phone}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, phone: e.target.value }))}
+                                className="h-8 text-sm"
+                                data-testid="input-edit-phone"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                value={editForm.zip}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, zip: e.target.value }))}
+                                className="h-8 text-sm w-20"
+                                data-testid="input-edit-zip"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                value={editForm.service}
+                                onChange={(e) => setEditForm(prev => ({ ...prev, service: e.target.value }))}
+                                className="h-8 text-sm"
+                                data-testid="input-edit-service"
+                              />
+                            </TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={saveEditLead}
+                                  disabled={updateLeadMutation.isPending}
+                                  data-testid="button-save-edit"
+                                >
+                                  <Check className="w-4 h-4 text-green-500" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={cancelEditLead}
+                                  data-testid="button-cancel-edit"
+                                >
+                                  <X className="w-4 h-4 text-muted-foreground" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </>
+                        ) : (
+                          <>
+                            <TableCell className="font-medium">{lead.name || "-"}</TableCell>
+                            <TableCell>{lead.phone || "-"}</TableCell>
+                            <TableCell className="font-mono text-xs">{lead.zip || "-"}</TableCell>
+                            <TableCell>{lead.service || "-"}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center justify-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => startEditLead(lead)}
+                                  data-testid={`button-edit-lead-${lead.id}`}
+                                >
+                                  <Pencil className="w-4 h-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => confirmDeleteLead(lead)}
+                                  data-testid={`button-delete-lead-${lead.id}`}
+                                >
+                                  <Trash2 className="w-4 h-4 text-destructive" />
+                                </Button>
+                              </div>
+                            </TableCell>
+                          </>
+                        )}
+                      </TableRow>
+                    ))}
+                    {filteredClientLeads.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                          {leadSearchQuery ? "No leads found matching your search." : "No leads found for this client."}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Lead Confirmation */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Lead</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete this lead? This action cannot be undone.
+              {leadToDelete && (
+                <div className="mt-2 p-2 bg-muted rounded text-sm">
+                  <div><strong>Name:</strong> {leadToDelete.name || "-"}</div>
+                  <div><strong>Phone:</strong> {leadToDelete.phone || "-"}</div>
+                </div>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={executeDeleteLead} 
+              className="bg-destructive hover:bg-destructive/90"
+              disabled={deleteLeadMutation.isPending}
+              data-testid="button-confirm-delete"
+            >
+              {deleteLeadMutation.isPending ? "Deleting..." : "Delete Lead"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

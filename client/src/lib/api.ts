@@ -55,6 +55,30 @@ export async function getLeadsByClientId(clientId: string): Promise<Lead[]> {
   return response.json();
 }
 
+// Admin lead management
+export async function updateLead(leadId: string, data: { name?: string; phone?: string; zip?: string; service?: string }): Promise<Lead> {
+  const response = await fetch(`${API_BASE}/admin/leads/${leadId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || "Failed to update lead");
+  }
+  return response.json();
+}
+
+export async function deleteLead(leadId: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/admin/leads/${leadId}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.error || "Failed to delete lead");
+  }
+}
+
 // Lead metadata operations
 export async function getLeadMetadataByClientId(clientId: string): Promise<LeadMetadata[]> {
   const response = await fetch(`${API_BASE}/lead-metadata/client/${clientId}`);

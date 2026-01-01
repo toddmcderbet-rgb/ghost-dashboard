@@ -1,0 +1,48 @@
+In the Ghost Leads PPL Command Center admin/backend, on the Overview page inside the Client Roster table, add a new action button for each client.
+✅ What to add
+* Add a new column between “Status” and “Leads” called: Manage Leads
+* In each client row, show a button: “Manage Leads”
+* When clicked, open a modal (or slide-over drawer) that shows that client’s Lead History (the same leads you show on the client’s dashboard lead history table).
+✅ Modal / Drawer requirements
+* Title: Manage Leads — {Client Name}
+* Display a searchable, paginated table (or infinite scroll) with:
+    * Date
+    * Source
+    * Name
+    * Phone
+    * ZIP
+    * Service
+    * Status (if applicable)
+    * JUST LIKE THE CLIENT DISPLAY SEES
+* Each row must have actions:
+    * Edit (allow editing ONLY Name + Phone + ZIP + Service fields; keep source/date immutable)
+    * Delete (hard delete is fine unless soft delete already exists—then use the existing delete behavior)
+✅ Critical constraints (do not break existing functionality)
+* DO NOT change anything about webhooks, external lead routing, integrations, onboarding forms, billing, or existing lead creation logic.
+* This is admin-only management UI + safe API endpoints for updating/deleting leads.
+* Editing/deleting leads here must immediately reflect everywhere:
+    * Client dashboard lead history
+    * Any totals/metrics that depend on lead count
+    * Any reporting views that read from the same data source
+✅ Backend / API details
+* Create or reuse endpoints like:
+    * GET /api/admin/clients/:clientId/leads
+    * PATCH /api/admin/leads/:leadId (only allow Name/Phone/ZIP/Service updates)
+    * DELETE /api/admin/leads/:leadId
+* Enforce authorization so only logged-in admins can access these endpoints.
+* Add validation:
+    * Phone should accept common formats, store consistently (don’t block saves if formatting differs—normalize if you already do that).
+    * ZIP should be 5 digits if possible, but don’t over-restrict if existing data isn’t perfect.
+✅ UX polish
+* Confirm dialog before delete: “Are you sure? This can’t be undone.”
+* Toasts:
+    * “Lead updated”
+    * “Lead deleted”
+    * Error toasts with real error message from server if available
+* Loading states + disable buttons while saving
+✅ Acceptance test
+1. Go to Overview → Client Roster → click “Manage Leads” on a client
+2. Modal shows only that client’s leads
+3. Edit a lead’s name/phone → save → refresh page → changes persist
+4. Delete a lead → it disappears and metrics update
+5. Webhooks + lead ingestion continue working exactly as before (no changes)
