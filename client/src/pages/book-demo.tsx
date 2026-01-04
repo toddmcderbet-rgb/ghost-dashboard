@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
-import { CheckCircle2, Ghost, Zap, Shield, TrendingUp } from "lucide-react";
+import { CheckCircle2, Zap, Shield, TrendingUp } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { submitDemoRequest, getAppSetting } from "@/lib/api";
 
@@ -107,7 +107,6 @@ export default function BookDemo() {
       <div className="container max-w-lg mx-auto px-6 py-12">
         <div className="text-center mb-8">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <Ghost className="w-8 h-8 text-primary" />
             <h1 className="text-2xl font-bold text-white tracking-tight">GHOST LEADS</h1>
           </div>
           <p className="text-lg text-muted-foreground">Book a Demo</p>
@@ -124,7 +123,7 @@ export default function BookDemo() {
           </div>
           <div className="flex items-center gap-3 bg-primary/5 border border-primary/20 rounded-lg p-3">
             <TrendingUp className="w-5 h-5 text-primary shrink-0" />
-            <span className="text-sm text-foreground">Guaranteed pricing you can scale.</span>
+            <span className="text-sm text-foreground">Guaranteed Lead Pricing.</span>
           </div>
         </div>
 

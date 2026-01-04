@@ -1,0 +1,167 @@
+Build the following feature additions to the existing Ghost Leads PPL Command Center without breaking any existing onboarding, lead routing, webhooks, integrations, or billing logic.
+
+Context
+
+We recently added a new public form route: /f/book-demo (“Book a Demo”). The form renders and submits, but submissions are NOT being persisted or shown anywhere in the admin.
+
+We also have an existing admin section for “Client Applications” (onboarding submissions) that stores + displays onboarding applications.
+
+1) Persist Book-a-Demo submissions
+Goal
+
+When a user submits the Book-a-Demo form on /f/book-demo, it must create a database record (similar pattern to onboarding submissions) and be retrievable in admin.
+
+Requirements
+
+Create a new database model/table/collection for Demo Requests (name it something like demo_requests or book_demo_requests).
+
+Store these fields at minimum:
+
+id (uuid)
+
+fullName (required)
+
+businessName (required)
+
+phone (required)
+
+email (required)
+
+serviceType (required)
+
+website (optional)
+
+notes (optional)
+
+createdAt (timestamp)
+
+Validation:
+
+Don’t over-restrict formatting. Accept common phone formats, normalize if the codebase already normalizes phone numbers.
+
+Email basic validation ok.
+
+Submission should return success JSON (and any existing redirect logic should still work if enabled).
+
+API
+
+Add endpoints (or match existing patterns/naming conventions):
+
+POST /api/forms/book-demo/submit
+
+Creates a demo request record
+
+Returns { success: true, id }
+
+GET /api/admin/demo-requests
+
+Admin-only
+
+Returns latest first
+
+Support optional search query ?q= (search name/business/email/phone)
+
+Support pagination ?page=&pageSize=
+
+Enforce authentication/authorization:
+
+Only logged-in admins can access admin endpoints.
+
+Public submit endpoint must be public.
+
+2) Admin UI: “Book-a-Demo Requests” table under Client Applications
+Location
+
+Admin backend → Create & Build page (same page that currently shows “Client Applications”).
+
+What to add
+
+Under the existing Client Applications table, add a new section:
+
+Title: Book-a-Demo Requests
+Subtitle: “Review and manage incoming demo requests.”
+
+Table columns
+
+Name
+
+Business
+
+Phone
+
+Email
+
+Service Type
+
+Website (optional)
+
+Date
+
+Actions
+
+Actions
+
+View (opens modal showing full record including notes)
+
+Delete (with confirm: “Are you sure? This can’t be undone.”)
+
+UX polish
+
+Loading state
+
+Empty state: “No demo requests yet.”
+
+Toasts:
+
+“Demo request deleted”
+
+Error toast with server message if available
+
+Search input (same style as other tables): filters results via ?q=.
+
+3) Book-a-Demo public form UI tweaks
+
+On /f/book-demo:
+
+A) Remove the ghost icon next to “GHOST LEADS”
+
+Right now the header shows a ghost icon next to the brand name. Remove that icon only on the book-demo form page. Keep the text “GHOST LEADS”.
+
+B) Change benefit text
+
+Currently one benefit says:
+“Guaranteed pricing you can scale.”
+Change it to:
+“Guaranteed Lead Pricing.”
+
+Do not change the other benefits unless necessary.
+
+4) Important constraints
+
+DO NOT change anything about onboarding form behavior.
+
+DO NOT change any webhook features, external lead routing, integrations, or lead ingestion logic.
+
+This is just:
+
+Persisting Book-a-Demo submissions
+
+Displaying them in admin
+
+Small copy/icon tweaks on the Book-a-Demo page
+
+5) Acceptance tests
+
+Submit /f/book-demo with real data → success → record is created in DB.
+
+Admin Create & Build page shows “Book-a-Demo Requests” and the new submission appears.
+
+Search finds the submission by name/business/email.
+
+Delete removes it and table updates immediately.
+
+Book-a-Demo page header has NO ghost icon.
+
+Benefit text reads “Guaranteed Lead Pricing.”
+
+Onboarding + lead routing + webhooks still work exactly as before.

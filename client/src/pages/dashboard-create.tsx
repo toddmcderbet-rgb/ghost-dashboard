@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight, Search, Calendar, Phone, Mail, Briefcase } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests, searchDemoRequests, deleteDemoRequest } from "@/lib/api";
 import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
@@ -528,6 +528,9 @@ export default function DashboardCreate() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Book-a-Demo Requests Table */}
+            <DemoRequestsTable />
           </TabsContent>
 
           <TabsContent value="forms" className="space-y-4">
@@ -1248,25 +1251,245 @@ function DemoFormCard() {
           {demoRedirectUrlError && <p className="text-xs text-red-500 mt-1">{demoRedirectUrlError}</p>}
         </div>
 
-        {recentRequests.length > 0 && (
-          <div className="border-t border-blue-500/10 pt-4">
-            <h4 className="text-sm font-medium mb-2">Recent Demo Requests</h4>
-            <div className="space-y-2">
-              {recentRequests.map((req) => (
-                <div key={req.id} className="flex items-center justify-between text-sm bg-background/30 rounded px-3 py-2">
-                  <div className="flex flex-col">
-                    <span className="font-medium">{req.fullName}</span>
-                    <span className="text-xs text-muted-foreground">{req.businessName}</span>
-                  </div>
-                  <span className="text-xs text-muted-foreground font-mono">
-                    {format(new Date(req.createdAt), "MMM d, HH:mm")}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </CardContent>
     </Card>
+  );
+}
+
+function DemoRequestsTable() {
+  const queryClient = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+  const [viewingRequest, setViewingRequest] = useState<any | null>(null);
+  const [requestToDelete, setRequestToDelete] = useState<any | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchQuery);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ["demoRequests", debouncedSearch, page, pageSize],
+    queryFn: () => searchDemoRequests({ q: debouncedSearch, page, pageSize }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteDemoRequest,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["demoRequests"] });
+      setRequestToDelete(null);
+      toast({ title: "Deleted", description: "Demo request deleted" });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to delete demo request", variant: "destructive" });
+    },
+  });
+
+  const requests = data?.requests || [];
+  const total = data?.total || 0;
+  const totalPages = Math.ceil(total / pageSize);
+
+  return (
+    <>
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Calendar className="w-5 h-5" />
+            Book-a-Demo Requests
+          </CardTitle>
+          <CardDescription>Review and manage incoming demo requests.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center gap-2 mb-4">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, business, email, or phone..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-10"
+                data-testid="input-search-demo-requests"
+              />
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : requests.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Calendar className="w-12 h-12 mx-auto mb-4 opacity-20" />
+              <p>No demo requests yet.</p>
+            </div>
+          ) : (
+            <>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Business</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Email</TableHead>
+                    <TableHead>Service Type</TableHead>
+                    <TableHead>Website</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {requests.map((req: any) => (
+                    <TableRow key={req.id} data-testid={`row-demo-request-${req.id}`}>
+                      <TableCell className="font-medium" data-testid={`text-demo-name-${req.id}`}>{req.fullName}</TableCell>
+                      <TableCell>{req.businessName}</TableCell>
+                      <TableCell className="font-mono text-xs">{req.phone}</TableCell>
+                      <TableCell className="text-sm">{req.email}</TableCell>
+                      <TableCell>{req.serviceType}</TableCell>
+                      <TableCell>
+                        {req.website ? (
+                          <a href={req.website.startsWith("http") ? req.website : `https://${req.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline text-sm truncate max-w-[120px] block">
+                            {req.website}
+                          </a>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {format(new Date(req.createdAt), "MMM d, yyyy")}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setViewingRequest(req)}
+                            data-testid={`button-view-demo-${req.id}`}
+                          >
+                            <Eye className="w-3 h-3 mr-1" /> View
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-red-500 border-red-500/20 hover:bg-red-500/10"
+                            onClick={() => setRequestToDelete(req)}
+                            data-testid={`button-delete-demo-${req.id}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+
+              {totalPages > 1 && (
+                <div className="flex items-center justify-between mt-4 pt-4 border-t">
+                  <p className="text-sm text-muted-foreground">
+                    Showing {(page - 1) * pageSize + 1} - {Math.min(page * pageSize, total)} of {total}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPage(p => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                    >
+                      Previous
+                    </Button>
+                    <span className="text-sm text-muted-foreground">
+                      Page {page} of {totalPages}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* View Demo Request Modal */}
+      <Dialog open={!!viewingRequest} onOpenChange={(open) => !open && setViewingRequest(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Demo Request Details</DialogTitle>
+          </DialogHeader>
+          {viewingRequest && (
+            <div className="space-y-4 pt-2">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <Label className="text-muted-foreground text-xs">Full Name</Label>
+                  <p className="font-medium">{viewingRequest.fullName}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Business Name</Label>
+                  <p className="font-medium">{viewingRequest.businessName}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Phone</Label>
+                  <p className="font-mono">{viewingRequest.phone}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Email</Label>
+                  <p>{viewingRequest.email}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Service Type</Label>
+                  <p>{viewingRequest.serviceType}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground text-xs">Website</Label>
+                  <p>{viewingRequest.website || <span className="text-muted-foreground">Not provided</span>}</p>
+                </div>
+              </div>
+              {viewingRequest.notes && (
+                <div>
+                  <Label className="text-muted-foreground text-xs">Notes</Label>
+                  <p className="bg-muted/50 rounded p-3 mt-1 text-sm">{viewingRequest.notes}</p>
+                </div>
+              )}
+              <div className="pt-2 border-t text-xs text-muted-foreground">
+                Submitted: {format(new Date(viewingRequest.createdAt), "MMMM d, yyyy 'at' h:mm a")}
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!requestToDelete} onOpenChange={(open) => !open && setRequestToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Demo Request</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure? This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => requestToDelete && deleteMutation.mutate(requestToDelete.id)}
+              className="bg-red-500 hover:bg-red-600"
+              data-testid="button-confirm-delete-demo"
+            >
+              {deleteMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

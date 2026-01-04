@@ -102,7 +102,9 @@ export interface IStorage {
 
   // Demo request operations
   getAllDemoRequests(): Promise<DemoRequest[]>;
+  searchDemoRequests(query: string, page: number, pageSize: number): Promise<{ requests: DemoRequest[]; total: number }>;
   createDemoRequest(request: InsertDemoRequest): Promise<DemoRequest>;
+  deleteDemoRequest(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -472,9 +474,50 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(demoRequests).orderBy(desc(demoRequests.createdAt));
   }
 
+  async searchDemoRequests(query: string, page: number, pageSize: number): Promise<{ requests: DemoRequest[]; total: number }> {
+    const offset = (page - 1) * pageSize;
+    
+    if (query && query.trim()) {
+      const searchTerm = `%${query.trim().toLowerCase()}%`;
+      const [results, countResult] = await Promise.all([
+        db.select().from(demoRequests)
+          .where(sql`(
+            LOWER(${demoRequests.fullName}) LIKE ${searchTerm} OR
+            LOWER(${demoRequests.businessName}) LIKE ${searchTerm} OR
+            LOWER(${demoRequests.email}) LIKE ${searchTerm} OR
+            ${demoRequests.phone} LIKE ${searchTerm}
+          )`)
+          .orderBy(desc(demoRequests.createdAt))
+          .limit(pageSize)
+          .offset(offset),
+        db.select({ count: sql<number>`count(*)` }).from(demoRequests)
+          .where(sql`(
+            LOWER(${demoRequests.fullName}) LIKE ${searchTerm} OR
+            LOWER(${demoRequests.businessName}) LIKE ${searchTerm} OR
+            LOWER(${demoRequests.email}) LIKE ${searchTerm} OR
+            ${demoRequests.phone} LIKE ${searchTerm}
+          )`)
+      ]);
+      return { requests: results, total: Number(countResult[0]?.count || 0) };
+    } else {
+      const [results, countResult] = await Promise.all([
+        db.select().from(demoRequests)
+          .orderBy(desc(demoRequests.createdAt))
+          .limit(pageSize)
+          .offset(offset),
+        db.select({ count: sql<number>`count(*)` }).from(demoRequests)
+      ]);
+      return { requests: results, total: Number(countResult[0]?.count || 0) };
+    }
+  }
+
   async createDemoRequest(request: InsertDemoRequest): Promise<DemoRequest> {
     const [newRequest] = await db.insert(demoRequests).values(request).returning();
     return newRequest;
+  }
+
+  async deleteDemoRequest(id: string): Promise<void> {
+    await db.delete(demoRequests).where(eq(demoRequests.id, id));
   }
 }
 

@@ -353,7 +353,29 @@ export async function setAppSetting(key: string, value: string): Promise<void> {
 export async function getAllDemoRequests(): Promise<any[]> {
   const response = await fetch(`${API_BASE}/demo-requests`);
   if (!response.ok) throw new Error("Failed to fetch demo requests");
+  const result = await response.json();
+  return result.requests || [];
+}
+
+export async function searchDemoRequests(params: { q?: string; page?: number; pageSize?: number }): Promise<{ requests: any[]; total: number }> {
+  const searchParams = new URLSearchParams();
+  if (params.q) searchParams.set("q", params.q);
+  if (params.page) searchParams.set("page", params.page.toString());
+  if (params.pageSize) searchParams.set("pageSize", params.pageSize.toString());
+  
+  const response = await fetch(`${API_BASE}/demo-requests?${searchParams.toString()}`);
+  if (!response.ok) throw new Error("Failed to fetch demo requests");
   return response.json();
+}
+
+export async function deleteDemoRequest(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/demo-requests/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Failed to delete demo request");
+  }
 }
 
 export async function submitDemoRequest(data: {

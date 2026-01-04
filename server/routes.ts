@@ -1094,13 +1094,27 @@ export async function registerRoutes(
   });
 
   // Demo Request endpoints (Book a Demo form)
-  app.get("/api/demo-requests", async (_req, res) => {
+  app.get("/api/demo-requests", async (req, res) => {
     try {
-      const requests = await storage.getAllDemoRequests();
-      res.json(requests);
+      const query = req.query.q as string || "";
+      const page = parseInt(req.query.page as string) || 1;
+      const pageSize = parseInt(req.query.pageSize as string) || 20;
+      
+      const result = await storage.searchDemoRequests(query, page, pageSize);
+      res.json(result);
     } catch (error) {
       console.error("Failed to fetch demo requests:", error);
       res.status(500).json({ error: "Failed to fetch demo requests" });
+    }
+  });
+
+  app.delete("/api/demo-requests/:id", async (req, res) => {
+    try {
+      await storage.deleteDemoRequest(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to delete demo request:", error);
+      res.status(500).json({ error: "Failed to delete demo request" });
     }
   });
 
