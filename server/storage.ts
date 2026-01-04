@@ -9,6 +9,7 @@ import {
   clientSubmissions,
   externalIntegrations,
   appSettings,
+  demoRequests,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -17,6 +18,7 @@ import {
   type FormSubmission,
   type ClientSubmission,
   type ExternalIntegration,
+  type DemoRequest,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -24,7 +26,8 @@ import {
   type InsertFormElement,
   type InsertFormSubmission,
   type InsertClientSubmission,
-  type InsertExternalIntegration
+  type InsertExternalIntegration,
+  type InsertDemoRequest
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -96,6 +99,10 @@ export interface IStorage {
   // App settings operations
   getAppSetting(key: string): Promise<string | null>;
   setAppSetting(key: string, value: string): Promise<void>;
+
+  // Demo request operations
+  getAllDemoRequests(): Promise<DemoRequest[]>;
+  createDemoRequest(request: InsertDemoRequest): Promise<DemoRequest>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -458,6 +465,16 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error("[Storage] Failed to create app_settings table:", error);
     }
+  }
+
+  // Demo request operations
+  async getAllDemoRequests(): Promise<DemoRequest[]> {
+    return await db.select().from(demoRequests).orderBy(desc(demoRequests.createdAt));
+  }
+
+  async createDemoRequest(request: InsertDemoRequest): Promise<DemoRequest> {
+    const [newRequest] = await db.insert(demoRequests).values(request).returning();
+    return newRequest;
   }
 }
 
