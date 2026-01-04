@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests } from "@/lib/api";
 import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
@@ -431,6 +431,9 @@ export default function DashboardCreate() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Book a Demo Form Card */}
+            <DemoFormCard />
 
             {/* Submissions List */}
             <Card>
@@ -1145,5 +1148,125 @@ export default function DashboardCreate() {
         </DialogContent>
       </Dialog>
     </DashboardLayout>
+  );
+}
+
+function DemoFormCard() {
+  const queryClient = useQueryClient();
+  const [demoRedirectUrl, setDemoRedirectUrl] = useState("");
+  const [demoRedirectUrlError, setDemoRedirectUrlError] = useState("");
+  const [demoRedirectUrlSaved, setDemoRedirectUrlSaved] = useState(false);
+
+  const { data: savedDemoRedirectUrl } = useQuery({
+    queryKey: ["appSetting", "demo_redirect_url"],
+    queryFn: () => getAppSetting("demo_redirect_url"),
+  });
+
+  const { data: demoRequests = [] } = useQuery({
+    queryKey: ["demoRequests"],
+    queryFn: getAllDemoRequests,
+  });
+
+  useEffect(() => {
+    if (savedDemoRedirectUrl !== undefined && savedDemoRedirectUrl !== null) {
+      setDemoRedirectUrl(savedDemoRedirectUrl);
+    }
+  }, [savedDemoRedirectUrl]);
+
+  const saveDemoRedirectUrlMutation = useMutation({
+    mutationFn: (url: string) => setAppSetting("demo_redirect_url", url),
+    onSuccess: () => {
+      setDemoRedirectUrlSaved(true);
+      setTimeout(() => setDemoRedirectUrlSaved(false), 2000);
+      queryClient.invalidateQueries({ queryKey: ["appSetting", "demo_redirect_url"] });
+      toast({ title: "Saved", description: "Demo redirect URL updated successfully." });
+    },
+    onError: (error: any) => {
+      toast({ title: "Error", description: error?.message || "Failed to save redirect URL.", variant: "destructive" });
+    },
+  });
+
+  const handleSaveDemoRedirectUrl = () => {
+    setDemoRedirectUrlError("");
+    if (demoRedirectUrl.trim() && !demoRedirectUrl.match(/^https?:\/\/.+/)) {
+      setDemoRedirectUrlError("URL must start with http:// or https://");
+      return;
+    }
+    saveDemoRedirectUrlMutation.mutate(demoRedirectUrl.trim());
+  };
+
+  const recentRequests = demoRequests.slice(0, 10);
+
+  return (
+    <Card className="bg-blue-500/5 border-blue-500/20">
+      <CardContent className="pt-6 space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-semibold">Book a Demo Form</h3>
+            <p className="text-sm text-muted-foreground">Share this link with prospects to request a demo</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <code className="text-xs bg-background/50 px-3 py-1 rounded font-mono">/f/book-demo</code>
+            <a href="/f/book-demo" target="_blank" rel="noopener noreferrer">
+              <Button size="sm" variant="outline" data-testid="button-view-demo-form">
+                <Eye className="w-3 h-3 mr-2" /> Preview
+              </Button>
+            </a>
+          </div>
+        </div>
+        
+        <div className="border-t border-blue-500/10 pt-4">
+          <Label htmlFor="demoRedirectUrl" className="text-sm font-medium">Post-Submit Redirect URL</Label>
+          <p className="text-xs text-muted-foreground mb-2">After submitting, prospects will be redirected to this URL. Leave empty to show thank-you screen only.</p>
+          <div className="flex gap-2">
+            <Input
+              id="demoRedirectUrl"
+              placeholder="https://example.com/schedule"
+              value={demoRedirectUrl}
+              onChange={(e) => {
+                setDemoRedirectUrl(e.target.value);
+                setDemoRedirectUrlError("");
+              }}
+              className={`flex-1 ${demoRedirectUrlError ? "border-red-500" : ""}`}
+              data-testid="input-demo-redirect-url"
+            />
+            <Button 
+              onClick={handleSaveDemoRedirectUrl}
+              disabled={saveDemoRedirectUrlMutation.isPending}
+              size="sm"
+              data-testid="button-save-demo-redirect-url"
+            >
+              {saveDemoRedirectUrlMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : demoRedirectUrlSaved ? (
+                <CheckCircle2 className="w-4 h-4 text-green-500" />
+              ) : (
+                "Save"
+              )}
+            </Button>
+          </div>
+          {demoRedirectUrlError && <p className="text-xs text-red-500 mt-1">{demoRedirectUrlError}</p>}
+        </div>
+
+        {recentRequests.length > 0 && (
+          <div className="border-t border-blue-500/10 pt-4">
+            <h4 className="text-sm font-medium mb-2">Recent Demo Requests</h4>
+            <div className="space-y-2">
+              {recentRequests.map((req) => (
+                <div key={req.id} className="flex items-center justify-between text-sm bg-background/30 rounded px-3 py-2">
+                  <div className="flex flex-col">
+                    <span className="font-medium">{req.fullName}</span>
+                    <span className="text-xs text-muted-foreground">{req.businessName}</span>
+                  </div>
+                  <span className="text-xs text-muted-foreground font-mono">
+                    {format(new Date(req.createdAt), "MMM d, HH:mm")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }

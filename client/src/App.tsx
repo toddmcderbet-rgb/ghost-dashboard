@@ -12,6 +12,7 @@ import DashboardGrow from "@/pages/dashboard-grow";
 import ClientView from "@/pages/client-view";
 import PublicForm from "@/pages/public-form";
 import ClientOnboarding from "@/pages/client-onboarding";
+import BookDemo from "@/pages/book-demo";
 import FormBuilder from "@/pages/form-builder";
 import PublicLanding from "@/pages/public-landing";
 import { Loader2 } from "lucide-react";
@@ -103,6 +104,9 @@ function AdminRouter() {
       
       {/* Client Onboarding Form (public) */}
       <Route path="/f/client-onboarding" component={ClientOnboarding} />
+      
+      {/* Book a Demo Form (public) */}
+      <Route path="/f/book-demo" component={BookDemo} />
       
       {/* Public Form Routes */}
       <Route path="/f/:slug" component={PublicForm} />
