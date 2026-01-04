@@ -1,0 +1,128 @@
+You are working inside the existing Ghost Leads PPL Command Center codebase.
+
+Goal:
+Add a SECOND form type under Create & Build → Client Onboarding, placed directly underneath (or beside) the existing “Client Onboarding Form” card, called:
+
+“Book a Demo Form”
+
+This should be a simple, clean 1-page form (NOT multi-step) that captures prospect info for scheduling a demo. It must look and behave like the current onboarding form system (same UI styling, same routing patterns, same component conventions), but it must be fully separate from onboarding so it cannot break onboarding submissions, webhooks, routing, integrations, billing, or any other features.
+
+------------------------------------------------------------
+UI / Placement
+------------------------------------------------------------
+On the Create & Build page (where the Client Onboarding Form card is), add a second card below it:
+
+Card title: “Book a Demo Form”
+Subtitle: “Share this link with prospects to request a demo.”
+
+Show:
+- The public path for the demo form (similar to onboarding), e.g.:
+  /f/book-demo
+- A “Preview” button like onboarding (opens the public form route in a new tab)
+- A configurable “Post-Submit Redirect URL” input + Save button (same behavior as onboarding redirect URL)
+   - If empty: show thank-you confirmation screen (no redirect)
+   - If present: after successful submission, redirect to that URL
+
+IMPORTANT: This demo form redirect URL must be stored separately from the onboarding redirect URL (different db field/key). Do not reuse or overwrite onboarding settings.
+
+------------------------------------------------------------
+Public Demo Form Page
+------------------------------------------------------------
+Create a public route that matches how onboarding forms are served (same layout shell / branding):
+
+Route: /f/book-demo
+
+At the top of the page, include a short, clean header:
+Title: “GHOST LEADS”
+Subtitle: “Book a Demo”
+
+Under the header, show 3 short benefit bullets (keep them super short, 5–8 words each):
+- “Pay per lead. No retainers.”
+- “Instant lead alerts + tracking.”
+- “Guaranteed pricing you can scale.”
+
+Then a single-page form with fields:
+Required:
+- Full Name
+- Business Name
+- Phone
+- Email
+- Service Type (dropdown OR text input)
+Optional:
+- Website
+- Notes (textarea)
+
+Button:
+Primary CTA button: “Request Demo”
+
+On submit success:
+Show a confirmation state:
+Headline: “Request received ✅”
+Body: “A member of our team will reach out shortly to schedule your demo.”
+
+Then:
+- If a Post-Submit Redirect URL exists for demo form, redirect after ~1.2 seconds
+- Otherwise, stay on this confirmation state
+
+------------------------------------------------------------
+Backend / Data
+------------------------------------------------------------
+Create a new database table/collection OR reuse existing “submissions” pattern safely, but must be clearly separated from onboarding submissions.
+
+Example:
+- demo_requests table:
+  id
+  createdAt
+  fullName
+  businessName
+  phone
+  email
+  serviceType
+  website (nullable)
+  notes (nullable)
+  userAgent (nullable)
+  ip (nullable if you already capture it)
+  status (optional, default “new”)
+
+Create endpoints:
+POST /api/public/demo-request
+- Validates required fields
+- Normalizes phone if you already do (don’t over-restrict)
+- Stores record
+- Returns { ok: true }
+
+Admin viewing (optional but nice):
+On Create & Build page, under the Book a Demo Form card, add a small section like “Demo Requests” that lists the most recent 10 requests (name, business, date). This must not affect existing onboarding application logic.
+
+Settings storage:
+Store demo redirect URL separately.
+Example endpoints:
+GET /api/admin/forms/demo/settings
+PATCH /api/admin/forms/demo/settings { redirectUrl }
+
+Auth:
+Admin endpoints must require logged-in admin session (same auth middleware used elsewhere).
+
+------------------------------------------------------------
+Critical Constraints
+------------------------------------------------------------
+DO NOT modify:
+- onboarding submission endpoints
+- webhook routing and mapping
+- billing/stripe logic
+- external lead ingest logic
+- lead inventory logic
+- any existing database schema used by production lead ingestion
+
+Only ADD new code paths, new settings key/field, and new UI card + public form route.
+
+------------------------------------------------------------
+Acceptance Tests
+------------------------------------------------------------
+1) Navigate to Create & Build page → see “Book a Demo Form” card with /f/book-demo and Preview.
+2) Open /f/book-demo → see 3 benefits + the demo form.
+3) Submit with valid test data → record saved → success confirmation appears.
+4) If redirect URL is set for demo form, submission redirects after success.
+5) Onboarding form behavior remains unchanged and still submits/redirects exactly as before.
+
+Implement this with the same stack already used in the project (same router, same UI components, same API patterns).

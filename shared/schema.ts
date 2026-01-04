@@ -225,3 +225,22 @@ export const externalIntegrationsRelations = relations(externalIntegrations, ({ 
 export const insertExternalIntegrationSchema = createInsertSchema(externalIntegrations).omit({ id: true, createdAt: true, updatedAt: true, leadsReceived: true });
 export type InsertExternalIntegration = z.infer<typeof insertExternalIntegrationSchema>;
 export type ExternalIntegration = typeof externalIntegrations.$inferSelect;
+
+// Demo Requests table - for "Book a Demo" form submissions
+export const demoRequests = pgTable("demo_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  fullName: text("full_name").notNull(),
+  businessName: text("business_name").notNull(),
+  phone: text("phone").notNull(),
+  email: text("email").notNull(),
+  serviceType: text("service_type").notNull(),
+  website: text("website"),
+  notes: text("notes"),
+  userAgent: text("user_agent"),
+  status: varchar("status", { length: 20 }).notNull().default("new"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertDemoRequestSchema = createInsertSchema(demoRequests).omit({ id: true, createdAt: true });
+export type InsertDemoRequest = z.infer<typeof insertDemoRequestSchema>;
+export type DemoRequest = typeof demoRequests.$inferSelect;
