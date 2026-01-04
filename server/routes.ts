@@ -1093,6 +1093,60 @@ export async function registerRoutes(
     }
   });
 
+  // Demo Request endpoints (Book a Demo form)
+  app.get("/api/demo-requests", async (_req, res) => {
+    try {
+      const requests = await storage.getAllDemoRequests();
+      res.json(requests);
+    } catch (error) {
+      console.error("Failed to fetch demo requests:", error);
+      res.status(500).json({ error: "Failed to fetch demo requests" });
+    }
+  });
+
+  app.post("/api/public/demo-request", async (req, res) => {
+    try {
+      const { fullName, businessName, phone, email, serviceType, website, notes } = req.body;
+      
+      // Validate required fields
+      if (!fullName?.trim()) {
+        return res.status(400).json({ error: "Full name is required" });
+      }
+      if (!businessName?.trim()) {
+        return res.status(400).json({ error: "Business name is required" });
+      }
+      if (!phone?.trim()) {
+        return res.status(400).json({ error: "Phone is required" });
+      }
+      if (!email?.trim()) {
+        return res.status(400).json({ error: "Email is required" });
+      }
+      if (!serviceType?.trim()) {
+        return res.status(400).json({ error: "Service type is required" });
+      }
+
+      // Normalize phone
+      const normalizedPhone = normalizePhone(phone.trim());
+
+      const request = await storage.createDemoRequest({
+        fullName: fullName.trim(),
+        businessName: businessName.trim(),
+        phone: normalizedPhone,
+        email: email.trim(),
+        serviceType: serviceType.trim(),
+        website: website?.trim() || null,
+        notes: notes?.trim() || null,
+        userAgent: req.headers["user-agent"] || null,
+        status: "new",
+      });
+
+      res.status(201).json({ ok: true, id: request.id });
+    } catch (error: any) {
+      console.error("Demo request error:", error);
+      res.status(500).json({ error: error?.message || "Failed to submit demo request" });
+    }
+  });
+
   return httpServer;
 }
 

@@ -348,3 +348,31 @@ export async function setAppSetting(key: string, value: string): Promise<void> {
     throw new Error(data.message || data.error || "Failed to save setting");
   }
 }
+
+// Demo Request operations
+export async function getAllDemoRequests(): Promise<any[]> {
+  const response = await fetch(`${API_BASE}/demo-requests`);
+  if (!response.ok) throw new Error("Failed to fetch demo requests");
+  return response.json();
+}
+
+export async function submitDemoRequest(data: {
+  fullName: string;
+  businessName: string;
+  phone: string;
+  email: string;
+  serviceType: string;
+  website?: string;
+  notes?: string;
+}): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const response = await fetch(`${API_BASE}/public/demo-request`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    return { ok: false, error: result.error || "Failed to submit demo request" };
+  }
+  return result;
+}
