@@ -1,0 +1,125 @@
+Context: Ghost Leads PPL Command Center (admin/backend). We already have the “Manage Leads” button in Overview → Client Roster that opens a modal listing leads for a client (search + edit + delete). Do not break existing functionality.
+
+✅ Goal 1 — Add Status Control inside Manage Leads (Admin-only)
+
+Inside the Manage Leads modal table, allow admin to update a lead’s status with a dropdown.
+
+Status options (exact labels):
+
+Delivered
+
+Credited
+
+Paid
+
+Behavior rules:
+
+This is admin-only (same auth rules as other admin endpoints).
+
+Updating status must update the lead in the database and reflect everywhere instantly:
+
+Client dashboard Lead History table
+
+Any totals/metrics derived from leads (counts, charts, etc.)
+
+Critical: If admin sets status to “Credited” from this Manage Leads modal, it must NOT decrement or consume the client’s “Lead Credits” balance.
+
+This is not the same thing as the client redeeming a credit from their dashboard.
+
+This is just a backend label/status update used for reporting and display.
+
+Color rules:
+
+Delivered stays the same existing green pill.
+
+Credited should match the existing blue “Credited” styling already used elsewhere in the app.
+
+Paid should be the same green styling as Delivered (green pill).
+
+✅ Backend / API changes (safe + minimal)
+
+Create or reuse a safe admin endpoint to update status.
+
+Preferred:
+
+PATCH /api/admin/leads/:leadId
+
+Allow updating status in addition to existing editable fields (Name, Phone, ZIP, Service if those already exist).
+
+Enforce validation:
+
+status must be one of: Delivered | Credited | Paid
+
+Must be admin-only.
+
+Important constraint: Do NOT call or reuse any endpoint/function that handles “redeeming lead credits” or decrementing client credit balance.
+
+If there is an existing “credit lead” flow tied to client credits, do not touch it.
+
+Implement status update as a simple lead row update (e.g., UPDATE leads SET status = ... WHERE id = ...).
+
+✅ Goal 2 — Update Delete Lead modal styling
+
+In the delete confirmation modal (shown when clicking trash icon):
+
+Make the Delete Lead button:
+
+a more vibrant red
+
+with white text
+
+and match the app’s existing button styling (radius, hover, etc.)
+
+Keep Cancel as-is.
+
+No other UI changes.
+
+✅ UX requirements
+
+Dropdown shows current status and allows changing it.
+
+On change:
+
+show loading state / disable during save
+
+success toast: Lead updated
+
+error toast: show server error message if available
+
+After update/delete, refresh the modal list without reloading the page.
+
+✅ Acceptance tests
+
+Go to Overview → Client Roster → Manage Leads (any client)
+
+Change a lead status from Delivered → Paid → it becomes green and persists after refresh
+
+Change a lead status to Credited → it becomes blue and persists after refresh
+
+Verify client’s Lead Credits count does NOT decrease when admin changes status to Credited here
+
+Delete confirmation button is vibrant red with white text
+
+🔒 Non-negotiables
+
+DO NOT change:
+
+webhooks
+
+external lead routing
+
+integrations
+
+onboarding forms
+
+billing logic
+
+lead ingestion / creation logic
+
+Only implement:
+
+admin manage UI changes
+
+admin lead status update endpoint + DB update
+
+delete modal styling

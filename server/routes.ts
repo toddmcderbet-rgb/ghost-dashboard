@@ -756,12 +756,19 @@ export async function registerRoutes(
   // Admin lead management endpoints
   app.patch("/api/admin/leads/:leadId", async (req, res) => {
     try {
-      const { name, phone, zip, service } = req.body;
-      const updateData: { name?: string; phone?: string; zip?: string; service?: string } = {};
+      const { name, phone, zip, service, status } = req.body;
+      const updateData: { name?: string; phone?: string; zip?: string; service?: string; status?: string } = {};
       if (name !== undefined) updateData.name = name;
       if (phone !== undefined) updateData.phone = phone;
       if (zip !== undefined) updateData.zip = zip;
       if (service !== undefined) updateData.service = service;
+      if (status !== undefined) {
+        const validStatuses = ["Delivered", "Credited", "Paid"];
+        if (!validStatuses.includes(status)) {
+          return res.status(400).json({ error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` });
+        }
+        updateData.status = status;
+      }
       
       const updated = await storage.updateLead(req.params.leadId, updateData);
       res.json(updated);

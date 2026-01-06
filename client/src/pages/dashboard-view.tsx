@@ -33,7 +33,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList } from "lucide-react";
+import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList, Loader2 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -66,6 +67,7 @@ export default function DashboardView() {
   const [editForm, setEditForm] = useState({ name: "", phone: "", zip: "", service: "" });
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -109,16 +111,18 @@ export default function DashboardView() {
 
   // Lead mutations
   const updateLeadMutation = useMutation({
-    mutationFn: ({ leadId, data }: { leadId: string; data: { name?: string; phone?: string; zip?: string; service?: string } }) => 
+    mutationFn: ({ leadId, data }: { leadId: string; data: { name?: string; phone?: string; zip?: string; service?: string; status?: string } }) => 
       updateLead(leadId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clientLeads", selectedClient?.id] });
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       toast.success("Lead updated");
       setEditingLeadId(null);
+      setUpdatingStatusId(null);
     },
     onError: (error: Error) => {
       toast.error(error.message || "Failed to update lead");
+      setUpdatingStatusId(null);
     },
   });
 
@@ -240,6 +244,20 @@ export default function DashboardView() {
   const confirmDeleteLead = (lead: Lead) => {
     setLeadToDelete(lead);
     setDeleteDialogOpen(true);
+  };
+
+  const handleLeadStatusChange = (leadId: string, newStatus: string) => {
+    setUpdatingStatusId(leadId);
+    updateLeadMutation.mutate({ leadId, data: { status: newStatus } });
+  };
+
+  const getLeadStatusColor = (status: string | null) => {
+    switch(status) {
+      case "Delivered": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "Paid": return "bg-green-500/10 text-green-500 border-green-500/20";
+      case "Credited": return "bg-blue-500/10 text-blue-500 border-blue-500/20";
+      default: return "bg-green-500/10 text-green-500 border-green-500/20";
+    }
   };
 
   const executeDeleteLead = () => {
@@ -500,6 +518,7 @@ export default function DashboardView() {
                       <TableHead>Phone</TableHead>
                       <TableHead className="w-20">ZIP</TableHead>
                       <TableHead>Service</TableHead>
+                      <TableHead className="w-32">Status</TableHead>
                       <TableHead className="w-24 text-center">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -550,6 +569,11 @@ export default function DashboardView() {
                               />
                             </TableCell>
                             <TableCell>
+                              <Badge variant="outline" className={getLeadStatusColor(lead.status)}>
+                                {lead.status || "Delivered"}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
                               <div className="flex items-center justify-center gap-1">
                                 <Button
                                   variant="ghost"
@@ -578,6 +602,25 @@ export default function DashboardView() {
                             <TableCell className="font-mono text-xs">{lead.zip || "-"}</TableCell>
                             <TableCell>{lead.service || "-"}</TableCell>
                             <TableCell>
+                              {updatingStatusId === lead.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
+                              ) : (
+                                <Select
+                                  value={lead.status || "Delivered"}
+                                  onValueChange={(value) => handleLeadStatusChange(lead.id, value)}
+                                >
+                                  <SelectTrigger className={`h-8 w-28 text-xs ${getLeadStatusColor(lead.status)}`} data-testid={`select-status-${lead.id}`}>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="Delivered">Delivered</SelectItem>
+                                    <SelectItem value="Credited">Credited</SelectItem>
+                                    <SelectItem value="Paid">Paid</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            </TableCell>
+                            <TableCell>
                               <div className="flex items-center justify-center gap-1">
                                 <Button
                                   variant="ghost"
@@ -603,7 +646,7 @@ export default function DashboardView() {
                     ))}
                     {filteredClientLeads.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                        <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                           {leadSearchQuery ? "No leads found matching your search." : "No leads found for this client."}
                         </TableCell>
                       </TableRow>
@@ -635,7 +678,7 @@ export default function DashboardView() {
             <AlertDialogCancel data-testid="button-cancel-delete">Cancel</AlertDialogCancel>
             <AlertDialogAction 
               onClick={executeDeleteLead} 
-              className="bg-destructive hover:bg-destructive/90"
+              className="bg-red-600 hover:bg-red-700 text-white"
               disabled={deleteLeadMutation.isPending}
               data-testid="button-confirm-delete"
             >

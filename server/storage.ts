@@ -48,7 +48,7 @@ export interface IStorage {
   getLeadsByClientId(clientId: string): Promise<Lead[]>;
   createLead(lead: InsertLead): Promise<Lead>;
   updateLeadStatus(id: string, status: string): Promise<void>;
-  updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string }): Promise<Lead>;
+  updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string; status?: string }): Promise<Lead>;
   deleteLead(id: string): Promise<void>;
   assignLeadToClient(leadId: string, clientId: string | null): Promise<void>;
 
@@ -163,7 +163,7 @@ export class DatabaseStorage implements IStorage {
     await db.update(leads).set({ status }).where(eq(leads.id, id));
   }
 
-  async updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string }): Promise<Lead> {
+  async updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string; status?: string }): Promise<Lead> {
     const [updated] = await db.update(leads).set(data).where(eq(leads.id, id)).returning();
     return updated;
   }

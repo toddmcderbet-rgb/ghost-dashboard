@@ -56,7 +56,7 @@ export async function getLeadsByClientId(clientId: string): Promise<Lead[]> {
 }
 
 // Admin lead management
-export async function updateLead(leadId: string, data: { name?: string; phone?: string; zip?: string; service?: string }): Promise<Lead> {
+export async function updateLead(leadId: string, data: { name?: string; phone?: string; zip?: string; service?: string; status?: string }): Promise<Lead> {
   const response = await fetch(`${API_BASE}/admin/leads/${leadId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
