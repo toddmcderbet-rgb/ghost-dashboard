@@ -504,13 +504,18 @@ export default function ClientView() {
                     <TableCell className="font-mono text-xs" data-testid={`text-lead-zip-${lead.id}`}>{lead.zip || "-"}</TableCell>
                     <TableCell data-testid={`text-lead-service-${lead.id}`}>{lead.service || "-"}</TableCell>
                     <TableCell>
-                      {creditedLeads.has(lead.id) ? (
-                        <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600" data-testid={`badge-credited-${lead.id}`}>Credited</Badge>
-                      ) : lead.status === "disputed" ? (
-                        <Badge variant="destructive" className="h-5 text-[10px] px-2" data-testid={`badge-disputed-${lead.id}`}>Disputed</Badge>
-                      ) : (
-                        <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10" data-testid={`badge-delivered-${lead.id}`}>Delivered</Badge>
-                      )}
+                      {(() => {
+                        const status = lead.status || "Delivered";
+                        if (status === "Credited") {
+                          return <Badge className="h-5 text-[10px] px-2 bg-blue-500 hover:bg-blue-600" data-testid={`badge-credited-${lead.id}`}>Credited</Badge>;
+                        } else if (status === "Paid" || status === "Delivered") {
+                          return <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10" data-testid={`badge-delivered-${lead.id}`}>{status}</Badge>;
+                        } else if (status === "disputed") {
+                          return <Badge variant="destructive" className="h-5 text-[10px] px-2" data-testid={`badge-disputed-${lead.id}`}>Disputed</Badge>;
+                        } else {
+                          return <Badge variant="outline" className="h-5 text-[10px] px-2 border-green-500/30 text-green-500 bg-green-500/10" data-testid={`badge-delivered-${lead.id}`}>Delivered</Badge>;
+                        }
+                      })()}
                     </TableCell>
                     <TableCell className="text-right">
                       <div className="flex flex-col gap-2">

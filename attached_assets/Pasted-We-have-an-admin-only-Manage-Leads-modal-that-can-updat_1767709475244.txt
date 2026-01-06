@@ -1,0 +1,43 @@
+We have an admin-only “Manage Leads” modal that can update a lead status to: Delivered, Credited, Paid.
+Backend updates are working in the admin table, but the client dashboard Lead History UI is NOT reflecting the updated status.
+
+Goal:
+When an admin updates lead.status (Delivered/Credited/Paid), it must persist in the same lead record used everywhere and immediately show on the client dashboard lead history table.
+
+Constraints:
+- Do NOT change any webhook, lead ingestion, external routing, onboarding forms, billing, or lead creation logic.
+- This is purely a UI + safe API consistency fix.
+- IMPORTANT: when admin sets a lead to “Credited” it must NOT decrement the client’s available lead credits. If there is existing “redeem credit” logic, do NOT call it here.
+
+Tasks:
+1) Find the canonical leads table/model used by BOTH the admin manage leads list and the client dashboard lead history.
+   - Confirm which field is the canonical status field (e.g. lead.status).
+   - Ensure both admin and client dashboard read/write the same field in the same table.
+
+2) Fix the client dashboard lead history API/query:
+   - Ensure the leads endpoint used by the client dashboard includes `status` in its SELECT/response.
+   - Ensure `status` values include: "DELIVERED", "CREDITED", "PAID" (or the current enum strings).
+   - Update types so the UI can render these statuses.
+
+3) Fix client dashboard UI rendering:
+   - Map status badges:
+     - Delivered = green badge
+     - Paid = same green badge styling as Delivered
+     - Credited = same blue badge styling currently used elsewhere
+   - If status is null/undefined, default to Delivered or existing behavior (do not break older rows).
+
+4) Fix caching/revalidation:
+   - If using SWR/React Query: after admin PATCH, invalidate/refetch the leads query keys for that client.
+   - If using Next.js server caching: add proper revalidation (revalidatePath or revalidateTag) so the client dashboard refresh shows the new status.
+   - Make sure a hard refresh shows the updated status too (not just optimistic UI).
+
+5) Verification checklist:
+   - Open client dashboard → Lead History shows statuses.
+   - In admin Overview → Manage Leads → set a row to Credited → refresh client dashboard → status shows Credited.
+   - Confirm no lead credit balance is decremented by admin status changes.
+
+Deliverables:
+- Code changes in the API route(s) used by client dashboard to return `status`.
+- Any needed DB enum/type updates so "PAID" is a valid status.
+- UI updates to display the status.
+- Cache invalidation/revalidation so updates propagate.
