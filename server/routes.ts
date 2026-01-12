@@ -1456,6 +1456,169 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // PROPOSALS MODULE (Isolated)
+  // ============================================
+
+  // Admin: List all proposals
+  app.get("/api/proposals", async (_req, res) => {
+    try {
+      const proposals = await storage.getAllProposals();
+      res.json(proposals);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch proposals" });
+    }
+  });
+
+  // Admin: Get proposal by ID
+  app.get("/api/proposals/:id", async (req, res) => {
+    try {
+      const proposal = await storage.getProposalById(req.params.id);
+      if (!proposal) {
+        return res.status(404).json({ error: "Proposal not found" });
+      }
+      res.json(proposal);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch proposal" });
+    }
+  });
+
+  // Admin: Create proposal
+  app.post("/api/proposals", async (req, res) => {
+    try {
+      const { name, pdfStorageKey, pdfFilename, pdfSha256, redirectUrl, internalNotes } = req.body;
+
+      if (!name?.trim()) {
+        return res.status(400).json({ error: "Name is required" });
+      }
+      if (!pdfStorageKey) {
+        return res.status(400).json({ error: "PDF storage key is required" });
+      }
+      if (!pdfFilename) {
+        return res.status(400).json({ error: "PDF filename is required" });
+      }
+      if (!pdfSha256) {
+        return res.status(400).json({ error: "PDF hash is required" });
+      }
+      if (!redirectUrl?.trim()) {
+        return res.status(400).json({ error: "Redirect URL is required" });
+      }
+
+      // Generate unique slug
+      let slug = slugify(name.trim());
+      const existingProposal = await storage.getProposalBySlug(slug);
+      if (existingProposal) {
+        slug = `${slug}-${Date.now().toString(36)}`;
+      }
+
+      const proposal = await storage.createProposal({
+        name: name.trim(),
+        slug,
+        pdfStorageKey,
+        pdfFilename,
+        pdfSha256,
+        redirectUrl: redirectUrl.trim(),
+        internalNotes: internalNotes || null,
+      });
+
+      res.status(201).json(proposal);
+    } catch (error) {
+      console.error("Create proposal error:", error);
+      res.status(500).json({ error: "Failed to create proposal" });
+    }
+  });
+
+  // Admin: Delete proposal (soft delete)
+  app.delete("/api/proposals/:id", async (req, res) => {
+    try {
+      await storage.softDeleteProposal(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete proposal" });
+    }
+  });
+
+  // Admin: Get proposal submissions
+  app.get("/api/proposals/:id/submissions", async (req, res) => {
+    try {
+      const submissions = await storage.getProposalSubmissions(req.params.id);
+      res.json(submissions);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch submissions" });
+    }
+  });
+
+  // Public: Get proposal by slug
+  app.get("/api/proposals/public/by-slug/:slug", async (req, res) => {
+    try {
+      const proposal = await storage.getProposalBySlug(req.params.slug);
+      if (!proposal || proposal.deletedAt) {
+        return res.status(404).json({ error: "Proposal not found" });
+      }
+      res.json({
+        id: proposal.id,
+        name: proposal.name,
+        slug: proposal.slug,
+        pdfStorageKey: proposal.pdfStorageKey,
+        pdfFilename: proposal.pdfFilename,
+        redirectUrl: proposal.redirectUrl,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch proposal" });
+    }
+  });
+
+  // Public: Sign proposal
+  app.post("/api/proposals/public/:id/sign", async (req, res) => {
+    try {
+      const { signerName, signerDate, signatureImageStorageKey, signaturePointsJson } = req.body;
+
+      if (!signerName?.trim()) {
+        return res.status(400).json({ error: "Signer name is required" });
+      }
+      if (!signerDate) {
+        return res.status(400).json({ error: "Signer date is required" });
+      }
+      if (!signatureImageStorageKey) {
+        return res.status(400).json({ error: "Signature image is required" });
+      }
+
+      const proposal = await storage.getProposalById(req.params.id);
+      if (!proposal || proposal.deletedAt) {
+        return res.status(404).json({ error: "Proposal not found" });
+      }
+
+      // Capture audit trail
+      const ipAddress = (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.socket.remoteAddress || null;
+      const userAgent = req.headers["user-agent"] || null;
+      const referrer = req.headers["referer"] || null;
+      const acceptLanguage = req.headers["accept-language"] || null;
+
+      const submission = await storage.createProposalSubmission({
+        proposalId: proposal.id,
+        signerName: signerName.trim(),
+        signerDate,
+        signatureImageStorageKey,
+        signaturePointsJson: signaturePointsJson || null,
+        ipAddress,
+        userAgent,
+        referrer,
+        acceptLanguage,
+        signedPdfStorageKey: null,
+        pdfSha256AtSigning: proposal.pdfSha256,
+        redirectUrlAtSigning: proposal.redirectUrl,
+      });
+
+      res.status(201).json({
+        submissionId: submission.id,
+        redirectUrl: proposal.redirectUrl,
+      });
+    } catch (error) {
+      console.error("Sign proposal error:", error);
+      res.status(500).json({ error: "Failed to sign proposal" });
+    }
+  });
+
   return httpServer;
 }
 
