@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { useRoute } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,9 +6,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { FileText, Loader2, CheckCircle2, Calendar, User, Pen, AlertCircle, Download, ExternalLink, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
+import { Loader2, CheckCircle2, Calendar, User, Pen, AlertCircle, Download } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import SignatureCanvas from "react-signature-canvas";
+import ghostLogo from "@assets/Logo_1766539092102.png";
 
 interface Proposal {
   id: string;
@@ -125,10 +126,10 @@ export default function ProposalPublic() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#0b0b0d] flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-10 h-10 animate-spin text-primary mx-auto mb-4" />
-          <p className="text-gray-600">Loading proposal...</p>
+          <p className="text-gray-400">Loading proposal...</p>
         </div>
       </div>
     );
@@ -136,12 +137,12 @@ export default function ProposalPublic() {
 
   if (error || !proposal) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
+      <div className="min-h-screen bg-[#0b0b0d] flex items-center justify-center p-4">
+        <Card className="max-w-md w-full bg-neutral-900 border-neutral-800">
           <CardContent className="pt-8 text-center">
             <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-            <h1 className="text-xl font-semibold mb-2">Proposal Not Found</h1>
-            <p className="text-gray-600">This proposal may have been removed or the link is incorrect.</p>
+            <h1 className="text-xl font-semibold text-white mb-2">Proposal Not Found</h1>
+            <p className="text-gray-400">This proposal may have been removed or the link is incorrect.</p>
           </CardContent>
         </Card>
       </div>
@@ -150,13 +151,13 @@ export default function ProposalPublic() {
 
   if (isSigned) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-green-50 to-white flex items-center justify-center p-4">
-        <Card className="max-w-md w-full">
+      <div className="min-h-screen bg-[#0b0b0d] flex items-center justify-center p-4">
+        <Card className="max-w-md w-full bg-neutral-900 border-neutral-800">
           <CardContent className="pt-8 text-center">
             <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <h1 className="text-2xl font-bold mb-2">Thank You!</h1>
-            <p className="text-gray-600 mb-4">Your signature has been recorded.</p>
-            <p className="text-sm text-gray-500">Redirecting you shortly...</p>
+            <h1 className="text-2xl font-bold text-white mb-2">Thank You!</h1>
+            <p className="text-gray-400 mb-4">Your signature has been recorded.</p>
+            <p className="text-sm text-gray-500">Signature complete — redirecting you for payment…</p>
           </CardContent>
         </Card>
       </div>
@@ -164,20 +165,22 @@ export default function ProposalPublic() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-gray-50 to-white">
+    <div className="min-h-screen bg-[#0b0b0d]">
       <div className="max-w-4xl mx-auto p-4 py-8">
         <div className="text-center mb-8">
-          <FileText className="w-12 h-12 text-primary mx-auto mb-3" />
-          <h1 className="text-2xl font-bold" data-testid="text-proposal-name">{proposal.name}</h1>
-          <p className="text-gray-600 mt-1">Please review the document and sign below.</p>
+          <img src={ghostLogo} alt="Ghost Leads" className="w-16 h-16 mx-auto mb-4 object-contain" />
+          <p className="text-primary font-medium mb-1">We're excited to partner with you.</p>
+          <p className="text-gray-400 text-sm">Please review the proposal and sign below.</p>
         </div>
 
-        <Card className="mb-6">
+        <Card className="mb-6 bg-neutral-900 border-neutral-800 overflow-hidden">
           <CardContent className="p-0">
-            <div className="bg-gray-100 p-4 border-b flex items-center justify-between">
+            <div className="bg-neutral-800/50 p-4 border-b border-neutral-700 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-gray-600" />
-                <span className="font-medium">{proposal.pdfFilename}</span>
+                <div className="w-8 h-8 bg-neutral-700 rounded flex items-center justify-center">
+                  <span className="text-xs text-gray-400">PDF</span>
+                </div>
+                <span className="font-medium text-white">{proposal.pdfFilename}</span>
               </div>
               <a
                 href={proposal.pdfStorageKey}
@@ -189,7 +192,7 @@ export default function ProposalPublic() {
                 Download PDF
               </a>
             </div>
-            <div className="aspect-[8.5/11] bg-gray-200 relative">
+            <div className="aspect-[8.5/11] bg-neutral-950 relative">
               <iframe
                 src={`${proposal.pdfStorageKey}#toolbar=0`}
                 className="absolute inset-0 w-full h-full"
@@ -199,17 +202,17 @@ export default function ProposalPublic() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="bg-neutral-900 border-neutral-800">
           <CardContent className="p-6">
-            <h2 className="text-lg font-semibold mb-4 flex items-center gap-2">
-              <Pen className="w-5 h-5" />
+            <h2 className="text-lg font-semibold text-white mb-4 flex items-center gap-2">
+              <Pen className="w-5 h-5 text-primary" />
               Sign This Document
             </h2>
 
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="signerName" className="flex items-center gap-1">
+                  <Label htmlFor="signerName" className="flex items-center gap-1 text-gray-300">
                     <User className="w-4 h-4" />
                     Full Name
                   </Label>
@@ -218,12 +221,12 @@ export default function ProposalPublic() {
                     placeholder="Type your full legal name"
                     value={signerName}
                     onChange={(e) => setSignerName(e.target.value)}
-                    className="h-12"
+                    className="h-12 bg-neutral-800 border-neutral-700 text-white placeholder:text-gray-500"
                     data-testid="input-signer-name"
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="signerDate" className="flex items-center gap-1">
+                  <Label htmlFor="signerDate" className="flex items-center gap-1 text-gray-300">
                     <Calendar className="w-4 h-4" />
                     Date
                   </Label>
@@ -232,7 +235,7 @@ export default function ProposalPublic() {
                     type="date"
                     value={signerDate}
                     onChange={(e) => setSignerDate(e.target.value)}
-                    className="h-12"
+                    className="h-12 bg-neutral-800 border-neutral-700 text-white"
                     data-testid="input-signer-date"
                   />
                 </div>
@@ -240,15 +243,15 @@ export default function ProposalPublic() {
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <Label className="flex items-center gap-1">
+                  <Label className="flex items-center gap-1 text-gray-300">
                     <Pen className="w-4 h-4" />
                     Signature
                   </Label>
-                  <Button variant="ghost" size="sm" onClick={clearSignature}>
+                  <Button variant="ghost" size="sm" onClick={clearSignature} className="text-gray-400 hover:text-white">
                     Clear
                   </Button>
                 </div>
-                <div className="border-2 border-dashed rounded-lg bg-white relative">
+                <div className="border-2 border-dashed border-neutral-700 rounded-lg bg-white relative">
                   <SignatureCanvas
                     ref={signatureRef}
                     canvasProps={{

@@ -1,0 +1,70 @@
+You are working inside an existing app called Ghost Leads.
+
+TASK: Improve the existing “Send a Proposal” feature UI + link generation + signature auditing.
+CRITICAL: Do NOT refactor, rename, or modify any existing non-proposal features, routes, tables, or logic.
+Only touch proposal-related files and proposal-related DB tables. Keep changes isolated.
+
+REQUIREMENTS:
+
+A) Public proposal page design (route: /p/:slug)
+1) Remove the white background and match Ghost Leads dark theme.
+   - Set page background to #0b0b0d (or the app’s base background).
+   - Center a header with the Ghost logo at the top (centered).
+   - Add a short line: “We’re excited to partner with you.”
+   - Add helper text: “Please review the proposal and sign below.”
+2) Make the PDF viewer container and signature section look clean and consistent with the rest of the app:
+   - dark card background, subtle border, rounded corners
+   - mobile friendly
+
+B) Fix proposal link copying / wrong domain
+Currently, copying a proposal link uses the wrong domain (it copies localhomepros-contactus.com).
+For proposal links, ALWAYS use the Ghost Leads app domain.
+Implement a canonical base URL strategy:
+- Add support for env var: PUBLIC_APP_URL (ex: https://ghostleadsapp.com).
+- When building/returning a proposal’s public link, use:
+  - process.env.PUBLIC_APP_URL if present
+  - otherwise fallback to request origin (protocol + host)
+- The “Copy Link” button should copy the server-provided `publicLink` (preferred) or window.location.origin + `/p/${slug}` fallback.
+No hardcoded domains.
+
+C) Post-sign redirect message
+Replace “Redirecting you shortly” with:
+“Signature complete — redirecting you for payment…”
+
+D) Backend-only signature audit viewer (admin)
+After someone signs, in the admin proposal list/overview, show a “View Signature” button IF a signature exists.
+Clicking opens a modal that shows:
+- PDF preview of the exact PDF associated with that proposal
+- signer name
+- entered date
+- signature image (render it)
+- signed_at timestamp (server time)
+- IP address
+- user agent
+- redirect URL used (payment link)
+- optional: referrer, accept-language
+
+E) Signature storage requirements
+When a proposal is signed, store a ProposalSignature record (new table if not already):
+- proposal_id
+- signer_name
+- sign_date
+- signature_data (prefer SVG; PNG base64 acceptable)
+- signed_at
+- ip_address (use x-forwarded-for first, else req.ip)
+- user_agent
+- referrer (optional)
+- accept_language (optional)
+- redirect_url (payment link used)
+Ensure public page uses this record to determine signed state.
+
+F) Isolation / Safety
+- Do not touch other app features.
+- Do not change existing auth system; admin area continues to use existing Ghost Leads login.
+- Only proposal module DB + routes + UI.
+
+DELIVERABLES:
+- Implement UI changes
+- Implement correct link generation + copy behavior
+- Implement signature metadata capture
+- Implement backend-only “View Signature” modal with the full audit display
