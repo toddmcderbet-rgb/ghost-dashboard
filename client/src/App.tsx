@@ -11,6 +11,8 @@ import DashboardCreate from "@/pages/dashboard-create";
 import DashboardGrow from "@/pages/dashboard-grow";
 import GamifyAdmin from "@/pages/gamify-admin";
 import GamifyPublic from "@/pages/gamify-public";
+import ProposalsAdmin from "@/pages/proposals-admin";
+import ProposalPublic from "@/pages/proposal-public";
 import ClientView from "@/pages/client-view";
 import PublicForm from "@/pages/public-form";
 import ClientOnboarding from "@/pages/client-onboarding";
@@ -72,6 +74,7 @@ function PublicDomainRouter() {
       <Route path="/f/:slug" component={PublicForm} />
       <Route path="/f/:slug/thanks" component={PublicForm} />
       <Route path="/thanks/:slug" component={PublicForm} />
+      <Route path="/p/:slug" component={ProposalPublic} />
       <Route>
         {() => {
           window.location.href = "/";
@@ -103,9 +106,15 @@ function AdminRouter() {
       <Route path="/dashboard/gamify">
         {() => <ProtectedRoute component={GamifyAdmin} />}
       </Route>
+      <Route path="/dashboard/proposals">
+        {() => <ProtectedRoute component={ProposalsAdmin} />}
+      </Route>
       
       {/* Gamify Public Route (no auth) */}
       <Route path="/g/:slug" component={GamifyPublic} />
+      
+      {/* Proposal Public Route (no auth) */}
+      <Route path="/p/:slug" component={ProposalPublic} />
       
       {/* External Client Route (token-based, no auth needed) */}
       <Route path="/c/:token" component={ClientView} />
