@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,6 +28,7 @@ import { Plus, FileText, Trash2, Eye, Copy, Upload, Loader2, CheckCircle2, Users
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
+import { PdfViewer } from "@/components/PdfViewer";
 
 interface Proposal {
   id: string;
@@ -132,6 +133,8 @@ export default function ProposalsAdmin() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadedPdf, setUploadedPdf] = useState<{ storageKey: string; filename: string; sha256: string } | null>(null);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { data: proposals = [], isLoading } = useQuery({
     queryKey: ["proposals"],
@@ -180,12 +183,10 @@ export default function ProposalsAdmin() {
     setPdfFile(null);
     setUploadedPdf(null);
     setIsUploading(false);
+    setIsDragOver(false);
   };
 
-  const handleFileChange = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const processFile = useCallback(async (file: File) => {
     if (file.type !== "application/pdf") {
       toast({ title: "Invalid File", description: "Please select a PDF file.", variant: "destructive" });
       return;
@@ -228,6 +229,32 @@ export default function ProposalsAdmin() {
       setIsUploading(false);
     }
   }, []);
+
+  const handleFileChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) processFile(file);
+  }, [processFile]);
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragOver(false);
+
+    const file = e.dataTransfer.files?.[0];
+    if (file) processFile(file);
+  }, [processFile]);
 
   const handleCreate = () => {
     if (!newProposal.name.trim()) {
@@ -302,7 +329,16 @@ export default function ProposalsAdmin() {
 
                 <div className="space-y-2">
                   <Label>PDF Document</Label>
-                  <div className="border-2 border-dashed rounded-lg p-6 text-center">
+                  <div
+                    className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
+                      isDragOver
+                        ? "border-primary bg-primary/10"
+                        : "border-muted-foreground/25 hover:border-muted-foreground/50"
+                    }`}
+                    onDragOver={handleDragOver}
+                    onDragLeave={handleDragLeave}
+                    onDrop={handleDrop}
+                  >
                     {isUploading ? (
                       <div className="flex flex-col items-center gap-2">
                         <Loader2 className="w-8 h-8 animate-spin text-primary" />
@@ -317,17 +353,23 @@ export default function ProposalsAdmin() {
                         </Button>
                       </div>
                     ) : (
-                      <label className="cursor-pointer flex flex-col items-center gap-2">
-                        <Upload className="w-8 h-8 text-muted-foreground" />
-                        <p className="text-sm text-muted-foreground">Click to upload PDF (max 10MB)</p>
+                      <div
+                        className="cursor-pointer flex flex-col items-center gap-2"
+                        onClick={() => fileInputRef.current?.click()}
+                      >
+                        <Upload className={`w-8 h-8 ${isDragOver ? "text-primary" : "text-muted-foreground"}`} />
+                        <p className="text-sm text-muted-foreground">
+                          {isDragOver ? "Drop PDF here" : "Click or drag & drop PDF (max 10MB)"}
+                        </p>
                         <input
+                          ref={fileInputRef}
                           type="file"
                           accept=".pdf,application/pdf"
                           className="hidden"
                           onChange={handleFileChange}
                           data-testid="input-pdf-upload"
                         />
-                      </label>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -547,7 +589,7 @@ export default function ProposalsAdmin() {
                     <div className="bg-muted/50 p-2 border-b flex items-center justify-between">
                       <span className="text-sm font-medium">{currentProposalForSignature.pdfFilename}</span>
                       <a
-                        href={currentProposalForSignature.pdfStorageKey}
+                        href={`/api/proposals/${currentProposalForSignature.id}/pdf`}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-xs text-primary hover:underline flex items-center gap-1"
@@ -556,13 +598,7 @@ export default function ProposalsAdmin() {
                         Open PDF
                       </a>
                     </div>
-                    <div className="aspect-[8.5/6] bg-white">
-                      <iframe
-                        src={`${currentProposalForSignature.pdfStorageKey}#toolbar=0&navpanes=0`}
-                        className="w-full h-full"
-                        title="Proposal PDF Preview"
-                      />
-                    </div>
+                    <PdfViewer url={`/api/proposals/${currentProposalForSignature.id}/pdf`} />
                   </div>
                 </div>
               )}

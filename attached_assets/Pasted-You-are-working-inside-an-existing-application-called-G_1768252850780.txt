@@ -1,0 +1,117 @@
+You are working inside an existing application called Ghost Leads.
+
+Your task is to make two small improvements to the existing Send a Proposal feature that already works well.
+
+IMPORTANT
+
+Do NOT modify, refactor, or interfere with any other Ghost Leads features.
+
+Only touch files directly related to the Proposal / Signature Audit flow.
+
+Keep the existing UI/branding exactly consistent with the Ghost Leads dark theme.
+
+1) FIX: PDF Preview “Blocked by Chrome” in Signature Audit modal
+Problem
+
+When I click View Signature → the PDF preview inside the modal is blocked and shows:
+
+“This is blocked by chrome”
+
+This typically happens when a PDF is embedded via an iframe/object from a URL that Chrome blocks due to headers like:
+
+X-Frame-Options: DENY/SAMEORIGIN
+
+CSP frame-ancestors
+
+cross-domain embed restrictions
+
+Requirement
+
+The PDF must preview inside the Signature Audit modal reliably in Chrome.
+
+Solution (Required Implementation)
+
+Do NOT embed the PDF via a direct external URL in an iframe.
+
+Instead:
+
+Render the PDF using PDF.js inside the modal (recommended: pdfjs-dist)
+
+Fetch the PDF bytes from our own backend and render it in-app.
+
+Backend change
+
+Create or update a backend endpoint that serves the PDF file from our storage through Ghost Leads domain, example:
+
+GET /api/proposals/:proposalId/pdf
+
+It must:
+
+stream the file securely
+
+return headers:
+
+Content-Type: application/pdf
+
+Content-Disposition: inline; filename="<originalName>.pdf"
+
+ensure the route is same-origin to the app so PDF.js can fetch it cleanly
+
+Frontend change
+
+In the Signature Audit Details modal:
+
+Replace the blocked preview area with a PDF.js viewer
+
+Must be clean and match the dark UI
+
+Must load fast and support scrolling pages
+
+Keep the “Open PDF” button as a fallback (new tab), but the embedded viewer should work first.
+
+Acceptance:
+
+Opening View Signature always shows the PDF preview in Chrome (no blocked message).
+
+2) UPGRADE: Drag & Drop PDF Upload when Creating Proposal
+Requirement
+
+When creating a new proposal, the PDF upload area should support:
+
+Click to upload (existing)
+
+Drag & drop a PDF file (new)
+
+Implementation detail
+
+Use a clean dropzone UI:
+
+highlight border on drag-over
+
+accept only .pdf
+
+max size stays 10MB
+
+show selected filename once chosen
+
+keep the same styling as the current Ghost Leads upload field
+
+Recommended approach:
+
+react-dropzone OR implement drag/drop events manually
+
+must not break existing upload logic
+
+Acceptance:
+
+I can drag a PDF onto the upload area and it attaches successfully.
+
+I can still click to upload like before.
+
+Deliverables
+
+Working PDF preview in Signature Audit modal (Chrome-safe via PDF.js)
+
+Drag & drop enabled PDF upload for Create Proposal modal
+
+No changes to unrelated features

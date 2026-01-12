@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema, insertExternalIntegrationSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
-import { objectStorageClient } from "./replit_integrations/object_storage/objectStorage";
+import { objectStorageClient, ObjectStorageService } from "./replit_integrations/object_storage/objectStorage";
 import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 
 async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
@@ -1461,6 +1461,39 @@ export async function registerRoutes(
   // ============================================
   // PROPOSALS MODULE (Isolated)
   // ============================================
+
+  // Serve proposal PDF for inline viewing (Chrome-safe)
+  app.get("/api/proposals/:id/pdf", async (req, res) => {
+    try {
+      const proposal = await storage.getProposalById(req.params.id);
+      if (!proposal) {
+        return res.status(404).json({ error: "Proposal not found" });
+      }
+
+      const proposalObjectStorage = new ObjectStorageService();
+      const objectFile = await proposalObjectStorage.getObjectEntityFile(proposal.pdfStorageKey);
+      
+      // Set headers for inline PDF display (Chrome-safe)
+      res.set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename="${proposal.pdfFilename}"`,
+        "X-Content-Type-Options": "nosniff",
+      });
+
+      // Stream the file
+      const stream = objectFile.createReadStream();
+      stream.on("error", (err: Error) => {
+        console.error("PDF stream error:", err);
+        if (!res.headersSent) {
+          res.status(500).json({ error: "Error streaming PDF" });
+        }
+      });
+      stream.pipe(res);
+    } catch (error) {
+      console.error("Error serving proposal PDF:", error);
+      res.status(500).json({ error: "Failed to serve PDF" });
+    }
+  });
 
   // Config: Get app base URL for proposals
   app.get("/api/proposals/config/base-url", (req, res) => {
