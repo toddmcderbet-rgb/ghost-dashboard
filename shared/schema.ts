@@ -244,3 +244,75 @@ export const demoRequests = pgTable("demo_requests", {
 export const insertDemoRequestSchema = createInsertSchema(demoRequests).omit({ id: true, createdAt: true });
 export type InsertDemoRequest = z.infer<typeof insertDemoRequestSchema>;
 export type DemoRequest = typeof demoRequests.$inferSelect;
+
+// ============================================
+// GAMIFY MODULE - Isolated Sales Leaderboard System
+// ============================================
+
+// Gamify Leaderboards
+export const gamifyLeaderboards = pgTable("gamify_leaderboards", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: varchar("slug").notNull().unique(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const gamifyLeaderboardsRelations = relations(gamifyLeaderboards, ({ many }) => ({
+  salespeople: many(gamifySalespeople),
+  sales: many(gamifySales),
+}));
+
+export const insertGamifyLeaderboardSchema = createInsertSchema(gamifyLeaderboards).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGamifyLeaderboard = z.infer<typeof insertGamifyLeaderboardSchema>;
+export type GamifyLeaderboard = typeof gamifyLeaderboards.$inferSelect;
+
+// Gamify Salespeople
+export const gamifySalespeople = pgTable("gamify_salespeople", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leaderboardId: varchar("leaderboard_id").notNull().references(() => gamifyLeaderboards.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const gamifySalespeopleRelations = relations(gamifySalespeople, ({ one, many }) => ({
+  leaderboard: one(gamifyLeaderboards, {
+    fields: [gamifySalespeople.leaderboardId],
+    references: [gamifyLeaderboards.id],
+  }),
+  sales: many(gamifySales),
+}));
+
+export const insertGamifySalespersonSchema = createInsertSchema(gamifySalespeople).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGamifySalesperson = z.infer<typeof insertGamifySalespersonSchema>;
+export type GamifySalesperson = typeof gamifySalespeople.$inferSelect;
+
+// Gamify Sales
+export const gamifySales = pgTable("gamify_sales", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leaderboardId: varchar("leaderboard_id").notNull().references(() => gamifyLeaderboards.id, { onDelete: "cascade" }),
+  salespersonId: varchar("salesperson_id").notNull().references(() => gamifySalespeople.id, { onDelete: "cascade" }),
+  prospectName: text("prospect_name").notNull(),
+  dealValueCents: integer("deal_value_cents").notNull(),
+  monthKey: varchar("month_key", { length: 7 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const gamifySalesRelations = relations(gamifySales, ({ one }) => ({
+  leaderboard: one(gamifyLeaderboards, {
+    fields: [gamifySales.leaderboardId],
+    references: [gamifyLeaderboards.id],
+  }),
+  salesperson: one(gamifySalespeople, {
+    fields: [gamifySales.salespersonId],
+    references: [gamifySalespeople.id],
+  }),
+}));
+
+export const insertGamifySaleSchema = createInsertSchema(gamifySales).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertGamifySale = z.infer<typeof insertGamifySaleSchema>;
+export type GamifySale = typeof gamifySales.$inferSelect;

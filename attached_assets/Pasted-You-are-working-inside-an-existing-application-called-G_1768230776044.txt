@@ -1,0 +1,229 @@
+You are working inside an existing application called “Ghost Leads”.
+
+Create a NEW, ISOLATED feature module named “Gamify”. It can live next to overview, create & build, and lead inventory.
+DO NOT modify, refactor, or interfere with any existing Ghost Leads features, routes, database tables, or logic.
+Do not reuse existing tables. Create NEW tables ONLY for Gamify.
+Keep the module modular so it can be removed without breaking the app.
+
+────────────────────────────────────────
+DECISIONS / REQUIREMENTS (LOCKED)
+────────────────────────────────────────
+- Admin access uses the existing Ghost Leads login/role system (use existing auth guard/middleware).
+- Public dashboard is accessible without login.
+- Public dashboard can:
+  - Add/delete salespeople (via a small “settings” gear UI)
+  - Add/delete sales entries
+- Backend/admin’s main job is to create/delete leaderboards and generate the public link.
+- Public URL MUST be human-friendly:
+  - Slug is derived from the leaderboard name, e.g. “Mosquito Guido” => /g/mosquito-guido
+  - Ensure slug uniqueness (auto-append -2, -3 etc if collision)
+- Money display:
+  - USD only
+  - Display decimals (e.g., $12,500.00)
+  - Store values safely as integer cents in DB, convert to decimals for UI.
+
+────────────────────────────────────────
+GOAL
+────────────────────────────────────────
+Gamify is a sales leaderboard system that lets admins create public-facing sales dashboards for clients.
+
+Each leaderboard dashboard:
+- Tracks sales closes (sale entries)
+- Ranks salespeople by total closed volume
+- Resets automatically per month (without deleting data)
+- Preserves historical months and allows month switching
+- Is accessible via a public URL (no login required)
+
+────────────────────────────────────────
+DATA MODELS (NEW TABLES ONLY)
+────────────────────────────────────────
+Create NEW tables under a clear namespace/prefix (e.g., gamify_*), isolated from existing tables.
+
+1) gamify_leaderboards
+- id (uuid/cuid)
+- name (string)                     // “Mosquito Guido”
+- slug (string, unique)             // “mosquito-guido”
+- is_active (boolean default true)
+- created_at, updated_at
+
+2) gamify_salespeople
+- id
+- leaderboard_id (FK -> gamify_leaderboards.id)
+- display_name (string)
+- is_active (boolean default true)
+- created_at, updated_at
+
+3) gamify_sales
+- id
+- leaderboard_id (FK)
+- salesperson_id (FK)
+- prospect_name (string)
+- deal_value_cents (int)            // store cents
+- month_key (string "YYYY-MM")      // computed on create
+- created_at, updated_at
+
+Indexes:
+- gamify_sales: (leaderboard_id, month_key), (salesperson_id), (created_at)
+- gamify_salespeople: (leaderboard_id)
+- gamify_leaderboards: (slug unique)
+
+Constraints:
+- Prevent sales insert if salesperson is not part of that leaderboard.
+- month_key must match YYYY-MM format.
+
+Slug rules:
+- slugify(name): lowercase, trim, spaces->dash, remove non-alphanum/dash
+- uniqueness: if existing, append -2, -3, etc
+
+────────────────────────────────────────
+ADMIN (BACKEND + UI)
+────────────────────────────────────────
+Add a new sidebar item “Gamify” that routes to an Admin page.
+Do not alter existing navigation behavior—only append a new item.
+
+Admin features (protected via existing auth):
+A) Leaderboards list
+- Create new leaderboard (name)
+  - On create, auto-generate unique slug from name
+- Delete leaderboard (soft delete preferred: is_active=false)
+- Show public URL for each leaderboard (copy button):
+  - /g/{slug}
+- NO salesperson or sales management required in admin (that’s public-facing)
+
+Admin routes/pages must be isolated:
+- /app/(admin)/gamify (or equivalent)
+
+────────────────────────────────────────
+PUBLIC DASHBOARD (NO LOGIN) — /g/{slug}
+────────────────────────────────────────
+Public URL:
+- /g/{slug}
+
+Public dashboard behavior:
+- Loads fast, mobile-friendly, clean dark UI consistent with Ghost Leads styling.
+- Defaults to current month_key based on server time (consistent).
+- Allows switching between months via dropdown (months that exist for that leaderboard; newest first).
+
+Public dashboard displays:
+- Top 3 placements (1st/2nd/3rd) with salesperson name + total closed volume for selected month
+- Full ranked list (all active salespeople, include 0 volume)
+- Company-wide total closed volume for selected month
+
+Public sales submission form:
+- Prospect name (text)
+- Deal value (number w/ decimals, dollars; convert to cents)
+- Salesperson dropdown (active salespeople for that leaderboard)
+- Submit creates a gamify_sales row with computed month_key.
+- After submit: clean success message:
+  “Submitted! We’ll be in touch shortly if needed.”
+
+PUBLIC SETTINGS GEAR (IMPORTANT)
+- Add a small settings gear icon on the public dashboard (top right).
+- Clicking gear opens a modal/panel with 2 tabs:
+  1) Manage Salespeople
+     - Add salesperson (display_name)
+     - Delete salesperson (or deactivate is_active=false)
+  2) Manage Sales
+     - Show table of sales for the selected month
+     - Allow deleting sale entries
+     - Optional: inline add sale entry here too (but keep main submit form regardless)
+
+No authentication required.
+No CRM integrations assumed.
+
+Security + guardrails:
+- Validate all inputs (prospect_name, deal_value, salesperson_id).
+- Prevent negative or absurd deal_value (set sane max like $1,000,000).
+- If leaderboard slug not found or is inactive -> show “Leaderboard not found”.
+
+────────────────────────────────────────
+MONTHLY LOGIC
+────────────────────────────────────────
+Do NOT delete data monthly.
+Each sale stores month_key "YYYY-MM".
+The dashboard defaults to current month_key.
+Past months remain selectable.
+
+When sales are added/deleted, all leaderboard totals/rankings update immediately.
+
+────────────────────────────────────────
+API ROUTES (ISOLATED)
+────────────────────────────────────────
+Create routes under a clear namespace.
+
+Admin (protected via existing auth guard):
+- GET    /api/gamify/admin/leaderboards
+- POST   /api/gamify/admin/leaderboards          // body: { name }
+- DELETE /api/gamify/admin/leaderboards/:id      // soft delete
+
+Public (no auth):
+- GET  /api/gamify/public/by-slug/:slug/summary?month_key=YYYY-MM
+  Returns:
+   - leaderboard { id, name, slug }
+   - available_months [YYYY-MM...]
+   - selected_month_key
+   - totals { company_total_cents }
+   - top3 [{ salesperson_id, name, total_cents }]
+   - ranked [{ salesperson_id, name, total_cents }]
+   - salespeople [{ id, display_name, is_active }]
+   - sales (optional if needed for manage tab) [{ id, prospect_name, deal_value_cents, salesperson_name, created_at }]
+
+Sales entry:
+- POST   /api/gamify/public/by-slug/:slug/sales
+  body: { prospect_name, deal_value_dollars, salesperson_id }
+- DELETE /api/gamify/public/sales/:id
+
+Salespeople management (public via settings gear):
+- POST   /api/gamify/public/by-slug/:slug/salespeople
+  body: { display_name }
+- DELETE /api/gamify/public/salespeople/:id
+  (prefer soft delete via is_active=false; but if you hard delete, ensure cascading rules)
+
+All API code must be contained in new module folders/files.
+Do not modify existing API routes.
+
+────────────────────────────────────────
+FRONTEND COMPONENTS (ISOLATED)
+────────────────────────────────────────
+Admin pages:
+- /app/(admin)/gamify/page.tsx (or equivalent routing)
+Components:
+- LeaderboardsTable
+- CreateLeaderboardModal
+- PublicUrlCopyButton
+
+Public page:
+- /g/[slug] (or routing equivalent)
+Components:
+- PublicLeaderboardHeader (title + month selector + settings gear)
+- MonthSelector
+- Top3Podium
+- RankedList
+- CompanyTotalCard
+- SubmitSaleForm
+- SettingsModal
+  - ManageSalespeopleTab
+  - ManageSalesTab (list + delete)
+
+Styling:
+- Reuse existing design system components if available (buttons, cards, inputs),
+  but do NOT edit them. Only import/use.
+- Must be mobile friendly.
+
+────────────────────────────────────────
+DELIVERABLES
+────────────────────────────────────────
+Return:
+1) Database schema/migrations for the new gamify_* tables
+2) Full list of API routes + handlers
+3) Frontend pages/components for Admin and Public
+4) Confirm strict separation: no edits to existing tables/features
+
+Also include a short “How to test” checklist:
+- Admin creates leaderboard “Mosquito Guido” -> confirm /g/mosquito-guido works
+- Add salespeople from public settings
+- Submit sales
+- Delete sales
+- Switch months
+- Confirm rankings and totals update instantly
+- Create another leaderboard with same name -> confirm slug increments (mosquito-guido-2)

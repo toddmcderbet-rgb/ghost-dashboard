@@ -1,0 +1,200 @@
+You are working inside an existing application called “Ghost Leads”.
+
+Create a NEW, ISOLATED feature module named “Gamify”.
+DO NOT modify, refactor, or interfere with any existing Ghost Leads features, routes, database tables, or logic.
+Do not reuse existing tables. Create NEW tables ONLY for Gamify.
+Keep the module modular so it can be removed without breaking the app.
+
+────────────────────────────────────────
+GOAL
+────────────────────────────────────────
+Gamify is a sales leaderboard system that lets admins create public-facing sales dashboards for clients.
+
+Each leaderboard dashboard:
+- Tracks sales closes (sale entries)
+- Ranks salespeople by total closed volume
+- Resets automatically per month (without deleting data)
+- Preserves historical months and allows month switching
+- Is accessible via a public URL (no login required)
+
+────────────────────────────────────────
+ASSUMPTIONS (SAFE DEFAULTS)
+────────────────────────────────────────
+- Admin access uses the existing Ghost Leads authentication/session/role guard.
+  Do NOT change auth—just protect Gamify admin routes using existing middleware/guards.
+- Public dashboard requires no auth.
+- Currency is USD; deal_value stored as integer cents.
+- Public can submit sales; only admins can edit/delete sales.
+- Public URL should be unguessable via a random token, with an optional human slug.
+
+────────────────────────────────────────
+DATA MODELS (NEW TABLES ONLY)
+────────────────────────────────────────
+Create NEW tables under a clear namespace/prefix (e.g., gamify_*), isolated from existing tables.
+
+1) gamify_leaderboards
+- id (uuid / cuid)
+- name (string)
+- slug (string, optional)
+- public_token (string, unique, random)
+- is_active (boolean default true)
+- created_at, updated_at
+
+2) gamify_salespeople
+- id
+- leaderboard_id (FK -> gamify_leaderboards.id)
+- display_name (string)
+- is_active (boolean default true)
+- created_at, updated_at
+
+3) gamify_sales
+- id
+- leaderboard_id (FK)
+- salesperson_id (FK)
+- prospect_name (string)
+- deal_value_cents (int)
+- month_key (string "YYYY-MM")  // derived from created_at by default
+- created_at, updated_at
+
+Indexes:
+- gamify_sales: (leaderboard_id, month_key), (salesperson_id), (created_at)
+- gamify_salespeople: (leaderboard_id)
+
+Constraints:
+- Prevent sales insert if salesperson is not part of that leaderboard.
+- month_key must match YYYY-MM format.
+
+────────────────────────────────────────
+ADMIN (BACKEND + UI)
+────────────────────────────────────────
+Add a new sidebar item “Gamify” that routes to an Admin page.
+Do not alter existing navigation behavior—only append a new item.
+
+Admin features:
+A) Leaderboards list
+- Create new leaderboard (name + optional slug)
+- Delete leaderboard (soft delete preferred via is_active=false; but can hard delete if easier)
+- Show public URL for each leaderboard (copy button)
+- Navigate to manage a specific leaderboard
+
+B) Leaderboard management view
+- Manage salespeople:
+  - Add salesperson (display_name)
+  - Deactivate/remove salesperson
+- View sales entries:
+  - Filter by month (dropdown)
+  - Admin can edit/delete a sale entry
+- Show summary for selected month:
+  - Company total volume
+  - Ranked list by salesperson
+
+────────────────────────────────────────
+PUBLIC DASHBOARD (NO LOGIN)
+────────────────────────────────────────
+Public URL:
+- /gamify/{public_token}
+(or /g/{public_token} if routing system prefers short paths)
+
+Public dashboard behavior:
+- Loads fast, mobile-friendly, clean dark UI consistent with Ghost Leads styling.
+- Defaults to current month_key based on user’s local time OR server time (pick one and be consistent; server time is acceptable).
+- Allows switching between months via dropdown (list months that exist in sales for that leaderboard; newest first).
+
+Public dashboard displays:
+- Top 3 placements (1st/2nd/3rd) with salesperson name + total closed volume for selected month
+- Full ranked list (all salespeople, including 0 volume)
+- Company-wide total closed volume for the selected month
+
+Public submission form:
+- Prospect name (text)
+- Deal value (number, dollars; convert to cents)
+- Salesperson dropdown (from that leaderboard’s active salespeople)
+- Submit creates a gamify_sales row with computed month_key.
+- After submit: show a clean success state:
+  “Submitted! A team member will review if needed.” (or simple “Sale added!”)
+
+No authentication required.
+No CRM integrations assumed.
+
+Security:
+- Basic validation, sanitization, rate limit lightly if there’s an existing utility (optional).
+- Prevent malformed deal values.
+- Prevent submission for inactive leaderboards or inactive salespeople.
+
+────────────────────────────────────────
+MONTHLY LOGIC
+────────────────────────────────────────
+Do NOT delete data monthly.
+Each sale stores month_key "YYYY-MM".
+The dashboard defaults to current month_key.
+Past months remain selectable.
+
+────────────────────────────────────────
+API ROUTES (ISOLATED)
+────────────────────────────────────────
+Create routes under a clear namespace:
+Admin (protected via existing auth guard):
+- GET    /api/gamify/admin/leaderboards
+- POST   /api/gamify/admin/leaderboards
+- DELETE /api/gamify/admin/leaderboards/:id
+- GET    /api/gamify/admin/leaderboards/:id
+- POST   /api/gamify/admin/leaderboards/:id/salespeople
+- PATCH  /api/gamify/admin/salespeople/:id (toggle is_active / rename optional)
+- GET    /api/gamify/admin/leaderboards/:id/sales?month_key=YYYY-MM
+- PATCH  /api/gamify/admin/sales/:id (edit fields)
+- DELETE /api/gamify/admin/sales/:id
+
+Public (no auth):
+- GET  /api/gamify/public/:public_token/summary?month_key=YYYY-MM
+  Returns: leaderboard info, month list, totals, top3, ranked list, salespeople list
+- POST /api/gamify/public/:public_token/sales
+  Body: prospect_name, deal_value_dollars, salesperson_id
+  Creates sale for current month_key
+
+All API code must be contained in new module folders/files.
+Do not modify existing API routes.
+
+────────────────────────────────────────
+FRONTEND COMPONENTS (ISOLATED)
+────────────────────────────────────────
+Admin pages:
+- /app/(admin)/gamify/page.tsx (or equivalent routing)
+- /app/(admin)/gamify/[leaderboardId]/page.tsx
+Components:
+- LeaderboardsTable
+- CreateLeaderboardModal
+- PublicUrlCopyButton
+- SalespeopleManager
+- SalesTable (filter by month)
+
+Public pages:
+- /g/[token] or /gamify/[token] page
+Components:
+- PublicLeaderboardHeader
+- MonthSelector
+- Top3Podium
+- RankedList
+- CompanyTotalCard
+- SubmitSaleForm (prospect, value, salesperson dropdown)
+
+Styling:
+- Reuse existing design system components if available (buttons, cards, inputs),
+  but do NOT edit them. Only import/use.
+- Must be mobile friendly.
+
+────────────────────────────────────────
+DELIVERABLES
+────────────────────────────────────────
+Return:
+1) Database schema/migrations for the new gamify_* tables
+2) Full list of API routes + handlers
+3) Frontend pages/components for Admin and Public
+4) Confirm strict separation: no edits to existing tables/features
+
+Also include a short “How to test” checklist:
+- Create leaderboard
+- Add salespeople
+- Open public URL
+- Submit sales
+- Switch months
+- Confirm rankings and totals update
