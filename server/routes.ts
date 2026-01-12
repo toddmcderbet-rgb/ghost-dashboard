@@ -1168,7 +1168,247 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // GAMIFY MODULE - Isolated Sales Leaderboard API
+  // ============================================
+
+  // Admin: Get all leaderboards
+  app.get("/api/gamify/admin/leaderboards", async (_req, res) => {
+    try {
+      const leaderboards = await storage.getAllGamifyLeaderboards();
+      res.json(leaderboards);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leaderboards" });
+    }
+  });
+
+  // Admin: Create leaderboard
+  app.post("/api/gamify/admin/leaderboards", async (req, res) => {
+    try {
+      const { name } = req.body;
+      if (!name?.trim()) {
+        return res.status(400).json({ error: "Name is required" });
+      }
+
+      // Generate unique slug
+      const baseSlug = slugify(name.trim());
+      let slug = baseSlug;
+      let counter = 1;
+      
+      while (await storage.getGamifyLeaderboardBySlug(slug)) {
+        counter++;
+        slug = `${baseSlug}-${counter}`;
+      }
+
+      const leaderboard = await storage.createGamifyLeaderboard({
+        name: name.trim(),
+        slug,
+        isActive: true,
+      });
+
+      res.status(201).json(leaderboard);
+    } catch (error) {
+      console.error("Create leaderboard error:", error);
+      res.status(500).json({ error: "Failed to create leaderboard" });
+    }
+  });
+
+  // Admin: Delete leaderboard (soft delete)
+  app.delete("/api/gamify/admin/leaderboards/:id", async (req, res) => {
+    try {
+      await storage.deleteGamifyLeaderboard(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete leaderboard" });
+    }
+  });
+
+  // Public: Get leaderboard summary by slug
+  app.get("/api/gamify/public/by-slug/:slug/summary", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const monthKeyParam = req.query.month_key as string | undefined;
+
+      const leaderboard = await storage.getGamifyLeaderboardBySlug(slug);
+      if (!leaderboard) {
+        return res.status(404).json({ error: "Leaderboard not found" });
+      }
+
+      // Get available months
+      const availableMonths = await storage.getAvailableMonths(leaderboard.id);
+      
+      // Default to current month
+      const currentMonthKey = new Date().toISOString().slice(0, 7);
+      const selectedMonthKey = monthKeyParam && /^\d{4}-\d{2}$/.test(monthKeyParam) 
+        ? monthKeyParam 
+        : (availableMonths[0] || currentMonthKey);
+
+      // Get salespeople
+      const salespeople = await storage.getSalespeopleByLeaderboard(leaderboard.id);
+      
+      // Get sales for selected month
+      const sales = await storage.getSalesByLeaderboardAndMonth(leaderboard.id, selectedMonthKey);
+
+      // Calculate totals per salesperson
+      const salesTotals: Record<string, number> = {};
+      salespeople.forEach(sp => { salesTotals[sp.id] = 0; });
+      sales.forEach(sale => {
+        if (salesTotals[sale.salespersonId] !== undefined) {
+          salesTotals[sale.salespersonId] += sale.dealValueCents;
+        }
+      });
+
+      // Build ranked list
+      const ranked = salespeople.map(sp => ({
+        salesperson_id: sp.id,
+        name: sp.displayName,
+        total_cents: salesTotals[sp.id] || 0,
+      })).sort((a, b) => b.total_cents - a.total_cents);
+
+      // Top 3
+      const top3 = ranked.slice(0, 3);
+
+      // Company total
+      const companyTotalCents = ranked.reduce((sum, r) => sum + r.total_cents, 0);
+
+      // Format sales for manage tab
+      const formattedSales = sales.map(sale => {
+        const sp = salespeople.find(s => s.id === sale.salespersonId);
+        return {
+          id: sale.id,
+          prospect_name: sale.prospectName,
+          deal_value_cents: sale.dealValueCents,
+          salesperson_name: sp?.displayName || "Unknown",
+          created_at: sale.createdAt,
+        };
+      });
+
+      res.json({
+        leaderboard: { id: leaderboard.id, name: leaderboard.name, slug: leaderboard.slug },
+        available_months: availableMonths.length > 0 ? availableMonths : [currentMonthKey],
+        selected_month_key: selectedMonthKey,
+        totals: { company_total_cents: companyTotalCents },
+        top3,
+        ranked,
+        salespeople: salespeople.map(sp => ({ id: sp.id, display_name: sp.displayName, is_active: sp.isActive })),
+        sales: formattedSales,
+      });
+    } catch (error) {
+      console.error("Get leaderboard summary error:", error);
+      res.status(500).json({ error: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // Public: Create sale
+  app.post("/api/gamify/public/by-slug/:slug/sales", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const { prospect_name, deal_value_dollars, salesperson_id } = req.body;
+
+      const leaderboard = await storage.getGamifyLeaderboardBySlug(slug);
+      if (!leaderboard) {
+        return res.status(404).json({ error: "Leaderboard not found" });
+      }
+
+      // Validate inputs
+      if (!prospect_name?.trim()) {
+        return res.status(400).json({ error: "Prospect name is required" });
+      }
+      if (typeof deal_value_dollars !== "number" || deal_value_dollars < 0) {
+        return res.status(400).json({ error: "Valid deal value is required" });
+      }
+      if (deal_value_dollars > 1000000) {
+        return res.status(400).json({ error: "Deal value cannot exceed $1,000,000" });
+      }
+      if (!salesperson_id) {
+        return res.status(400).json({ error: "Salesperson is required" });
+      }
+
+      // Verify salesperson belongs to this leaderboard
+      const salespeople = await storage.getSalespeopleByLeaderboard(leaderboard.id);
+      if (!salespeople.find(sp => sp.id === salesperson_id)) {
+        return res.status(400).json({ error: "Invalid salesperson for this leaderboard" });
+      }
+
+      // Convert to cents
+      const dealValueCents = Math.round(deal_value_dollars * 100);
+      const monthKey = new Date().toISOString().slice(0, 7);
+
+      const sale = await storage.createSale({
+        leaderboardId: leaderboard.id,
+        salespersonId: salesperson_id,
+        prospectName: prospect_name.trim(),
+        dealValueCents,
+        monthKey,
+      });
+
+      res.status(201).json(sale);
+    } catch (error) {
+      console.error("Create sale error:", error);
+      res.status(500).json({ error: "Failed to create sale" });
+    }
+  });
+
+  // Public: Delete sale
+  app.delete("/api/gamify/public/sales/:id", async (req, res) => {
+    try {
+      await storage.deleteSale(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete sale" });
+    }
+  });
+
+  // Public: Create salesperson
+  app.post("/api/gamify/public/by-slug/:slug/salespeople", async (req, res) => {
+    try {
+      const { slug } = req.params;
+      const { display_name } = req.body;
+
+      const leaderboard = await storage.getGamifyLeaderboardBySlug(slug);
+      if (!leaderboard) {
+        return res.status(404).json({ error: "Leaderboard not found" });
+      }
+
+      if (!display_name?.trim()) {
+        return res.status(400).json({ error: "Display name is required" });
+      }
+
+      const salesperson = await storage.createSalesperson({
+        leaderboardId: leaderboard.id,
+        displayName: display_name.trim(),
+        isActive: true,
+      });
+
+      res.status(201).json(salesperson);
+    } catch (error) {
+      console.error("Create salesperson error:", error);
+      res.status(500).json({ error: "Failed to create salesperson" });
+    }
+  });
+
+  // Public: Delete salesperson (soft delete)
+  app.delete("/api/gamify/public/salespeople/:id", async (req, res) => {
+    try {
+      await storage.deleteSalesperson(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete salesperson" });
+    }
+  });
+
   return httpServer;
+}
+
+// Helper: slugify name
+function slugify(name: string): string {
+  return name
+    .toLowerCase()
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 }
 
 // Helper function for phone normalization

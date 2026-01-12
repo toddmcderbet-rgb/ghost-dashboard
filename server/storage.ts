@@ -10,6 +10,9 @@ import {
   externalIntegrations,
   appSettings,
   demoRequests,
+  gamifyLeaderboards,
+  gamifySalespeople,
+  gamifySales,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -19,6 +22,9 @@ import {
   type ClientSubmission,
   type ExternalIntegration,
   type DemoRequest,
+  type GamifyLeaderboard,
+  type GamifySalesperson,
+  type GamifySale,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -27,7 +33,10 @@ import {
   type InsertFormSubmission,
   type InsertClientSubmission,
   type InsertExternalIntegration,
-  type InsertDemoRequest
+  type InsertDemoRequest,
+  type InsertGamifyLeaderboard,
+  type InsertGamifySalesperson,
+  type InsertGamifySale
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -105,6 +114,20 @@ export interface IStorage {
   searchDemoRequests(query: string, page: number, pageSize: number): Promise<{ requests: DemoRequest[]; total: number }>;
   createDemoRequest(request: InsertDemoRequest): Promise<DemoRequest>;
   deleteDemoRequest(id: string): Promise<void>;
+
+  // Gamify operations
+  getAllGamifyLeaderboards(): Promise<GamifyLeaderboard[]>;
+  getGamifyLeaderboardById(id: string): Promise<GamifyLeaderboard | undefined>;
+  getGamifyLeaderboardBySlug(slug: string): Promise<GamifyLeaderboard | undefined>;
+  createGamifyLeaderboard(leaderboard: InsertGamifyLeaderboard): Promise<GamifyLeaderboard>;
+  deleteGamifyLeaderboard(id: string): Promise<void>;
+  getSalespeopleByLeaderboard(leaderboardId: string): Promise<GamifySalesperson[]>;
+  createSalesperson(salesperson: InsertGamifySalesperson): Promise<GamifySalesperson>;
+  deleteSalesperson(id: string): Promise<void>;
+  getSalesByLeaderboardAndMonth(leaderboardId: string, monthKey: string): Promise<GamifySale[]>;
+  getAvailableMonths(leaderboardId: string): Promise<string[]>;
+  createSale(sale: InsertGamifySale): Promise<GamifySale>;
+  deleteSale(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -518,6 +541,61 @@ export class DatabaseStorage implements IStorage {
 
   async deleteDemoRequest(id: string): Promise<void> {
     await db.delete(demoRequests).where(eq(demoRequests.id, id));
+  }
+
+  // Gamify operations
+  async getAllGamifyLeaderboards(): Promise<GamifyLeaderboard[]> {
+    return await db.select().from(gamifyLeaderboards).where(eq(gamifyLeaderboards.isActive, true)).orderBy(desc(gamifyLeaderboards.createdAt));
+  }
+
+  async getGamifyLeaderboardById(id: string): Promise<GamifyLeaderboard | undefined> {
+    const [leaderboard] = await db.select().from(gamifyLeaderboards).where(eq(gamifyLeaderboards.id, id));
+    return leaderboard || undefined;
+  }
+
+  async getGamifyLeaderboardBySlug(slug: string): Promise<GamifyLeaderboard | undefined> {
+    const [leaderboard] = await db.select().from(gamifyLeaderboards).where(and(eq(gamifyLeaderboards.slug, slug), eq(gamifyLeaderboards.isActive, true)));
+    return leaderboard || undefined;
+  }
+
+  async createGamifyLeaderboard(leaderboard: InsertGamifyLeaderboard): Promise<GamifyLeaderboard> {
+    const [newLeaderboard] = await db.insert(gamifyLeaderboards).values(leaderboard).returning();
+    return newLeaderboard;
+  }
+
+  async deleteGamifyLeaderboard(id: string): Promise<void> {
+    await db.update(gamifyLeaderboards).set({ isActive: false }).where(eq(gamifyLeaderboards.id, id));
+  }
+
+  async getSalespeopleByLeaderboard(leaderboardId: string): Promise<GamifySalesperson[]> {
+    return await db.select().from(gamifySalespeople).where(and(eq(gamifySalespeople.leaderboardId, leaderboardId), eq(gamifySalespeople.isActive, true))).orderBy(asc(gamifySalespeople.displayName));
+  }
+
+  async createSalesperson(salesperson: InsertGamifySalesperson): Promise<GamifySalesperson> {
+    const [newSalesperson] = await db.insert(gamifySalespeople).values(salesperson).returning();
+    return newSalesperson;
+  }
+
+  async deleteSalesperson(id: string): Promise<void> {
+    await db.update(gamifySalespeople).set({ isActive: false }).where(eq(gamifySalespeople.id, id));
+  }
+
+  async getSalesByLeaderboardAndMonth(leaderboardId: string, monthKey: string): Promise<GamifySale[]> {
+    return await db.select().from(gamifySales).where(and(eq(gamifySales.leaderboardId, leaderboardId), eq(gamifySales.monthKey, monthKey))).orderBy(desc(gamifySales.createdAt));
+  }
+
+  async getAvailableMonths(leaderboardId: string): Promise<string[]> {
+    const results = await db.selectDistinct({ monthKey: gamifySales.monthKey }).from(gamifySales).where(eq(gamifySales.leaderboardId, leaderboardId)).orderBy(desc(gamifySales.monthKey));
+    return results.map(r => r.monthKey);
+  }
+
+  async createSale(sale: InsertGamifySale): Promise<GamifySale> {
+    const [newSale] = await db.insert(gamifySales).values(sale).returning();
+    return newSale;
+  }
+
+  async deleteSale(id: string): Promise<void> {
+    await db.delete(gamifySales).where(eq(gamifySales.id, id));
   }
 }
 
