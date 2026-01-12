@@ -5,7 +5,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { 
   Table, 
@@ -25,11 +24,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, FileText, Trash2, Eye, Copy, Upload, Loader2, CheckCircle2, ExternalLink, Users, Clock, Link2 } from "lucide-react";
+import { Plus, FileText, Trash2, Eye, Copy, Upload, Loader2, CheckCircle2, Users, Clock, Pen, Calendar, Globe, Monitor, Link2, ExternalLink, User } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
-import { useDomain } from "@/hooks/use-domain";
 
 interface Proposal {
   id: string;
@@ -50,8 +48,15 @@ interface ProposalSubmission {
   signerName: string;
   signerDate: string;
   signedAt: string;
+  signatureImageStorageKey: string;
+  signaturePointsJson: string | null;
   ipAddress: string | null;
   userAgent: string | null;
+  referrer: string | null;
+  acceptLanguage: string | null;
+  signedPdfStorageKey: string | null;
+  pdfSha256AtSigning: string;
+  redirectUrlAtSigning: string;
 }
 
 async function getAllProposals(): Promise<Proposal[]> {
@@ -100,10 +105,11 @@ async function computeSha256(file: File): Promise<string> {
 
 export default function ProposalsAdmin() {
   const queryClient = useQueryClient();
-  const { publicFormDomain } = useDomain();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [proposalToDelete, setProposalToDelete] = useState<{ id: string; name: string } | null>(null);
   const [viewingSubmissions, setViewingSubmissions] = useState<string | null>(null);
+  const [viewingSignature, setViewingSignature] = useState<ProposalSubmission | null>(null);
+  const [currentProposalForSignature, setCurrentProposalForSignature] = useState<Proposal | null>(null);
   
   const [newProposal, setNewProposal] = useState({
     name: "",
@@ -229,15 +235,18 @@ export default function ProposalsAdmin() {
   };
 
   const getProposalUrl = (slug: string) => {
-    if (publicFormDomain) {
-      return `https://${publicFormDomain}/p/${slug}`;
-    }
     return `${window.location.origin}/p/${slug}`;
   };
 
   const copyLink = (slug: string) => {
     navigator.clipboard.writeText(getProposalUrl(slug));
     toast({ title: "Copied", description: "Proposal link copied to clipboard." });
+  };
+
+  const openSignatureModal = (submission: ProposalSubmission) => {
+    const proposal = proposals.find(p => p.id === viewingSubmissions);
+    setCurrentProposalForSignature(proposal || null);
+    setViewingSignature(submission);
   };
 
   return (
@@ -467,6 +476,7 @@ export default function ProposalsAdmin() {
                     <TableHead>Date Signed</TableHead>
                     <TableHead>IP Address</TableHead>
                     <TableHead>Signed At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -478,12 +488,192 @@ export default function ProposalsAdmin() {
                       <TableCell className="text-sm text-muted-foreground">
                         {format(new Date(sub.signedAt), "MMM d, yyyy h:mm a")}
                       </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openSignatureModal(sub)}
+                          data-testid={`button-view-signature-${sub.id}`}
+                        >
+                          <Eye className="w-4 h-4 mr-1" />
+                          View Signature
+                        </Button>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Signature Audit Modal */}
+      <Dialog open={!!viewingSignature} onOpenChange={(open) => !open && setViewingSignature(null)}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Signature Audit Details</DialogTitle>
+            <DialogDescription>Complete signature record and audit trail.</DialogDescription>
+          </DialogHeader>
+          {viewingSignature && (
+            <div className="space-y-6 py-4">
+              {/* PDF Preview */}
+              {currentProposalForSignature && (
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <FileText className="w-4 h-4" />
+                    Proposal PDF
+                  </Label>
+                  <div className="border rounded-lg overflow-hidden bg-muted">
+                    <div className="bg-muted/50 p-2 border-b flex items-center justify-between">
+                      <span className="text-sm font-medium">{currentProposalForSignature.pdfFilename}</span>
+                      <a
+                        href={currentProposalForSignature.pdfStorageKey}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-primary hover:underline flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        Open PDF
+                      </a>
+                    </div>
+                    <div className="aspect-[8.5/6] bg-white">
+                      <iframe
+                        src={`${currentProposalForSignature.pdfStorageKey}#toolbar=0&navpanes=0`}
+                        className="w-full h-full"
+                        title="Proposal PDF Preview"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Signature Image */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm font-medium">
+                  <Pen className="w-4 h-4" />
+                  Signature Image
+                </Label>
+                <div className="border rounded-lg p-4 bg-white">
+                  <img
+                    src={viewingSignature.signatureImageStorageKey}
+                    alt="Signature"
+                    className="max-h-32 mx-auto"
+                  />
+                </div>
+              </div>
+
+              {/* Signer Details */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <User className="w-4 h-4" />
+                    Signer Name
+                  </Label>
+                  <div className="bg-muted p-3 rounded-lg font-medium">
+                    {viewingSignature.signerName}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <Calendar className="w-4 h-4" />
+                    Date Entered
+                  </Label>
+                  <div className="bg-muted p-3 rounded-lg">
+                    {viewingSignature.signerDate}
+                  </div>
+                </div>
+              </div>
+
+              {/* Timestamp and IP */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <Clock className="w-4 h-4" />
+                    Signed At (Server Time)
+                  </Label>
+                  <div className="bg-muted p-3 rounded-lg text-sm">
+                    {format(new Date(viewingSignature.signedAt), "MMMM d, yyyy 'at' h:mm:ss a")}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <Globe className="w-4 h-4" />
+                    IP Address
+                  </Label>
+                  <div className="bg-muted p-3 rounded-lg font-mono text-sm">
+                    {viewingSignature.ipAddress || "Not captured"}
+                  </div>
+                </div>
+              </div>
+
+              {/* User Agent */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm font-medium">
+                  <Monitor className="w-4 h-4" />
+                  User Agent
+                </Label>
+                <div className="bg-muted p-3 rounded-lg text-xs font-mono break-all">
+                  {viewingSignature.userAgent || "Not captured"}
+                </div>
+              </div>
+
+              {/* Redirect URL */}
+              <div className="space-y-2">
+                <Label className="flex items-center gap-2 text-sm font-medium">
+                  <Link2 className="w-4 h-4" />
+                  Redirect URL (Payment Link)
+                </Label>
+                <div className="bg-muted p-3 rounded-lg text-sm break-all">
+                  <a
+                    href={viewingSignature.redirectUrlAtSigning}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary hover:underline"
+                  >
+                    {viewingSignature.redirectUrlAtSigning}
+                  </a>
+                </div>
+              </div>
+
+              {/* Additional Audit Data */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Referrer</Label>
+                  <div className="bg-muted p-3 rounded-lg text-sm break-all">
+                    {viewingSignature.referrer || "Not captured"}
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium">Accept-Language</Label>
+                  <div className="bg-muted p-3 rounded-lg text-sm">
+                    {viewingSignature.acceptLanguage || "Not captured"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Signed PDF Link */}
+              {viewingSignature.signedPdfStorageKey && (
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-2 text-sm font-medium">
+                    <FileText className="w-4 h-4" />
+                    Signed PDF
+                  </Label>
+                  <div className="bg-muted p-3 rounded-lg">
+                    <a
+                      href={viewingSignature.signedPdfStorageKey}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary hover:underline flex items-center gap-2"
+                    >
+                      <ExternalLink className="w-4 h-4" />
+                      Download Signed PDF
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
