@@ -1,0 +1,100 @@
+You are working inside the existing Ghost Leads app.
+
+Goal: Fix the PDF preview inside Signature Audit Details modal. Right now it shows “Loading PDF…” forever.
+
+IMPORTANT:
+
+Do NOT touch unrelated features.
+
+Only modify Proposal/Signature Audit PDF preview code + the proposal PDF serving endpoint if needed.
+
+1) Add logging so we can see the real error
+
+In the Signature Audit modal PDF viewer component:
+
+Wrap PDF.js load in try/catch
+
+Log errors to console:
+
+the fetch status code
+
+response headers (content-type)
+
+first 8 bytes of the returned file (as string)
+
+PDF.js error object
+
+Also show a user-friendly UI fallback:
+
+If PDF fails to render, show: “PDF preview failed. Click Open PDF.”
+
+2) Ensure PDF.js worker is configured correctly
+
+Fix PDF.js worker setup so it works in this build environment.
+
+Implement one of these stable approaches:
+Preferred: use pdfjs-dist worker entry import:
+
+import { GlobalWorkerOptions, getDocument } from "pdfjs-dist";
+
+set GlobalWorkerOptions.workerSrc using a locally served worker file.
+Create a route or static file for the worker, or bundle it correctly (depending on project build).
+The worker must load successfully (no 404 in Network).
+
+Do NOT rely on external CDN worker URLs.
+
+3) Change rendering strategy to “fetch bytes then render”
+
+Do NOT use getDocument({ url: "/api/..." }).
+
+Instead:
+
+const res = await fetch("/api/proposals/:proposalId/pdf")
+
+if not res.ok, throw error
+
+const buf = await res.arrayBuffer()
+
+confirm bytes start with %PDF- (log it)
+
+const pdf = await getDocument({ data: new Uint8Array(buf) }).promise
+
+Render pages into a scrollable container using canvas (PDF.js standard rendering)
+
+4) Fix backend endpoint to guarantee raw PDF bytes
+
+Check /api/proposals/:proposalId/pdf:
+
+Must return the raw PDF file bytes (not JSON, not a redirect, not HTML)
+
+Must set headers:
+
+Content-Type: application/pdf
+
+Content-Disposition: inline; filename="<original>.pdf"
+
+Ensure this endpoint is accessible to the logged-in admin who is viewing Signature Audit.
+
+If auth middleware is causing redirects or returning HTML, adjust only this endpoint so it returns:
+
+401 JSON if unauthorized
+
+404 JSON if not found
+
+Otherwise the PDF bytes
+
+5) Acceptance tests
+
+In Chrome, open Signature Audit modal:
+
+PDF renders in the modal (no infinite loading)
+
+Network tab:
+
+/api/proposals/:id/pdf returns 200 and application/pdf
+
+Worker loads:
+
+no 404 for pdf.worker files
+
+Deliver the fix with minimal code changes.
