@@ -96,6 +96,19 @@ async function getProposalSubmissions(proposalId: string): Promise<ProposalSubmi
   return res.json();
 }
 
+async function getAppBaseUrl(): Promise<string> {
+  try {
+    const res = await fetch("/api/proposals/config/base-url");
+    if (res.ok) {
+      const { baseUrl } = await res.json();
+      return baseUrl;
+    }
+  } catch (e) {
+    // fallback
+  }
+  return window.location.origin;
+}
+
 async function computeSha256(file: File): Promise<string> {
   const buffer = await file.arrayBuffer();
   const hashBuffer = await crypto.subtle.digest("SHA-256", buffer);
@@ -123,6 +136,12 @@ export default function ProposalsAdmin() {
   const { data: proposals = [], isLoading } = useQuery({
     queryKey: ["proposals"],
     queryFn: getAllProposals,
+  });
+
+  const { data: appBaseUrl = window.location.origin } = useQuery({
+    queryKey: ["appBaseUrl"],
+    queryFn: getAppBaseUrl,
+    staleTime: Infinity,
   });
 
   const { data: submissions = [] } = useQuery({
@@ -235,7 +254,7 @@ export default function ProposalsAdmin() {
   };
 
   const getProposalUrl = (slug: string) => {
-    return `${window.location.origin}/p/${slug}`;
+    return `${appBaseUrl}/p/${slug}`;
   };
 
   const copyLink = (slug: string) => {

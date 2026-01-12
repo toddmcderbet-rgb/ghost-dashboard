@@ -169,6 +169,7 @@ export default function ProposalPublic() {
       <div className="max-w-4xl mx-auto p-4 py-8">
         <div className="text-center mb-8">
           <img src={ghostLogo} alt="Ghost Leads" className="w-16 h-16 mx-auto mb-4 object-contain" />
+          <h1 className="text-2xl font-bold text-white mb-2" data-testid="text-proposal-name">{proposal.name}</h1>
           <p className="text-primary font-medium mb-1">We're excited to partner with you.</p>
           <p className="text-gray-400 text-sm">Please review the proposal and sign below.</p>
         </div>

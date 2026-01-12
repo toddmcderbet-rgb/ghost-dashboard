@@ -153,6 +153,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Jan 12, 2026**: Enhanced Send a Proposal module - dark theme public page with Ghost branding, fixed proposal link copying using PUBLIC_APP_URL env var, updated post-sign redirect message, added comprehensive signature audit modal in admin with PDF preview, signature image, signer details, timestamps, IP, user agent, redirect URL, and referrer
 - **Jan 12, 2026**: Added Send a Proposal module - isolated proposal system with PDF upload via Object Storage, signature capture with react-signature-canvas, signed PDF generation via pdf-lib (appends signature page), audit trail (IP, user agent, referrer), and configurable post-signing redirect
 - **Dec 31, 2025**: Added post-onboarding redirect URL setting with admin UI input field under Client Onboarding Form card, URL validation, and automatic redirect 3 seconds after successful submission
 - **Dec 31, 2025**: Enhanced signature collection in Step 2 with three inputs (full name, date picker, signature pad) and validation; green "Place Order" button in Step 3

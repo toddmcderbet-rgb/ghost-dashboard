@@ -1462,6 +1462,18 @@ export async function registerRoutes(
   // PROPOSALS MODULE (Isolated)
   // ============================================
 
+  // Config: Get app base URL for proposals
+  app.get("/api/proposals/config/base-url", (req, res) => {
+    const publicAppUrl = process.env.PUBLIC_APP_URL;
+    if (publicAppUrl) {
+      res.json({ baseUrl: publicAppUrl.replace(/\/$/, "") });
+    } else {
+      const protocol = req.headers["x-forwarded-proto"] || req.protocol || "https";
+      const host = req.headers["x-forwarded-host"] || req.headers.host || req.hostname;
+      res.json({ baseUrl: `${protocol}://${host}` });
+    }
+  });
+
   // Admin: List all proposals
   app.get("/api/proposals", async (_req, res) => {
     try {
