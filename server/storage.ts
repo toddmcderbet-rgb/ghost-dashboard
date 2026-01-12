@@ -127,6 +127,7 @@ export interface IStorage {
   getSalesByLeaderboardAndMonth(leaderboardId: string, monthKey: string): Promise<GamifySale[]>;
   getAvailableMonths(leaderboardId: string): Promise<string[]>;
   createSale(sale: InsertGamifySale): Promise<GamifySale>;
+  updateSale(id: string, updates: { prospectName?: string; dealValueCents?: number; salespersonId?: string }): Promise<GamifySale>;
   deleteSale(id: string): Promise<void>;
 }
 
@@ -592,6 +593,11 @@ export class DatabaseStorage implements IStorage {
   async createSale(sale: InsertGamifySale): Promise<GamifySale> {
     const [newSale] = await db.insert(gamifySales).values(sale).returning();
     return newSale;
+  }
+
+  async updateSale(id: string, updates: { prospectName?: string; dealValueCents?: number; salespersonId?: string }): Promise<GamifySale> {
+    const [updatedSale] = await db.update(gamifySales).set(updates).where(eq(gamifySales.id, id)).returning();
+    return updatedSale;
   }
 
   async deleteSale(id: string): Promise<void> {

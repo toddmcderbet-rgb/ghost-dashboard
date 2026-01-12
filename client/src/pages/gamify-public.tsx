@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useRoute } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,18 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Table,
   TableBody,
@@ -27,8 +38,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Settings, Plus, Trash2, Medal, Users, DollarSign, Loader2 } from "lucide-react";
+import { Trophy, Settings, Plus, Trash2, DollarSign, Loader2, TrendingUp, PieChart as PieChartIcon, Users, Pencil, Calendar } from "lucide-react";
 import { format } from "date-fns";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
+import confetti from "canvas-confetti";
 
 interface LeaderboardSummary {
   leaderboard: { id: string; name: string; slug: string };
@@ -38,8 +51,12 @@ interface LeaderboardSummary {
   top3: { salesperson_id: string; name: string; total_cents: number }[];
   ranked: { salesperson_id: string; name: string; total_cents: number }[];
   salespeople: { id: string; display_name: string; is_active: boolean }[];
-  sales: { id: string; prospect_name: string; deal_value_cents: number; salesperson_name: string; created_at: string }[];
+  sales: { id: string; prospect_name: string; deal_value_cents: number; salesperson_id: string; salesperson_name: string; created_at: string }[];
+  daily_totals: { date: string; total_cents: number }[];
+  pie_chart_data: { name: string; value: number; percentage: number }[];
 }
+
+const CHART_COLORS = ["#8b5cf6", "#06b6d4", "#22c55e", "#f59e0b", "#ef4444", "#ec4899", "#6366f1", "#14b8a6"];
 
 function formatCurrency(cents: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -47,6 +64,24 @@ function formatCurrency(cents: number): string {
     currency: "USD",
     minimumFractionDigits: 2,
   }).format(cents / 100);
+}
+
+function formatShortCurrency(cents: number): string {
+  const dollars = cents / 100;
+  if (dollars >= 1000000) return `$${(dollars / 1000000).toFixed(1)}M`;
+  if (dollars >= 1000) return `$${(dollars / 1000).toFixed(1)}K`;
+  return formatCurrency(cents);
+}
+
+function triggerConfetti() {
+  const duration = 3000;
+  const end = Date.now() + duration;
+  const colors = ["#8b5cf6", "#06b6d4", "#22c55e", "#f59e0b"];
+  (function frame() {
+    confetti({ particleCount: 4, angle: 60, spread: 55, origin: { x: 0 }, colors });
+    confetti({ particleCount: 4, angle: 120, spread: 55, origin: { x: 1 }, colors });
+    if (Date.now() < end) requestAnimationFrame(frame);
+  })();
 }
 
 export default function GamifyPublic() {
@@ -60,7 +95,16 @@ export default function GamifyPublic() {
   const [dealValue, setDealValue] = useState("");
   const [selectedSalesperson, setSelectedSalesperson] = useState("");
   const [newSalespersonName, setNewSalespersonName] = useState("");
-  const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [successModal, setSuccessModal] = useState<{ prospect: string; salesperson: string; value: string } | null>(null);
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingSale, setEditingSale] = useState<{ id: string; prospect_name: string; deal_value_cents: number; salesperson_id: string } | null>(null);
+  const [editProspectName, setEditProspectName] = useState("");
+  const [editDealValue, setEditDealValue] = useState("");
+  const [editSalesperson, setEditSalesperson] = useState("");
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deletingSaleId, setDeletingSaleId] = useState<string | null>(null);
 
   const monthKey = selectedMonth || new Date().toISOString().slice(0, 7);
 
@@ -75,7 +119,12 @@ export default function GamifyPublic() {
       return res.json() as Promise<LeaderboardSummary>;
     },
     enabled: !!slug,
+    refetchInterval: 30000,
   });
+
+  const invalidateData = () => {
+    queryClient.invalidateQueries({ queryKey: ["gamify-public", slug] });
+  };
 
   const createSaleMutation = useMutation({
     mutationFn: async (saleData: { prospect_name: string; deal_value_dollars: number; salesperson_id: string }) => {
@@ -90,13 +139,35 @@ export default function GamifyPublic() {
       }
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["gamify-public", slug] });
+    onSuccess: (_data, variables) => {
+      invalidateData();
+      const spName = data?.salespeople.find(sp => sp.id === variables.salesperson_id)?.display_name || "";
+      setSuccessModal({
+        prospect: variables.prospect_name,
+        salesperson: spName,
+        value: formatCurrency(variables.deal_value_dollars * 100),
+      });
+      triggerConfetti();
       setProspectName("");
       setDealValue("");
       setSelectedSalesperson("");
-      setSubmitSuccess(true);
-      setTimeout(() => setSubmitSuccess(false), 4000);
+    },
+  });
+
+  const updateSaleMutation = useMutation({
+    mutationFn: async ({ id, ...saleData }: { id: string; prospect_name: string; deal_value_dollars: number; salesperson_id: string }) => {
+      const res = await fetch(`/api/gamify/public/sales/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(saleData),
+      });
+      if (!res.ok) throw new Error("Failed to update sale");
+      return res.json();
+    },
+    onSuccess: () => {
+      invalidateData();
+      setEditModalOpen(false);
+      setEditingSale(null);
     },
   });
 
@@ -107,7 +178,11 @@ export default function GamifyPublic() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["gamify-public", slug] });
+      invalidateData();
+      setDeleteDialogOpen(false);
+      setDeletingSaleId(null);
+      setEditModalOpen(false);
+      setEditingSale(null);
     },
   });
 
@@ -122,7 +197,7 @@ export default function GamifyPublic() {
       return res.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["gamify-public", slug] });
+      invalidateData();
       setNewSalespersonName("");
     },
   });
@@ -133,9 +208,7 @@ export default function GamifyPublic() {
       if (!res.ok) throw new Error("Failed to delete salesperson");
       return res.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["gamify-public", slug] });
-    },
+    onSuccess: () => invalidateData(),
   });
 
   const handleSubmitSale = () => {
@@ -154,10 +227,51 @@ export default function GamifyPublic() {
     }
   };
 
+  const openEditModal = (sale: typeof editingSale) => {
+    if (!sale) return;
+    setEditingSale(sale);
+    setEditProspectName(sale.prospect_name);
+    setEditDealValue(String(sale.deal_value_cents / 100));
+    setEditSalesperson(sale.salesperson_id);
+    setEditModalOpen(true);
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingSale) return;
+    const value = parseFloat(editDealValue);
+    if (!editProspectName.trim() || isNaN(value) || value <= 0 || !editSalesperson) return;
+    updateSaleMutation.mutate({
+      id: editingSale.id,
+      prospect_name: editProspectName.trim(),
+      deal_value_dollars: value,
+      salesperson_id: editSalesperson,
+    });
+  };
+
+  const handleDeleteClick = (saleId: string) => {
+    setDeletingSaleId(saleId);
+    setDeleteDialogOpen(true);
+  };
+
+  const confirmDelete = () => {
+    if (deletingSaleId) {
+      deleteSaleMutation.mutate(deletingSaleId);
+    }
+  };
+
+  const chartData = useMemo(() => {
+    if (!data?.daily_totals) return [];
+    return data.daily_totals.map(d => ({
+      date: format(new Date(d.date), "MMM d"),
+      day: format(new Date(d.date), "d"),
+      value: d.total_cents / 100,
+    }));
+  }, [data?.daily_totals]);
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-neutral-950 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-yellow-500" />
+        <Loader2 className="w-10 h-10 animate-spin text-violet-500" />
       </div>
     );
   }
@@ -166,9 +280,9 @@ export default function GamifyPublic() {
     return (
       <div className="min-h-screen bg-neutral-950 flex items-center justify-center text-white">
         <div className="text-center">
-          <Trophy className="w-16 h-16 text-yellow-500/50 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold">Leaderboard not found</h1>
-          <p className="text-muted-foreground mt-2">This leaderboard may have been deleted or doesn't exist.</p>
+          <Trophy className="w-20 h-20 text-violet-500/40 mx-auto mb-6" />
+          <h1 className="text-3xl font-bold">Leaderboard not found</h1>
+          <p className="text-neutral-400 mt-3">This leaderboard may have been deleted or doesn't exist.</p>
         </div>
       </div>
     );
@@ -182,21 +296,24 @@ export default function GamifyPublic() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-white">
-      <header className="border-b border-neutral-800 px-4 py-4">
-        <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Trophy className="w-8 h-8 text-yellow-500" />
+      <header className="sticky top-0 z-50 backdrop-blur-xl bg-neutral-950/80 border-b border-neutral-800/50">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center">
+              <Trophy className="w-6 h-6 text-white" />
+            </div>
             <div>
-              <h1 className="text-xl font-bold">{data.leaderboard.name}</h1>
-              <p className="text-xs text-muted-foreground">Sales Leaderboard</p>
+              <h1 className="text-xl font-bold tracking-tight">{data.leaderboard.name}</h1>
+              <p className="text-sm text-neutral-400">Sales Leaderboard</p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-4">
             <Select value={selectedMonth || data.selected_month_key} onValueChange={setSelectedMonth}>
-              <SelectTrigger className="w-44 bg-neutral-900 border-neutral-700" data-testid="select-month">
+              <SelectTrigger className="w-48 bg-neutral-900/50 border-neutral-700/50 hover:bg-neutral-800/50 transition-colors" data-testid="select-month">
+                <Calendar className="w-4 h-4 mr-2 text-neutral-400" />
                 <SelectValue>{monthLabel(selectedMonth || data.selected_month_key)}</SelectValue>
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="bg-neutral-900 border-neutral-700">
                 {data.available_months.map((m) => (
                   <SelectItem key={m} value={m}>{monthLabel(m)}</SelectItem>
                 ))}
@@ -206,7 +323,7 @@ export default function GamifyPublic() {
               variant="ghost"
               size="icon"
               onClick={() => setSettingsOpen(true)}
-              className="text-muted-foreground hover:text-white"
+              className="text-neutral-400 hover:text-white hover:bg-neutral-800/50"
               data-testid="button-settings"
             >
               <Settings className="w-5 h-5" />
@@ -215,71 +332,161 @@ export default function GamifyPublic() {
         </div>
       </header>
 
-      <main className="max-w-4xl mx-auto px-4 py-8 space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <main className="max-w-7xl mx-auto px-6 py-8 space-y-8">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           {[0, 1, 2].map((idx) => {
             const entry = data.top3[idx];
             const medals = ["🥇", "🥈", "🥉"];
-            const bgColors = [
-              "bg-gradient-to-br from-yellow-500/20 to-yellow-600/10 border-yellow-500/30",
-              "bg-gradient-to-br from-gray-400/20 to-gray-500/10 border-gray-400/30",
-              "bg-gradient-to-br from-orange-600/20 to-orange-700/10 border-orange-600/30",
+            const gradients = [
+              "from-amber-500/20 via-yellow-500/10 to-transparent border-amber-500/30",
+              "from-slate-400/20 via-gray-500/10 to-transparent border-slate-400/30",
+              "from-orange-600/20 via-amber-600/10 to-transparent border-orange-600/30",
             ];
+            const glows = ["shadow-amber-500/10", "shadow-slate-400/10", "shadow-orange-500/10"];
             return (
-              <Card key={idx} className={`${bgColors[idx]} border`}>
-                <CardContent className="pt-6 text-center">
-                  <div className="text-4xl mb-2">{medals[idx]}</div>
-                  <div className="text-lg font-bold">{entry?.name || "—"}</div>
-                  <div className="text-2xl font-mono text-green-400 mt-2">
+              <Card key={idx} className={`bg-gradient-to-br ${gradients[idx]} border backdrop-blur-sm shadow-lg ${glows[idx]}`}>
+                <CardContent className="pt-6 pb-5 text-center">
+                  <div className="text-5xl mb-3">{medals[idx]}</div>
+                  <div className="text-lg font-semibold text-white/90 truncate px-2">{entry?.name || "—"}</div>
+                  <div className="text-2xl font-mono font-bold text-emerald-400 mt-2">
                     {entry ? formatCurrency(entry.total_cents) : "$0.00"}
                   </div>
                 </CardContent>
               </Card>
             );
           })}
+
+          <Card className="bg-gradient-to-br from-emerald-500/10 to-transparent border border-emerald-500/20 backdrop-blur-sm">
+            <CardContent className="pt-6 pb-5 text-center">
+              <div className="w-12 h-12 rounded-full bg-emerald-500/20 flex items-center justify-center mx-auto mb-3">
+                <DollarSign className="w-6 h-6 text-emerald-400" />
+              </div>
+              <div className="text-sm font-medium text-neutral-400 uppercase tracking-wide">Company Total</div>
+              <div className="text-3xl font-mono font-bold text-emerald-400 mt-1">
+                {formatCurrency(data.totals.company_total_cents)}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
-        <Card className="bg-neutral-900 border-neutral-800">
-          <CardContent className="pt-6">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <DollarSign className="w-5 h-5 text-green-500" />
-                <span className="font-semibold">Company Total</span>
-              </div>
-              <span className="text-2xl font-mono text-green-400">
-                {formatCurrency(data.totals.company_total_cents)}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <Card className="lg:col-span-2 bg-neutral-900/50 border-neutral-800/50 backdrop-blur-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-lg font-semibold">
+                <TrendingUp className="w-5 h-5 text-violet-400" />
+                Sales Volume Over Time
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {chartData.every(d => d.value === 0) ? (
+                <div className="h-64 flex items-center justify-center text-neutral-500">
+                  No sales data this month
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorVolume" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.4} />
+                        <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#333" />
+                    <XAxis dataKey="day" tick={{ fill: "#888", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "#444" }} />
+                    <YAxis tick={{ fill: "#888", fontSize: 12 }} tickLine={false} axisLine={{ stroke: "#444" }} tickFormatter={(v) => `$${v >= 1000 ? `${v/1000}k` : v}`} />
+                    <Tooltip
+                      contentStyle={{ backgroundColor: "#1a1a1a", border: "1px solid #333", borderRadius: "8px" }}
+                      labelStyle={{ color: "#888" }}
+                      formatter={(value: number) => [formatCurrency(value * 100), "Volume"]}
+                      labelFormatter={(label, payload) => payload[0]?.payload?.date || label}
+                    />
+                    <Area type="monotone" dataKey="value" stroke="#8b5cf6" strokeWidth={2} fillOpacity={1} fill="url(#colorVolume)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
 
-        <Card className="bg-neutral-900 border-neutral-800">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 mb-4">
-              <Users className="w-5 h-5 text-blue-500" />
-              <span className="font-semibold">Full Rankings</span>
-            </div>
+          <Card className="bg-neutral-900/50 border-neutral-800/50 backdrop-blur-sm">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-lg font-semibold">
+                <PieChartIcon className="w-5 h-5 text-cyan-400" />
+                Sales Share
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {data.pie_chart_data.length === 0 ? (
+                <div className="h-64 flex items-center justify-center text-neutral-500">
+                  No sales data this month
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height={260}>
+                  <PieChart>
+                    <Pie
+                      data={data.pie_chart_data}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={50}
+                      outerRadius={80}
+                      paddingAngle={2}
+                      dataKey="value"
+                      label={({ name, percentage }) => `${percentage}%`}
+                      labelLine={false}
+                    >
+                      {data.pie_chart_data.map((_, idx) => (
+                        <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={{ backgroundColor: "#1a1a1a", border: "1px solid #333", borderRadius: "8px" }}
+                      formatter={(value: number) => formatCurrency(value)}
+                    />
+                    <Legend
+                      layout="vertical"
+                      align="right"
+                      verticalAlign="middle"
+                      iconType="circle"
+                      iconSize={8}
+                      formatter={(value, entry: any) => (
+                        <span className="text-sm text-neutral-300">{value}</span>
+                      )}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <Card className="bg-neutral-900/50 border-neutral-800/50 backdrop-blur-sm">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-lg font-semibold">
+              <Users className="w-5 h-5 text-blue-400" />
+              Full Rankings
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
             <Table>
               <TableHeader>
-                <TableRow className="border-neutral-700">
-                  <TableHead className="w-12">#</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead className="text-right">Total Closed</TableHead>
+                <TableRow className="border-neutral-800 hover:bg-transparent">
+                  <TableHead className="w-16 text-neutral-400">#</TableHead>
+                  <TableHead className="text-neutral-400">Name</TableHead>
+                  <TableHead className="text-right text-neutral-400">Total Closed</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.ranked.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center py-8 text-muted-foreground">
+                    <TableCell colSpan={3} className="text-center py-10 text-neutral-500">
                       No salespeople yet. Add some in settings!
                     </TableCell>
                   </TableRow>
                 ) : (
                   data.ranked.map((entry, idx) => (
-                    <TableRow key={entry.salesperson_id} className="border-neutral-700" data-testid={`row-ranked-${entry.salesperson_id}`}>
-                      <TableCell className="font-mono text-muted-foreground">{idx + 1}</TableCell>
+                    <TableRow key={entry.salesperson_id} className="border-neutral-800/50 hover:bg-neutral-800/30" data-testid={`row-ranked-${entry.salesperson_id}`}>
+                      <TableCell className="font-mono text-neutral-500">{idx + 1}</TableCell>
                       <TableCell className="font-medium">{entry.name}</TableCell>
-                      <TableCell className="text-right font-mono text-green-400">
+                      <TableCell className="text-right font-mono text-emerald-400 font-semibold">
                         {formatCurrency(entry.total_cents)}
                       </TableCell>
                     </TableRow>
@@ -290,56 +497,206 @@ export default function GamifyPublic() {
           </CardContent>
         </Card>
 
-        <Card className="bg-neutral-900 border-neutral-800">
-          <CardContent className="pt-6">
-            <h3 className="font-semibold mb-4">Submit a Sale</h3>
-            {submitSuccess ? (
-              <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-4 text-green-400 text-center">
-                Submitted! We'll be in touch shortly if needed.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <Input
-                  placeholder="Prospect Name"
-                  value={prospectName}
-                  onChange={(e) => setProspectName(e.target.value)}
-                  className="bg-neutral-800 border-neutral-700"
-                  data-testid="input-prospect-name"
-                />
-                <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  max="1000000"
-                  placeholder="Deal Value ($)"
-                  value={dealValue}
-                  onChange={(e) => setDealValue(e.target.value)}
-                  className="bg-neutral-800 border-neutral-700"
-                  data-testid="input-deal-value"
-                />
-                <Select value={selectedSalesperson} onValueChange={setSelectedSalesperson}>
-                  <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-salesperson">
-                    <SelectValue placeholder="Select Salesperson" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {data.salespeople.map((sp) => (
-                      <SelectItem key={sp.id} value={sp.id}>{sp.display_name}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button
-                  onClick={handleSubmitSale}
-                  disabled={!prospectName.trim() || !dealValue || !selectedSalesperson || createSaleMutation.isPending}
-                  className="w-full bg-green-600 hover:bg-green-700"
-                  data-testid="button-submit-sale"
-                >
-                  {createSaleMutation.isPending ? "Submitting..." : "Submit Sale"}
-                </Button>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <Card className="bg-neutral-900/50 border-neutral-800/50 backdrop-blur-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg font-semibold">Submit a Sale</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Input
+                placeholder="Prospect Name"
+                value={prospectName}
+                onChange={(e) => setProspectName(e.target.value)}
+                className="bg-neutral-800/50 border-neutral-700/50 h-12 focus:border-violet-500 transition-colors"
+                data-testid="input-prospect-name"
+              />
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                max="1000000"
+                placeholder="Deal Value ($)"
+                value={dealValue}
+                onChange={(e) => setDealValue(e.target.value)}
+                className="bg-neutral-800/50 border-neutral-700/50 h-12 focus:border-violet-500 transition-colors"
+                data-testid="input-deal-value"
+              />
+              <Select value={selectedSalesperson} onValueChange={setSelectedSalesperson}>
+                <SelectTrigger className="bg-neutral-800/50 border-neutral-700/50 h-12" data-testid="select-salesperson">
+                  <SelectValue placeholder="Select Salesperson" />
+                </SelectTrigger>
+                <SelectContent className="bg-neutral-900 border-neutral-700">
+                  {data.salespeople.map((sp) => (
+                    <SelectItem key={sp.id} value={sp.id}>{sp.display_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                onClick={handleSubmitSale}
+                disabled={!prospectName.trim() || !dealValue || !selectedSalesperson || createSaleMutation.isPending}
+                className="w-full h-12 bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 font-semibold text-base shadow-lg shadow-emerald-500/20"
+                data-testid="button-submit-sale"
+              >
+                {createSaleMutation.isPending ? "Submitting..." : "Submit Sale"}
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-neutral-900/50 border-neutral-800/50 backdrop-blur-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg font-semibold">Recent Closes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {data.sales.length === 0 ? (
+                <div className="text-center py-10 text-neutral-500">No closes this month</div>
+              ) : (
+                <div className="max-h-80 overflow-y-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="border-neutral-800 hover:bg-transparent">
+                        <TableHead className="text-neutral-400">Prospect</TableHead>
+                        <TableHead className="text-neutral-400">Rep</TableHead>
+                        <TableHead className="text-right text-neutral-400">Value</TableHead>
+                        <TableHead className="w-12"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.sales.slice(0, 10).map((sale) => (
+                        <TableRow key={sale.id} className="border-neutral-800/50 hover:bg-neutral-800/30">
+                          <TableCell className="font-medium truncate max-w-[120px]">{sale.prospect_name}</TableCell>
+                          <TableCell className="text-neutral-400 truncate max-w-[100px]">{sale.salesperson_name}</TableCell>
+                          <TableCell className="text-right font-mono text-emerald-400">{formatShortCurrency(sale.deal_value_cents)}</TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-neutral-400 hover:text-white"
+                              onClick={() => openEditModal(sale)}
+                              data-testid={`button-edit-sale-${sale.id}`}
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </main>
+
+      <Dialog open={successModal !== null} onOpenChange={() => setSuccessModal(null)}>
+        <DialogContent className="bg-neutral-900 border-neutral-700 text-center max-w-md">
+          <div className="py-4">
+            <div className="text-6xl mb-4">🎉</div>
+            <h2 className="text-2xl font-bold text-white mb-2">Congratulations!</h2>
+            <p className="text-neutral-400 mb-6">You submitted a prospect!</p>
+            {successModal && (
+              <div className="bg-neutral-800/50 rounded-lg p-4 text-left space-y-2">
+                <div className="flex justify-between">
+                  <span className="text-neutral-400">Prospect:</span>
+                  <span className="font-medium">{successModal.prospect}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-neutral-400">Salesperson:</span>
+                  <span className="font-medium">{successModal.salesperson}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-neutral-400">Deal Value:</span>
+                  <span className="font-mono font-semibold text-emerald-400">{successModal.value}</span>
+                </div>
               </div>
             )}
-          </CardContent>
-        </Card>
-      </main>
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setSuccessModal(null)} className="w-full">Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+        <DialogContent className="bg-neutral-900 border-neutral-700 max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Close</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div>
+              <label className="text-sm text-neutral-400 mb-1 block">Prospect Name</label>
+              <Input
+                value={editProspectName}
+                onChange={(e) => setEditProspectName(e.target.value)}
+                className="bg-neutral-800 border-neutral-700"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-neutral-400 mb-1 block">Deal Value ($)</label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={editDealValue}
+                onChange={(e) => setEditDealValue(e.target.value)}
+                className="bg-neutral-800 border-neutral-700"
+              />
+            </div>
+            <div>
+              <label className="text-sm text-neutral-400 mb-1 block">Salesperson</label>
+              <Select value={editSalesperson} onValueChange={setEditSalesperson}>
+                <SelectTrigger className="bg-neutral-800 border-neutral-700">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="bg-neutral-900 border-neutral-700">
+                  {data.salespeople.map((sp) => (
+                    <SelectItem key={sp.id} value={sp.id}>{sp.display_name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter className="flex-col sm:flex-row gap-2">
+            <Button
+              variant="destructive"
+              onClick={() => editingSale && handleDeleteClick(editingSale.id)}
+              className="sm:mr-auto"
+            >
+              <Trash2 className="w-4 h-4 mr-2" />
+              Delete
+            </Button>
+            <Button variant="outline" onClick={() => setEditModalOpen(false)}>Cancel</Button>
+            <Button
+              onClick={handleSaveEdit}
+              disabled={updateSaleMutation.isPending}
+              className="bg-violet-600 hover:bg-violet-700"
+            >
+              {updateSaleMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent className="bg-neutral-900 border-neutral-700">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Close</AlertDialogTitle>
+            <AlertDialogDescription className="text-neutral-400">
+              Are you sure you want to delete this close? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="bg-neutral-800 border-neutral-700 hover:bg-neutral-700">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              className="bg-red-600 hover:bg-red-700"
+              disabled={deleteSaleMutation.isPending}
+            >
+              {deleteSaleMutation.isPending ? "Deleting..." : "Delete"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent className="max-w-lg bg-neutral-900 border-neutral-700">
@@ -352,7 +709,7 @@ export default function GamifyPublic() {
           <Tabs defaultValue="salespeople">
             <TabsList className="grid w-full grid-cols-2 bg-neutral-800">
               <TabsTrigger value="salespeople">Salespeople</TabsTrigger>
-              <TabsTrigger value="sales">Sales</TabsTrigger>
+              <TabsTrigger value="closes">All Closes</TabsTrigger>
             </TabsList>
             <TabsContent value="salespeople" className="space-y-4 mt-4">
               <div className="flex gap-2">
@@ -373,16 +730,16 @@ export default function GamifyPublic() {
               </div>
               <div className="space-y-2 max-h-60 overflow-y-auto">
                 {data.salespeople.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-4">No salespeople yet.</p>
+                  <p className="text-center text-neutral-500 py-4">No salespeople yet.</p>
                 ) : (
                   data.salespeople.map((sp) => (
-                    <div key={sp.id} className="flex items-center justify-between py-2 px-3 bg-neutral-800 rounded-lg">
+                    <div key={sp.id} className="flex items-center justify-between py-2 px-3 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
                       <span>{sp.display_name}</span>
                       <Button
                         variant="ghost"
                         size="sm"
                         onClick={() => deleteSalespersonMutation.mutate(sp.id)}
-                        className="text-destructive hover:text-destructive"
+                        className="text-red-400 hover:text-red-300 hover:bg-red-500/10"
                         data-testid={`button-delete-salesperson-${sp.id}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -392,28 +749,38 @@ export default function GamifyPublic() {
                 )}
               </div>
             </TabsContent>
-            <TabsContent value="sales" className="mt-4">
-              <div className="space-y-2 max-h-80 overflow-y-auto">
+            <TabsContent value="closes" className="mt-4">
+              <div className="max-h-80 overflow-y-auto space-y-2">
                 {data.sales.length === 0 ? (
-                  <p className="text-center text-muted-foreground py-4">No sales this month.</p>
+                  <p className="text-center text-neutral-500 py-4">No closes this month.</p>
                 ) : (
                   data.sales.map((sale) => (
-                    <div key={sale.id} className="flex items-center justify-between py-2 px-3 bg-neutral-800 rounded-lg">
+                    <div key={sale.id} className="flex items-center justify-between py-2 px-3 bg-neutral-800/50 rounded-lg border border-neutral-700/50">
                       <div className="flex-1 min-w-0">
                         <div className="font-medium truncate">{sale.prospect_name}</div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="text-xs text-neutral-400">
                           {sale.salesperson_name} · {formatCurrency(sale.deal_value_cents)}
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => deleteSaleMutation.mutate(sale.id)}
-                        className="text-destructive hover:text-destructive ml-2"
-                        data-testid={`button-delete-sale-${sale.id}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <div className="flex items-center gap-1 ml-2">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openEditModal(sale)}
+                          className="text-neutral-400 hover:text-white h-8 w-8 p-0"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => handleDeleteClick(sale.id)}
+                          className="text-red-400 hover:text-red-300 hover:bg-red-500/10 h-8 w-8 p-0"
+                          data-testid={`button-delete-sale-${sale.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))
                 )}

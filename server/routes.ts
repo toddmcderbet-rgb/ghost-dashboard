@@ -1271,17 +1271,43 @@ export async function registerRoutes(
       // Company total
       const companyTotalCents = ranked.reduce((sum, r) => sum + r.total_cents, 0);
 
-      // Format sales for manage tab
+      // Format sales for closes table
       const formattedSales = sales.map(sale => {
         const sp = salespeople.find(s => s.id === sale.salespersonId);
         return {
           id: sale.id,
           prospect_name: sale.prospectName,
           deal_value_cents: sale.dealValueCents,
+          salesperson_id: sale.salespersonId,
           salesperson_name: sp?.displayName || "Unknown",
           created_at: sale.createdAt,
         };
       });
+
+      // Calculate daily totals for chart
+      const [year, month] = selectedMonthKey.split("-").map(Number);
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const dailyTotals: { date: string; total_cents: number }[] = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${selectedMonthKey}-${String(d).padStart(2, "0")}`;
+        dailyTotals.push({ date: dateStr, total_cents: 0 });
+      }
+      sales.forEach(sale => {
+        const saleDate = new Date(sale.createdAt).toISOString().slice(0, 10);
+        const dayEntry = dailyTotals.find(dt => dt.date === saleDate);
+        if (dayEntry) {
+          dayEntry.total_cents += sale.dealValueCents;
+        }
+      });
+
+      // Calculate pie chart data (sales share by salesperson)
+      const pieChartData = ranked
+        .filter(r => r.total_cents > 0)
+        .map(r => ({
+          name: r.name,
+          value: r.total_cents,
+          percentage: companyTotalCents > 0 ? Math.round((r.total_cents / companyTotalCents) * 100) : 0,
+        }));
 
       res.json({
         leaderboard: { id: leaderboard.id, name: leaderboard.name, slug: leaderboard.slug },
@@ -1292,6 +1318,8 @@ export async function registerRoutes(
         ranked,
         salespeople: salespeople.map(sp => ({ id: sp.id, display_name: sp.displayName, is_active: sp.isActive })),
         sales: formattedSales,
+        daily_totals: dailyTotals,
+        pie_chart_data: pieChartData,
       });
     } catch (error) {
       console.error("Get leaderboard summary error:", error);
@@ -1346,6 +1374,37 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Create sale error:", error);
       res.status(500).json({ error: "Failed to create sale" });
+    }
+  });
+
+  // Public: Update sale
+  app.patch("/api/gamify/public/sales/:id", async (req, res) => {
+    try {
+      const { prospect_name, deal_value_dollars, salesperson_id } = req.body;
+      
+      // Validate inputs
+      if (prospect_name !== undefined && !prospect_name?.trim()) {
+        return res.status(400).json({ error: "Prospect name cannot be empty" });
+      }
+      if (deal_value_dollars !== undefined) {
+        if (typeof deal_value_dollars !== "number" || deal_value_dollars < 0) {
+          return res.status(400).json({ error: "Valid deal value is required" });
+        }
+        if (deal_value_dollars > 1000000) {
+          return res.status(400).json({ error: "Deal value cannot exceed $1,000,000" });
+        }
+      }
+
+      const updates: { prospectName?: string; dealValueCents?: number; salespersonId?: string } = {};
+      if (prospect_name !== undefined) updates.prospectName = prospect_name.trim();
+      if (deal_value_dollars !== undefined) updates.dealValueCents = Math.round(deal_value_dollars * 100);
+      if (salesperson_id !== undefined) updates.salespersonId = salesperson_id;
+
+      const sale = await storage.updateSale(req.params.id, updates);
+      res.json(sale);
+    } catch (error) {
+      console.error("Update sale error:", error);
+      res.status(500).json({ error: "Failed to update sale" });
     }
   });
 

@@ -1,0 +1,146 @@
+You are working inside an existing application called Ghost Leads.
+
+CONTEXT:
+We ALREADY built the first working version of the Gamify public leaderboard (it’s functional).
+This new task is NOT to rebuild it — it is to:
+1) Make the UI cleaner/premium (inspired by the provided dashboard reference image),
+2) Add additional UX touches + new visualizations,
+3) Ensure everything updates live/accurately on the public dashboard.
+
+IMPORTANT CONSTRAINTS:
+- Do NOT modify, refactor, or interfere with any existing NON-Gamify features, routes, tables, or logic.
+- Only make changes inside the Gamify module + its public UI routes/components/APIs as needed.
+- The public link is considered private/securely shared. NO PIN, NO auth gate, no extra security flows.
+- Timezone/month boundary: use SERVER TIMEZONE (do not add timezone configuration).
+
+========================================================
+WHAT MUST WORK (CURRENTLY FUNCTIONAL)
+========================================================
+- Public URL: /g/{slug}
+- Month dropdown (YYYY Month)
+- Top 3 cards
+- Company total
+- Rankings table
+- Submit sale form
+- Settings gear to manage salespeople (add/delete)
+- Closes list/table (or equivalent)
+- Ability to edit/delete closes from the public dashboard (with confirm modal)
+- All updates should reflect live after actions
+
+Your job is to KEEP ALL THAT FUNCTIONALITY but improve the UI and add features below.
+
+========================================================
+DESIGN DIRECTION (VERY IMPORTANT)
+========================================================
+Take strong UI inspiration from the provided dashboard reference image (modern premium admin dashboard):
+- stronger spacing + hierarchy
+- better card styling
+- subtle borders
+- nicer typography
+- consistent icon usage
+- modern charts that match the dashboard look
+- keep it dark-mode premium
+
+Do NOT change the core information architecture unless needed.
+Do NOT remove existing features.
+Improve layout, polish, and clarity.
+
+========================================================
+NEW / UPDATED FEATURES TO ADD
+========================================================
+
+(1) Sales Volume Over Time (Chart)
+Add a chart that shows TOTAL sales volume per day across the selected month.
+- X-axis = days in month
+- Y-axis = $ volume
+- Fill missing days with $0.00
+- Should update live immediately after create/edit/delete close
+
+(2) "Fire chart" clarification → PIE CHART
+Replace the "fire chart" idea with a PIE CHART:
+- Title: "Sales Share"
+- Shows total sales volume for the selected month divided by salesperson volume (proportional slices).
+- Legend with salesperson names + $ totals + % of total.
+- If total = 0, show an empty state gracefully.
+- Make it match the premium dashboard aesthetic.
+
+(3) Better Closes Table (Under Submit a Sale)
+Under “Submit a Sale”, add a closes table formatted like the leads tables elsewhere in Ghost Leads:
+Columns:
+- Prospect Name
+- Salesperson
+- Deal Value ($X,XXX.XX)
+- Date/Time
+- Actions: Edit button
+
+Edit flow:
+- Clicking Edit opens a modal with editable fields:
+  - prospect_name
+  - deal_value
+  - salesperson
+  - closed_at (optional, if this exists in the model)
+- In the edit modal, include a Delete close button.
+- Delete should show “Are you sure?” confirmation modal.
+- After edit/delete: UI must update live and the user sees the new totals immediately.
+
+(4) Confetti Success Moment on Submit
+When a user submits a sale successfully:
+- Trigger a confetti animation (client-side).
+- Show a success toast/modal:
+  “Congratulations — you submitted a prospect!”
+- Show the details they submitted (prospect name, salesperson, deal value).
+- Then refresh the dashboard data (rankings, top 3, totals, charts, closes table).
+
+(5) Live updates everywhere
+Whenever any of these happen:
+- add close
+- edit close
+- delete close
+- add salesperson
+- delete salesperson
+The following must update immediately without requiring a manual refresh:
+- top 3 cards
+- company total
+- rankings table
+- sales over time chart
+- pie chart
+- closes table
+
+Implementation note:
+Use the existing fetch pattern in the app (SWR/React Query/manual fetch) WITHOUT refactoring global architecture.
+If Gamify already has a summary endpoint, re-use it and expand it if needed.
+
+========================================================
+BACKEND / API NOTES (MINIMAL CHANGES)
+========================================================
+Keep existing Gamify endpoints and schema.
+Only add/adjust fields returned as needed to support:
+- daily totals series for the selected month
+- pie chart breakdown by salesperson
+- closes list for selected month (with IDs for edit/delete)
+
+Rules:
+- deal value stored as cents or numeric; display formatted USD with decimals.
+- month_key logic remains YYYY-MM derived from closed_at.
+- month dropdown options come from distinct month_key values.
+- server timezone controls “current month”.
+
+========================================================
+EDGE CASES
+========================================================
+- If fewer than 3 salespeople have volume, top-3 cards should still render cleanly.
+- If no closes exist this month, show charts in an empty state.
+- If salesperson is deleted but has closes, follow the existing safest behavior currently implemented (do not break data integrity).
+
+========================================================
+DELIVERABLE
+========================================================
+Return the code changes that:
+- Improve Gamify’s public UI design (premium dashboard style),
+- Add the Sales Volume Over Time chart,
+- Add the Sales Share PIE chart,
+- Add closes table with edit + delete flow,
+- Add confetti + success confirmation on submit,
+- Ensure live updates across all sections.
+
+DO NOT touch any other parts of Ghost Leads.
