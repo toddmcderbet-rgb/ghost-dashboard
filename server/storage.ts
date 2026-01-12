@@ -13,6 +13,8 @@ import {
   gamifyLeaderboards,
   gamifySalespeople,
   gamifySales,
+  proposals,
+  proposalSubmissions,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -25,6 +27,8 @@ import {
   type GamifyLeaderboard,
   type GamifySalesperson,
   type GamifySale,
+  type Proposal,
+  type ProposalSubmission,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -36,7 +40,9 @@ import {
   type InsertDemoRequest,
   type InsertGamifyLeaderboard,
   type InsertGamifySalesperson,
-  type InsertGamifySale
+  type InsertGamifySale,
+  type InsertProposal,
+  type InsertProposalSubmission
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -129,6 +135,16 @@ export interface IStorage {
   createSale(sale: InsertGamifySale): Promise<GamifySale>;
   updateSale(id: string, updates: { prospectName?: string; dealValueCents?: number; salespersonId?: string }): Promise<GamifySale>;
   deleteSale(id: string): Promise<void>;
+
+  // Proposal operations
+  getAllProposals(): Promise<Proposal[]>;
+  getProposalById(id: string): Promise<Proposal | undefined>;
+  getProposalBySlug(slug: string): Promise<Proposal | undefined>;
+  createProposal(proposal: InsertProposal): Promise<Proposal>;
+  softDeleteProposal(id: string): Promise<void>;
+  getProposalSubmissions(proposalId: string): Promise<ProposalSubmission[]>;
+  getProposalSubmissionById(id: string): Promise<ProposalSubmission | undefined>;
+  createProposalSubmission(submission: InsertProposalSubmission): Promise<ProposalSubmission>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -602,6 +618,44 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSale(id: string): Promise<void> {
     await db.delete(gamifySales).where(eq(gamifySales.id, id));
+  }
+
+  // Proposal operations
+  async getAllProposals(): Promise<Proposal[]> {
+    return await db.select().from(proposals).where(sql`${proposals.deletedAt} IS NULL`).orderBy(desc(proposals.createdAt));
+  }
+
+  async getProposalById(id: string): Promise<Proposal | undefined> {
+    const [proposal] = await db.select().from(proposals).where(eq(proposals.id, id));
+    return proposal || undefined;
+  }
+
+  async getProposalBySlug(slug: string): Promise<Proposal | undefined> {
+    const [proposal] = await db.select().from(proposals).where(and(eq(proposals.slug, slug), sql`${proposals.deletedAt} IS NULL`));
+    return proposal || undefined;
+  }
+
+  async createProposal(proposal: InsertProposal): Promise<Proposal> {
+    const [newProposal] = await db.insert(proposals).values(proposal).returning();
+    return newProposal;
+  }
+
+  async softDeleteProposal(id: string): Promise<void> {
+    await db.update(proposals).set({ deletedAt: new Date() }).where(eq(proposals.id, id));
+  }
+
+  async getProposalSubmissions(proposalId: string): Promise<ProposalSubmission[]> {
+    return await db.select().from(proposalSubmissions).where(eq(proposalSubmissions.proposalId, proposalId)).orderBy(desc(proposalSubmissions.signedAt));
+  }
+
+  async getProposalSubmissionById(id: string): Promise<ProposalSubmission | undefined> {
+    const [submission] = await db.select().from(proposalSubmissions).where(eq(proposalSubmissions.id, id));
+    return submission || undefined;
+  }
+
+  async createProposalSubmission(submission: InsertProposalSubmission): Promise<ProposalSubmission> {
+    const [newSubmission] = await db.insert(proposalSubmissions).values(submission).returning();
+    return newSubmission;
   }
 }
 

@@ -316,3 +316,59 @@ export const gamifySalesRelations = relations(gamifySales, ({ one }) => ({
 export const insertGamifySaleSchema = createInsertSchema(gamifySales).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertGamifySale = z.infer<typeof insertGamifySaleSchema>;
 export type GamifySale = typeof gamifySales.$inferSelect;
+
+// ============================================
+// PROPOSALS MODULE (Isolated)
+// ============================================
+
+// Proposals table
+export const proposals = pgTable("proposals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  slug: varchar("slug").notNull().unique(),
+  pdfStorageKey: text("pdf_storage_key").notNull(),
+  pdfFilename: text("pdf_filename").notNull(),
+  pdfSha256: varchar("pdf_sha256", { length: 64 }).notNull(),
+  redirectUrl: text("redirect_url").notNull(),
+  internalNotes: text("internal_notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  deletedAt: timestamp("deleted_at"),
+});
+
+export const proposalsRelations = relations(proposals, ({ many }) => ({
+  submissions: many(proposalSubmissions),
+}));
+
+export const insertProposalSchema = createInsertSchema(proposals).omit({ id: true, createdAt: true, deletedAt: true });
+export type InsertProposal = z.infer<typeof insertProposalSchema>;
+export type Proposal = typeof proposals.$inferSelect;
+
+// Proposal Submissions table
+export const proposalSubmissions = pgTable("proposal_submissions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  proposalId: varchar("proposal_id").notNull().references(() => proposals.id, { onDelete: "cascade" }),
+  signerName: text("signer_name").notNull(),
+  signerDate: varchar("signer_date", { length: 10 }).notNull(),
+  signedAt: timestamp("signed_at").notNull().defaultNow(),
+  signatureImageStorageKey: text("signature_image_storage_key").notNull(),
+  signaturePointsJson: text("signature_points_json"),
+  ipAddress: varchar("ip_address", { length: 45 }),
+  userAgent: text("user_agent"),
+  referrer: text("referrer"),
+  acceptLanguage: text("accept_language"),
+  signedPdfStorageKey: text("signed_pdf_storage_key"),
+  pdfSha256AtSigning: varchar("pdf_sha256_at_signing", { length: 64 }).notNull(),
+  redirectUrlAtSigning: text("redirect_url_at_signing").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const proposalSubmissionsRelations = relations(proposalSubmissions, ({ one }) => ({
+  proposal: one(proposals, {
+    fields: [proposalSubmissions.proposalId],
+    references: [proposals.id],
+  }),
+}));
+
+export const insertProposalSubmissionSchema = createInsertSchema(proposalSubmissions).omit({ id: true, signedAt: true, createdAt: true });
+export type InsertProposalSubmission = z.infer<typeof insertProposalSubmissionSchema>;
+export type ProposalSubmission = typeof proposalSubmissions.$inferSelect;

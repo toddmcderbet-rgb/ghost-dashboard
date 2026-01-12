@@ -1,0 +1,216 @@
+You are working inside an existing application called Ghost Leads.
+
+Your task is to create a NEW, ISOLATED feature called "Send a Proposal".
+Do NOT modify, refactor, or interfere with any existing features, routes, database tables, or logic.
+This feature must be completely standalone and modular, with NEW tables only.
+
+========================================================
+FEATURE OVERVIEW
+========================================================
+Admins can upload a proposal PDF + set a redirect URL (payment link).
+The app generates a public link (no login) where the recipient can:
+- View the proposal PDF in an extremely clean viewer
+- Draw a signature
+- Type their full name
+- Confirm the date (auto-filled, editable)
+- Check a consent box
+On submit, we store a legally-useful audit trail (without making a fuss on the front end),
+and then redirect them to the payment link.
+
+Admins can later view:
+- Which PDF was signed (the exact file)
+- A "signed copy" PDF (generated at signing time) OR the original PDF + signature block
+- Signer name + date
+- Signature image
+- Timestamp
+- IP address
+- User agent
+- Any other useful request metadata we can capture quietly (referrer, accept-language)
+- The redirect URL that was used
+
+IMPORTANT: This must not touch any other Ghost Leads feature. New tables, new routes, isolated UI.
+
+========================================================
+NAV / PLACEMENT
+========================================================
+Under the existing "Create & Build" tab, add a NEW sub-tab:
+- "Send a Proposal"
+Do not alter existing navigation behavior beyond adding this item.
+
+========================================================
+PUBLIC URL & SLUG
+========================================================
+Public URL format: /p/{slug}
+Slug must be human-friendly derived from the proposal name (e.g. "Mosquito Guido Proposal" -> "mosquito-guido-proposal").
+If slug exists, auto-append -2, -3, etc.
+
+No password. Link is assumed to be privately shared.
+
+========================================================
+ADMIN BACKEND UI (Send a Proposal)
+========================================================
+Create a clean admin page with:
+1) Create Proposal
+   - Proposal Name (required)
+   - Upload PDF (required; accept application/pdf)
+   - Redirect URL (required; validate https://)
+   - Optional: Internal Notes (not shown publicly)
+   - Save button
+
+2) Proposal List
+   - Name
+   - Slug
+   - Created date
+   - Copy public link button
+   - View submissions button (shows all signatures for that proposal)
+   - Delete proposal (only if safe; do not break existing submissions; if deleting, soft-delete preferred)
+
+3) Submission Viewer (per proposal)
+   - Table of submissions:
+     - Signed at (timestamp)
+     - Signer name
+     - Signer date
+     - IP address
+     - User agent
+     - Referrer (if available)
+     - View Signed Copy button
+     - View Original PDF button
+     - View Signature Image button
+     - Shows redirect URL used
+
+========================================================
+PUBLIC FRONT-END (Recipient Experience)
+========================================================
+Public page: /p/{slug}
+
+Design requirements:
+- Extremely clean, premium, dark-mode Ghost Leads styling
+- Ghost logo centered at top (use existing Ghost branding assets)
+- Headline: "We’re excited to partner with you."
+- Subtext: "Please review the proposal below and sign to confirm."
+- Then the PDF viewer (very clean; full width on desktop, responsive on mobile)
+- Under the PDF viewer:
+  - Signature pad (draw with mouse/touch)
+  - Typed Full Name (required)
+  - Date (auto-filled to today; allow edit)
+  - Consent checkbox (required):
+    Text like: "I agree to use an electronic signature and understand this is binding."
+  - Primary CTA: "Sign & Continue"
+- On submit success:
+  - Show a confirmation screen/toast: "Signed successfully. Redirecting to payment…"
+  - Then redirect immediately to the proposal redirect URL.
+
+No login. No account creation. Mobile-first.
+
+========================================================
+DATA / STORAGE (NEW TABLES ONLY)
+========================================================
+Create new tables under a proposal module namespace. Example:
+
+Table: proposals
+- id (uuid)
+- name
+- slug (unique)
+- pdf_storage_key (path or blob ref)
+- pdf_filename
+- pdf_sha256 (hash of uploaded pdf bytes)
+- redirect_url
+- internal_notes (nullable)
+- created_by_user_id (reference existing users table ONLY as an ID; do not modify users table)
+- created_at
+- deleted_at (nullable; soft-delete)
+
+Table: proposal_submissions
+- id (uuid)
+- proposal_id (fk)
+- signer_name
+- signer_date (YYYY-MM-DD string or date type)
+- signed_at (timestamp)
+- signature_image_storage_key (png or svg)
+- signature_points_json (optional; if signature pad returns points)
+- ip_address
+- user_agent
+- referrer
+- accept_language
+- signed_pdf_storage_key (optional but recommended: generated signed copy PDF)
+- pdf_sha256_at_signing (copy from proposals.pdf_sha256 for audit)
+- redirect_url_at_signing (copy from proposals.redirect_url for audit)
+- created_at
+
+Storage approach:
+- Use whatever storage mechanism the app already uses for uploads (if any) BUT do not change it.
+- If none exists, implement a simple local filesystem storage under a new /uploads/proposals path
+  with safe naming and path traversal prevention.
+- Ensure PDFs and signatures can be retrieved securely by internal admin routes.
+- Public route should only read the proposal PDF for viewing and allow creating submissions.
+
+========================================================
+SIGNED COPY PDF GENERATION (RECOMMENDED)
+========================================================
+When a submission is created:
+- Generate a "signed copy" PDF that includes:
+  - Proposal name
+  - Signer name
+  - Signer date
+  - Signed timestamp
+  - IP address
+  - PDF SHA-256 hash
+  - Signature image
+Implementation approach:
+- Append a new last page called "Signature Page" OR stamp a signature block at the bottom of the last page.
+- Keep it clean and professional.
+- Store that generated PDF as signed_pdf_storage_key.
+
+(This avoids needing to place signature inside the PDF with coordinates.)
+
+========================================================
+API ROUTES (ISOLATED)
+========================================================
+Admin routes (auth required using existing Ghost Leads auth middleware; do not change auth system):
+- POST   /api/proposals            (create proposal: multipart pdf upload + metadata)
+- GET    /api/proposals            (list)
+- GET    /api/proposals/:id        (details)
+- DELETE /api/proposals/:id        (soft delete)
+- GET    /api/proposals/:id/submissions  (list submissions)
+- GET    /api/proposal-submissions/:id   (submission details)
+- GET    /api/proposal-submissions/:id/signed-pdf (download/view)
+- GET    /api/proposal-submissions/:id/original-pdf (download/view)
+- GET    /api/proposal-submissions/:id/signature (image)
+
+Public routes (no auth):
+- GET  /p/:slug                         (public page)
+- GET  /api/public/proposals/:slug      (public proposal metadata needed for page, incl. pdf view URL)
+- GET  /api/public/proposals/:slug/pdf  (streams the proposal pdf for viewer)
+- POST /api/public/proposals/:slug/sign (creates submission; captures signature + name + date + metadata; returns redirect_url)
+
+Ensure IP capture server-side:
+- Use req.ip (and respect proxy headers if app already does).
+- Store user-agent/referrer/accept-language from headers.
+
+========================================================
+SECURITY / VALIDATION
+========================================================
+- Validate redirect URL is https.
+- Validate PDF is actually application/pdf.
+- Limit file size (reasonable default, e.g. 20MB).
+- Sanitize names and slug.
+- Rate limit public signing endpoint lightly (per IP) to prevent spam (only within this module).
+
+========================================================
+UI QUALITY BAR
+========================================================
+- The PDF viewer should feel “premium”: clean container, subtle border, proper spacing, responsive height.
+- Signature pad must work on mobile (touch).
+- Errors must be clear (e.g. “Please sign before continuing.”)
+- After signing, redirect should feel intentional (small success state, then redirect).
+
+========================================================
+DELIVERABLE
+========================================================
+Implement the isolated "Send a Proposal" module with:
+- New admin sub-tab under Create & Build
+- Upload PDF + redirect URL + public link generation
+- Public page with clean PDF display + signature + name + date + consent
+- Submission storage with audit trail (IP, user agent, timestamps, hashes)
+- Admin view to see exactly what was signed (original + signed copy + signature)
+- Absolutely no changes to unrelated Ghost Leads features
