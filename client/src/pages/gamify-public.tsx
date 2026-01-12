@@ -261,11 +261,15 @@ export default function GamifyPublic() {
 
   const chartData = useMemo(() => {
     if (!data?.daily_totals) return [];
-    return data.daily_totals.map(d => ({
-      date: format(new Date(d.date), "MMM d"),
-      day: format(new Date(d.date), "d"),
-      value: d.total_cents / 100,
-    }));
+    return data.daily_totals.map(d => {
+      const [year, month, day] = d.date.split("-").map(Number);
+      const localDate = new Date(year, month - 1, day);
+      return {
+        date: format(localDate, "MMM d"),
+        day: format(localDate, "d"),
+        value: d.total_cents / 100,
+      };
+    });
   }, [data?.daily_totals]);
 
   if (isLoading) {
