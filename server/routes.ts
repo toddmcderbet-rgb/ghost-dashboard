@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema, insertExternalIntegrationSchema } from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { objectStorageClient } from "./replit_integrations/object_storage/objectStorage";
+import { PDFDocument, rgb, StandardFonts } from "pdf-lib";
 
 async function sendWebhook(webhookUrl: string, data: any, submissionId: string): Promise<void> {
   try {
@@ -1593,6 +1595,7 @@ export async function registerRoutes(
       const userAgent = req.headers["user-agent"] || null;
       const referrer = req.headers["referer"] || null;
       const acceptLanguage = req.headers["accept-language"] || null;
+      const signedAt = new Date();
 
       const submission = await storage.createProposalSubmission({
         proposalId: proposal.id,
@@ -1607,6 +1610,21 @@ export async function registerRoutes(
         signedPdfStorageKey: null,
         pdfSha256AtSigning: proposal.pdfSha256,
         redirectUrlAtSigning: proposal.redirectUrl,
+      });
+
+      // Generate signed PDF asynchronously (don't block response)
+      generateSignedPdf(
+        proposal.pdfStorageKey,
+        signerName.trim(),
+        signerDate,
+        signatureImageStorageKey,
+        signedAt,
+        ipAddress
+      ).then(async ({ signedPdfStorageKey }) => {
+        await storage.updateProposalSubmissionSignedPdf(submission.id, signedPdfStorageKey);
+        console.log(`[Proposal] Signed PDF generated for submission ${submission.id}`);
+      }).catch((err) => {
+        console.error(`[Proposal] Failed to generate signed PDF for submission ${submission.id}:`, err);
       });
 
       res.status(201).json({
@@ -1657,4 +1675,138 @@ function extractFieldValue(obj: Record<string, any>, path: string | undefined): 
   }
   
   return current !== null && current !== undefined ? String(current) : undefined;
+}
+
+// Helper: Parse object storage path
+function parseObjectPath(path: string): { bucketName: string; objectName: string } {
+  if (!path.startsWith("/")) path = `/${path}`;
+  const pathParts = path.split("/");
+  if (pathParts.length < 3) throw new Error("Invalid path");
+  const bucketName = pathParts[1];
+  const objectName = pathParts.slice(2).join("/");
+  return { bucketName, objectName };
+}
+
+// Helper: Generate signed PDF with signature page
+async function generateSignedPdf(
+  originalPdfStorageKey: string,
+  signerName: string,
+  signerDate: string,
+  signatureImageStorageKey: string,
+  signedAt: Date,
+  ipAddress: string | null
+): Promise<{ signedPdfBuffer: Buffer; signedPdfStorageKey: string }> {
+  const privateObjectDir = process.env.PRIVATE_OBJECT_DIR || "";
+  
+  // Download original PDF
+  const { bucketName, objectName } = parseObjectPath(
+    originalPdfStorageKey.startsWith("/objects/") 
+      ? `${privateObjectDir}/${originalPdfStorageKey.slice(9)}` 
+      : originalPdfStorageKey
+  );
+  const bucket = objectStorageClient.bucket(bucketName);
+  const pdfFile = bucket.file(objectName);
+  const [originalPdfBuffer] = await pdfFile.download();
+
+  // Download signature image
+  const sigPath = signatureImageStorageKey.startsWith("/objects/")
+    ? `${privateObjectDir}/${signatureImageStorageKey.slice(9)}`
+    : signatureImageStorageKey;
+  const { bucketName: sigBucket, objectName: sigObject } = parseObjectPath(sigPath);
+  const sigFile = objectStorageClient.bucket(sigBucket).file(sigObject);
+  const [signatureBuffer] = await sigFile.download();
+
+  // Load the original PDF
+  const pdfDoc = await PDFDocument.load(originalPdfBuffer);
+  const font = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const boldFont = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  // Add a new signature page
+  const page = pdfDoc.addPage([612, 792]); // US Letter
+  const { width, height } = page.getSize();
+
+  // Title
+  page.drawText("SIGNATURE PAGE", {
+    x: 50,
+    y: height - 60,
+    size: 18,
+    font: boldFont,
+    color: rgb(0, 0, 0),
+  });
+
+  // Horizontal line
+  page.drawLine({
+    start: { x: 50, y: height - 75 },
+    end: { x: width - 50, y: height - 75 },
+    thickness: 1,
+    color: rgb(0.7, 0.7, 0.7),
+  });
+
+  // Signer info
+  const labelX = 50;
+  const valueX = 180;
+  let currentY = height - 120;
+
+  page.drawText("Signed By:", { x: labelX, y: currentY, size: 12, font: boldFont });
+  page.drawText(signerName, { x: valueX, y: currentY, size: 12, font });
+  currentY -= 25;
+
+  page.drawText("Date Signed:", { x: labelX, y: currentY, size: 12, font: boldFont });
+  page.drawText(signerDate, { x: valueX, y: currentY, size: 12, font });
+  currentY -= 25;
+
+  page.drawText("Signed At:", { x: labelX, y: currentY, size: 12, font: boldFont });
+  page.drawText(signedAt.toISOString(), { x: valueX, y: currentY, size: 12, font });
+  currentY -= 25;
+
+  if (ipAddress) {
+    page.drawText("IP Address:", { x: labelX, y: currentY, size: 12, font: boldFont });
+    page.drawText(ipAddress, { x: valueX, y: currentY, size: 12, font });
+    currentY -= 25;
+  }
+
+  currentY -= 30;
+  page.drawText("Signature:", { x: labelX, y: currentY, size: 12, font: boldFont });
+  currentY -= 20;
+
+  // Embed signature image
+  try {
+    const signatureImage = await pdfDoc.embedPng(signatureBuffer);
+    const maxWidth = 300;
+    const maxHeight = 100;
+    const scale = Math.min(maxWidth / signatureImage.width, maxHeight / signatureImage.height);
+    page.drawImage(signatureImage, {
+      x: labelX,
+      y: currentY - (signatureImage.height * scale),
+      width: signatureImage.width * scale,
+      height: signatureImage.height * scale,
+    });
+  } catch (e) {
+    page.drawText("[Signature on file]", { x: labelX, y: currentY - 20, size: 11, font, color: rgb(0.5, 0.5, 0.5) });
+  }
+
+  // Footer
+  page.drawText("This document was electronically signed.", {
+    x: 50,
+    y: 50,
+    size: 9,
+    font,
+    color: rgb(0.5, 0.5, 0.5),
+  });
+
+  // Save the signed PDF
+  const signedPdfBytes = await pdfDoc.save();
+  const signedPdfBuffer = Buffer.from(signedPdfBytes);
+
+  // Upload signed PDF
+  const signedPdfId = `signed-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const signedPdfPath = `${privateObjectDir}/uploads/${signedPdfId}`;
+  const { bucketName: uploadBucket, objectName: uploadObject } = parseObjectPath(signedPdfPath);
+  const uploadFile = objectStorageClient.bucket(uploadBucket).file(uploadObject);
+  await uploadFile.save(signedPdfBuffer, { contentType: "application/pdf" });
+
+  return {
+    signedPdfBuffer,
+    signedPdfStorageKey: `/objects/uploads/${signedPdfId}`,
+  };
 }

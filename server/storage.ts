@@ -145,6 +145,7 @@ export interface IStorage {
   getProposalSubmissions(proposalId: string): Promise<ProposalSubmission[]>;
   getProposalSubmissionById(id: string): Promise<ProposalSubmission | undefined>;
   createProposalSubmission(submission: InsertProposalSubmission): Promise<ProposalSubmission>;
+  updateProposalSubmissionSignedPdf(id: string, signedPdfStorageKey: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -656,6 +657,10 @@ export class DatabaseStorage implements IStorage {
   async createProposalSubmission(submission: InsertProposalSubmission): Promise<ProposalSubmission> {
     const [newSubmission] = await db.insert(proposalSubmissions).values(submission).returning();
     return newSubmission;
+  }
+
+  async updateProposalSubmissionSignedPdf(id: string, signedPdfStorageKey: string): Promise<void> {
+    await db.update(proposalSubmissions).set({ signedPdfStorageKey }).where(eq(proposalSubmissions.id, id));
   }
 }
 

@@ -140,8 +140,20 @@ Forms require these fields before publishing:
 - **Post-Onboarding Redirect**: Configurable redirect URL via admin UI under Client Onboarding Form card
 - **App Settings**: Key-value store in app_settings table for configurable values (e.g., `onboarding_redirect_url`)
 
+### Send a Proposal Module (Isolated)
+- **Architecture**: Completely isolated module with no dependencies on lead/client systems
+- **Database**: `proposals` table (soft delete via deletedAt) and `proposal_submissions` table
+- **Admin Route**: `/dashboard/proposals` - create, view, delete proposals, track signatures
+- **Public Route**: `/p/:slug` - view PDF and sign proposal with signature capture
+- **PDF Upload**: Drag-and-drop PDF upload (max 10MB) via Replit Object Storage
+- **Signature Capture**: react-signature-canvas for drawn signatures on public page
+- **Signed PDF Generation**: pdf-lib appends signature page with signer info, timestamp, IP address to original PDF
+- **Audit Trail**: Captures IP address, user agent, referrer, accept-language on each submission
+- **Redirect**: Configurable post-signing redirect URL per proposal
+
 ## Recent Changes
 
+- **Jan 12, 2026**: Added Send a Proposal module - isolated proposal system with PDF upload via Object Storage, signature capture with react-signature-canvas, signed PDF generation via pdf-lib (appends signature page), audit trail (IP, user agent, referrer), and configurable post-signing redirect
 - **Dec 31, 2025**: Added post-onboarding redirect URL setting with admin UI input field under Client Onboarding Form card, URL validation, and automatic redirect 3 seconds after successful submission
 - **Dec 31, 2025**: Enhanced signature collection in Step 2 with three inputs (full name, date picker, signature pad) and validation; green "Place Order" button in Step 3
 - **Dec 31, 2025**: Improved mobile UI for public forms - reduced header visual weight (smaller logo h-12, text-lg brand name, text-xl headline), added skeleton loader for faster perceived loading, tightened spacing throughout, increased side padding to px-6
