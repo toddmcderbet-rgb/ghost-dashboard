@@ -9,6 +9,8 @@ import AuthPage from "@/pages/auth";
 import DashboardView from "@/pages/dashboard-view";
 import DashboardCreate from "@/pages/dashboard-create";
 import DashboardGrow from "@/pages/dashboard-grow";
+import GamifyAdmin from "@/pages/gamify-admin";
+import GamifyPublic from "@/pages/gamify-public";
 import ClientView from "@/pages/client-view";
 import PublicForm from "@/pages/public-form";
 import ClientOnboarding from "@/pages/client-onboarding";
@@ -98,6 +100,12 @@ function AdminRouter() {
       <Route path="/dashboard/grow">
         {() => <ProtectedRoute component={DashboardGrow} />}
       </Route>
+      <Route path="/dashboard/gamify">
+        {() => <ProtectedRoute component={GamifyAdmin} />}
+      </Route>
+      
+      {/* Gamify Public Route (no auth) */}
+      <Route path="/g/:slug" component={GamifyPublic} />
       
       {/* External Client Route (token-based, no auth needed) */}
       <Route path="/c/:token" component={ClientView} />

@@ -6,7 +6,8 @@ import {
   Users, 
   LogOut, 
   Database,
-  ShieldAlert
+  ShieldAlert,
+  Trophy
 } from "lucide-react";
 import ghostLogo from "@assets/Local_Yard_Pros_(1)_1766534506860.png";
 
@@ -21,6 +22,7 @@ export function Sidebar({ className }: SidebarProps) {
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/dashboard/create", label: "Create & Build", icon: PlusCircle },
     { href: "/dashboard/grow", label: "Lead Inventory", icon: Users },
+    { href: "/dashboard/gamify", label: "Gamify", icon: Trophy },
   ];
 
   return (
