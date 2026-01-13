@@ -582,7 +582,7 @@ export default function DashboardView() {
                               ) : (
                                 <Badge 
                                   variant="outline" 
-                                  className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-xs cursor-pointer hover:bg-amber-500/20"
+                                  className="bg-purple-500/10 text-purple-400 border-purple-500/20 text-xs cursor-pointer hover:bg-purple-500/20"
                                   onClick={() => startSettingPrice(lead)}
                                   data-testid="badge-pending-price"
                                 >

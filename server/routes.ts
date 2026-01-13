@@ -779,11 +779,11 @@ export async function registerRoutes(
       // Handle market rate pricing
       if (finalLeadPrice !== undefined) {
         const price = parseFloat(finalLeadPrice);
-        if (isNaN(price) || price < 0) {
-          return res.status(400).json({ error: "Invalid price. Must be a positive number." });
+        if (isNaN(price) || price <= 0) {
+          return res.status(400).json({ error: "Invalid price. Must be a positive number greater than zero." });
         }
-        updateData.finalLeadPrice = finalLeadPrice;
-        updateData.price = finalLeadPrice; // Also update the main price field for billing
+        updateData.finalLeadPrice = String(price);
+        updateData.price = String(price); // Also update the main price field for billing
       }
       if (marketRateStatus !== undefined) {
         const validMarketStatuses = ["pending", "set", "fixed", "not_applicable"];
