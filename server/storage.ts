@@ -204,7 +204,7 @@ export class DatabaseStorage implements IStorage {
     await db.update(leads).set({ status }).where(eq(leads.id, id));
   }
 
-  async updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string; status?: string }): Promise<Lead> {
+  async updateLead(id: string, data: { name?: string; phone?: string; zip?: string; service?: string; status?: string; finalLeadPrice?: string; marketRateStatus?: string; price?: string }): Promise<Lead> {
     const [updated] = await db.update(leads).set(data).where(eq(leads.id, id)).returning();
     return updated;
   }

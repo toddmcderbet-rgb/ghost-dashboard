@@ -1,0 +1,77 @@
+You are working inside the existing Ghost Leads app.
+
+IMPORTANT:
+- Do NOT refactor or modify unrelated features.
+- Only touch the minimum files required to fix the Market Lead Rate feature.
+- Keep existing tables/logic intact unless a tiny additive column is required.
+- This is NOT a redesign—just fix persistence + polish UI.
+
+CONTEXT:
+Market Lead Rate toggle exists in:
+1) Form Builder (under Lead Price)
+2) Create External Lead Integration modal (under Lead Price)
+
+When enabled, new leads show "Calculating..." client-facing, and they should NOT be billed until the admin manually sets the final price PER LEAD inside Manage Leads (PPL Command Center).
+
+WHAT’S WORKING:
+- Toggle appears in both places
+- Leads created from those sources show "Calculating..."
+
+WHAT NEEDS TO CHANGE (UI):
+A) Replace the yellow "Calculating..." label with a purple pill badge styled like the Delivered/Credited pill.
+B) On hover over the purple Calculating badge in the CLIENT dashboard lead table, show a tooltip:
+   "Lead Prices Are Dependent On Market Rates And Are Calculated Within 24 Hours Of Delivery."
+
+WHAT NEEDS TO CHANGE (BUG FIX):
+C) In Admin > Manage Leads modal, when a lead is Market Lead Rate, admin can enter a price (ex: 50) and click the green checkmark.
+Right now it reverts back to pending and does NOT persist.
+Fix it so that:
+- The price saves to the correct lead price field (use cents internally if app uses cents).
+- The lead’s market-rate status flips from PENDING/Calculating to SET.
+- The UI updates immediately after save (no snapping back).
+- The response from the save endpoint returns the updated lead object OR the frontend refetches AFTER a successful save.
+- After the price is set, the client UI should show "$50.00" (or the formatted price) instead of Calculating.
+
+BILLING RULE (CRITICAL):
+D) Market Lead Rate leads MUST NOT count toward:
+- Spent
+- Balance changes
+- invoices/charges
+until the admin sets the price (status SET).
+Once set, they behave like normal leads at that assigned price.
+
+DATA/STATE RULES:
+E) Do NOT guess pricing automatically. Admin always sets per-lead.
+F) Keep consistent naming:
+- Client-facing status word = "Calculating" when pending
+- Admin-facing status word can be "Pending" internally, BUT the lead must persist and not revert.
+
+IMPLEMENTATION NOTES (follow exactly):
+1) Identify how lead price is stored currently (decimal vs cents). Reuse the existing lead price field used for billing/display.
+2) If a market-rate pending flag/status does not already exist on the Lead record, add a minimal additive column:
+   - market_rate_enabled BOOLEAN (or is_market_rate)
+   - market_rate_status ENUM/TEXT ('PENDING','SET') or market_rate_pending BOOLEAN
+   This must be additive and isolated—do not change other logic.
+3) When creating leads from Form/Webhook sources with market lead rate enabled:
+   - set is_market_rate=true
+   - set status PENDING
+   - set lead price to NULL (preferred) so billing cannot accidentally count it
+4) Build/repair the admin API endpoint to set lead price:
+   - PATCH /api/.../leads/:id/market-rate (or existing endpoint)
+   - validate input (must be > 0, supports decimals, store cents if needed)
+   - update lead price field
+   - set market_rate_status='SET' (or pending=false)
+   - return updated lead
+5) Frontend admin Manage Leads modal:
+   - on ✅ click, call the endpoint
+   - on success, update the row state immediately (or refetch leads)
+   - ensure it no longer shows pending/calculating
+6) Client dashboard lead table:
+   - if is_market_rate && status=PENDING -> show purple "Calculating" badge + tooltip on hover
+   - if status=SET -> show formatted price like $50.00
+7) Add tests or console logs only if needed. Remove debug logs after confirming.
+
+DELIVERABLE:
+- Provide the exact files changed
+- Summarize how you fixed the persistence bug (why it snapped back before)
+- Confirm billing excludes pending market-rate leads until price is set
