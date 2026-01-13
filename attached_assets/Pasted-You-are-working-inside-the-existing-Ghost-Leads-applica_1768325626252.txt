@@ -1,0 +1,202 @@
+You are working inside the existing Ghost Leads application.
+
+Implement a new feature: Market Lead Rate for lead pricing.
+
+Non-negotiables
+
+Pending market-rate leads must NOT count toward Spent / Balance / invoices until admin sets a final price.
+
+Market-rate pricing is enabled at the source level (Integration webhook OR Form config).
+
+Final pricing is set PER LEAD in the backend (PPL Command Center → Manage Leads).
+
+Client-facing label must show “Calculating”
+
+Admin-facing label must show “Pending”
+
+Keep changes minimal; do not refactor existing modules.
+
+1) UI Changes (where toggle lives)
+A) Create & Build → External Lead Integration modal
+
+In the modal shown in the UI (where you set Lead Price ($)), add a toggle directly under Lead Price:
+
+Label: Market Lead Rate
+
+Helper text: “Lead prices are dependent on market rates and are calculated within 24 hours of delivery.”
+
+Behavior:
+
+If toggle ON:
+
+Disable the Lead Price input (greyed out) and show placeholder like “Market rate”
+
+Save the integration with is_market_rate = true
+
+If toggle OFF:
+
+Existing behavior (fixed lead price required)
+
+This must visually match the app styling and be placed exactly under Lead Price (per reference images).
+
+B) Create & Build → Form Builder (Integrations tab)
+
+Under the Lead Price field (same layout as the image), add the same toggle:
+
+Market Lead Rate
+
+Same helper text
+
+Same behavior
+
+Store this toggle on the form configuration so any leads from this form are market rate.
+
+2) Data Changes (minimal additions)
+
+Add minimal fields to support deferred pricing.
+
+A) Integration configuration table (webhook integrations)
+
+Add:
+
+is_market_rate BOOLEAN NOT NULL DEFAULT false
+
+B) Form configuration table (form builder)
+
+Add:
+
+is_market_rate BOOLEAN NOT NULL DEFAULT false
+
+C) Lead table
+
+Add:
+
+is_market_rate BOOLEAN NOT NULL DEFAULT false
+
+market_rate_status TEXT NOT NULL DEFAULT 'fixed'
+
+allowed: 'fixed' | 'pending'
+
+final_lead_price DECIMAL(10,2) NULL
+
+Important:
+
+Keep the app’s existing lead price field (whatever it is currently).
+
+For market leads, leave existing lead_price unset or NULL (preferred) if the UI supports it.
+
+When finalized, write the final value into the canonical existing lead price field AND also store it in final_lead_price.
+
+3) Lead Creation Logic
+
+Whenever a lead is created from:
+
+an external integration webhook OR
+
+a form submission
+
+If the source config has is_market_rate = true:
+
+Set lead:
+
+is_market_rate = true
+
+market_rate_status = 'pending'
+
+final_lead_price = NULL
+
+Do NOT set a billable price yet (avoid $0.00 “charging” bugs)
+
+If the source is NOT market rate:
+
+normal fixed pricing behavior
+
+4) Backend: PPL Command Center → Manage Leads (PER LEAD pricing)
+
+In Manage Leads (admin/backend), for leads where is_market_rate = true:
+
+Display
+
+Show price as Pending until finalized (NOT “Calculating”)
+
+Add a subtle badge like “Market Rate” so you can recognize these rows.
+
+Per-lead pricing edit (required)
+
+Admins must be able to set the final price per lead:
+
+Add an editable price input (inline edit or edit modal) for market-rate leads.
+
+When admin submits a price:
+
+Validate a positive decimal, always store 2 decimals.
+
+Update lead:
+
+market_rate_status = 'fixed'
+
+set canonical lead price field = entered price
+
+set final_lead_price = entered price
+
+Billing/totals rule (critical)
+
+Until a lead is finalized (pending):
+
+It MUST NOT count toward:
+
+client “Spent”
+
+client “Balance”
+
+any invoicing calculations
+
+any totals that summarize revenue/spend
+
+After finalized:
+
+It behaves exactly like a normal priced lead.
+
+5) Client-Facing UI Behavior
+
+In the client-facing CRM / lead list / lead history where lead price displays:
+
+If lead is_market_rate = true AND market_rate_status = 'pending':
+
+Display price as “Calculating” (not $0.00)
+
+Hover tooltip:
+
+“Lead prices are dependent on market rates and are calculated within 24 hours of delivery.”
+
+If lead is finalized:
+
+Display the finalized price as $X.XX (USD, always 2 decimals)
+
+6) API & Live Sync
+
+Wherever the client dashboard gets lead data:
+
+Ensure API returns:
+
+is_market_rate
+
+market_rate_status
+
+the effective price (finalized price if fixed; null if pending)
+
+When admin updates a pending lead to a final price:
+
+The client dashboard must reflect it immediately (live refresh / re-fetch / state update).
+
+7) Acceptance Checklist
+
+Turn ON Market Lead Rate on an integration → new leads show Calculating in client dashboard.
+
+Same for a form → new leads show Calculating.
+
+Pending leads do NOT affect Spent/Balance/invoices.
+
+Admin goes to Manage Leads → sees Pending → sets price per lead (e.g., 85.50).
+
+Lead instantly becomes $85.50 on client dashboard and is now included in totals.

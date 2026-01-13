@@ -37,6 +37,9 @@ export const leads = pgTable("leads", {
   clientId: varchar("client_id").references(() => clients.id, { onDelete: "set null" }),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("50"),
   date: timestamp("date").notNull().defaultNow(),
+  isMarketRate: boolean("is_market_rate").notNull().default(false),
+  marketRateStatus: varchar("market_rate_status", { length: 20 }).notNull().default("fixed"),
+  finalLeadPrice: decimal("final_lead_price", { precision: 10, scale: 2 }),
 });
 
 export const leadsRelations = relations(leads, ({ one, many }) => ({
@@ -106,6 +109,7 @@ export const forms = pgTable("forms", {
   webhookUrl: text("webhook_url"),
   source: varchar("source", { length: 20 }),
   leadPrice: decimal("lead_price", { precision: 10, scale: 2 }),
+  isMarketRate: boolean("is_market_rate").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -206,6 +210,7 @@ export const externalIntegrations = pgTable("external_integrations", {
   clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
   webhookToken: varchar("webhook_token").notNull().unique(),
   leadPrice: decimal("lead_price", { precision: 10, scale: 2 }).notNull().default("50"),
+  isMarketRate: boolean("is_market_rate").notNull().default(false),
   isActive: boolean("is_active").notNull().default(true),
   leadsReceived: integer("leads_received").notNull().default(0),
   fieldMapping: text("field_mapping"), // JSON string: maps internal fields to incoming webhook paths
