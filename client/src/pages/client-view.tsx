@@ -495,7 +495,11 @@ export default function ClientView() {
                         </span>
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">{lead.source || "-"}</span>
-                          <span className="text-xs text-green-500 font-mono">${lead.price || "0"}</span>
+                          {lead.isMarketRate && lead.marketRateStatus === "pending" ? (
+                            <span className="text-xs text-amber-400 italic">Calculating...</span>
+                          ) : (
+                            <span className="text-xs text-green-500 font-mono">${lead.finalLeadPrice || lead.price || "0"}</span>
+                          )}
                         </div>
                       </div>
                     </TableCell>
