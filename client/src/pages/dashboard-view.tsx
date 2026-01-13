@@ -68,6 +68,8 @@ export default function DashboardView() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [leadToDelete, setLeadToDelete] = useState<Lead | null>(null);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
+  const [settingPriceLeadId, setSettingPriceLeadId] = useState<string | null>(null);
+  const [pendingPrice, setPendingPrice] = useState("");
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -111,7 +113,7 @@ export default function DashboardView() {
 
   // Lead mutations
   const updateLeadMutation = useMutation({
-    mutationFn: ({ leadId, data }: { leadId: string; data: { name?: string; phone?: string; zip?: string; service?: string; status?: string } }) => 
+    mutationFn: ({ leadId, data }: { leadId: string; data: { name?: string; phone?: string; zip?: string; service?: string; status?: string; finalLeadPrice?: string; marketRateStatus?: string } }) => 
       updateLead(leadId, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clientLeads", selectedClient?.id] });
@@ -249,6 +251,27 @@ export default function DashboardView() {
   const handleLeadStatusChange = (leadId: string, newStatus: string) => {
     setUpdatingStatusId(leadId);
     updateLeadMutation.mutate({ leadId, data: { status: newStatus } });
+  };
+
+  const startSettingPrice = (lead: Lead) => {
+    setSettingPriceLeadId(lead.id);
+    setPendingPrice(lead.finalLeadPrice || "");
+  };
+
+  const cancelSettingPrice = () => {
+    setSettingPriceLeadId(null);
+    setPendingPrice("");
+  };
+
+  const saveMarketRatePrice = () => {
+    if (settingPriceLeadId && pendingPrice) {
+      updateLeadMutation.mutate({ 
+        leadId: settingPriceLeadId, 
+        data: { finalLeadPrice: pendingPrice, marketRateStatus: "set" } 
+      });
+      setSettingPriceLeadId(null);
+      setPendingPrice("");
+    }
   };
 
   const getLeadStatusColor = (status: string | null) => {
@@ -531,7 +554,39 @@ export default function DashboardView() {
                         <TableCell>
                           <div className="flex items-center gap-1">
                             <span>{getSourceIcon(lead.source)}</span>
-                            <span className="text-xs">${lead.price || "0"}</span>
+                            {lead.isMarketRate && lead.marketRateStatus === "pending" ? (
+                              settingPriceLeadId === lead.id ? (
+                                <div className="flex items-center gap-1">
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    value={pendingPrice}
+                                    onChange={(e) => setPendingPrice(e.target.value)}
+                                    className="h-6 w-16 text-xs"
+                                    placeholder="0.00"
+                                    data-testid="input-market-price"
+                                  />
+                                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={saveMarketRatePrice} data-testid="button-save-price">
+                                    <Check className="w-3 h-3 text-green-500" />
+                                  </Button>
+                                  <Button variant="ghost" size="sm" className="h-6 w-6 p-0" onClick={cancelSettingPrice} data-testid="button-cancel-price">
+                                    <X className="w-3 h-3 text-muted-foreground" />
+                                  </Button>
+                                </div>
+                              ) : (
+                                <Badge 
+                                  variant="outline" 
+                                  className="bg-amber-500/10 text-amber-400 border-amber-500/20 text-xs cursor-pointer hover:bg-amber-500/20"
+                                  onClick={() => startSettingPrice(lead)}
+                                  data-testid="badge-pending-price"
+                                >
+                                  Pending
+                                </Badge>
+                              )
+                            ) : (
+                              <span className="text-xs">${lead.finalLeadPrice || lead.price || "0"}</span>
+                            )}
                           </div>
                         </TableCell>
                         {editingLeadId === lead.id ? (
