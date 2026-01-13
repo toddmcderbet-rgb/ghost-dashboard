@@ -33,7 +33,13 @@ import {
 import { ShieldAlert, Gift, Search, Check } from "lucide-react";
 import { format, subDays, subMonths, startOfDay, eachDayOfInterval, eachWeekOfInterval, startOfWeek } from "date-fns";
 import { useState, useMemo } from "react";
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getClientByToken, getLeadsByClientId, getLeadMetadataByClientId, upsertLeadMetadata } from "@/lib/api";
 import type { Lead, LeadMetadata } from "@shared/schema";
@@ -423,7 +429,7 @@ export default function ClientView() {
                     tick={{ fill: '#6b7280', fontSize: 10 }}
                     allowDecimals={false}
                   />
-                  <Tooltip 
+                  <RechartsTooltip 
                     contentStyle={{ 
                       backgroundColor: '#1f2937', 
                       border: '1px solid #374151', 
@@ -496,7 +502,18 @@ export default function ClientView() {
                         <div className="flex flex-col">
                           <span className="text-xs font-medium">{lead.source || "-"}</span>
                           {lead.isMarketRate && lead.marketRateStatus === "pending" ? (
-                            <span className="text-xs text-amber-400 italic">Calculating...</span>
+                            <TooltipProvider>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-purple-500/20 text-purple-400 border border-purple-500/30 cursor-help">
+                                    Calculating
+                                  </span>
+                                </TooltipTrigger>
+                                <TooltipContent side="top" className="max-w-xs text-center">
+                                  <p>Lead Prices Are Dependent On Market Rates And Are Calculated Within 24 Hours Of Delivery.</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </TooltipProvider>
                           ) : (
                             <span className="text-xs text-green-500 font-mono">${lead.finalLeadPrice || lead.price || "0"}</span>
                           )}
