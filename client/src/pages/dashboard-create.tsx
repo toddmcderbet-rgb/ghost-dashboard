@@ -31,6 +31,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests, searchDemoRequests, deleteDemoRequest } from "@/lib/api";
 import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 import { useDomain } from "@/hooks/use-domain";
@@ -43,7 +44,7 @@ export default function DashboardCreate() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [formToDelete, setFormToDelete] = useState<{ id: string; name: string } | null>(null);
   const [isIntegrationDialogOpen, setIsIntegrationDialogOpen] = useState(false);
-  const [newIntegration, setNewIntegration] = useState({ name: "", platform: "Facebook", clientId: "", leadPrice: "50" });
+  const [newIntegration, setNewIntegration] = useState({ name: "", platform: "Facebook", clientId: "", leadPrice: "50", isMarketRate: false });
   const [integrationToDelete, setIntegrationToDelete] = useState<{ id: string; name: string } | null>(null);
   const [configuringIntegration, setConfiguringIntegration] = useState<ExternalIntegration | null>(null);
   const [isListening, setIsListening] = useState(false);
@@ -172,12 +173,12 @@ export default function DashboardCreate() {
   });
 
   const createIntegrationMutation = useMutation({
-    mutationFn: (data: { name: string; platform: string; clientId: string; leadPrice: string; webhookToken: string }) => 
+    mutationFn: (data: { name: string; platform: string; clientId: string; leadPrice: string; webhookToken: string; isMarketRate: boolean }) => 
       createExternalIntegration(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["externalIntegrations"] });
       setIsIntegrationDialogOpen(false);
-      setNewIntegration({ name: "", platform: "Facebook", clientId: "", leadPrice: "50" });
+      setNewIntegration({ name: "", platform: "Facebook", clientId: "", leadPrice: "50", isMarketRate: false });
       toast({ title: "Integration Created", description: "External lead integration is now active." });
     },
     onError: () => {
@@ -730,10 +731,24 @@ export default function DashboardCreate() {
                         type="number"
                         step="0.01"
                         min="0"
-                        placeholder="50.00"
-                        value={newIntegration.leadPrice}
+                        placeholder={newIntegration.isMarketRate ? "Market rate" : "50.00"}
+                        value={newIntegration.isMarketRate ? "" : newIntegration.leadPrice}
                         onChange={(e) => setNewIntegration({ ...newIntegration, leadPrice: e.target.value })}
+                        disabled={newIntegration.isMarketRate}
+                        className={newIntegration.isMarketRate ? "opacity-50" : ""}
                         data-testid="input-integration-price"
+                      />
+                    </div>
+                    <div className="flex items-center justify-between py-2">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="market-rate-toggle" className="text-sm font-medium">Market Lead Rate</Label>
+                        <p className="text-xs text-muted-foreground">Lead prices are dependent on market rates and are calculated within 24 hours of delivery.</p>
+                      </div>
+                      <Switch
+                        id="market-rate-toggle"
+                        checked={newIntegration.isMarketRate}
+                        onCheckedChange={(checked) => setNewIntegration({ ...newIntegration, isMarketRate: checked })}
+                        data-testid="switch-market-rate"
                       />
                     </div>
                     <Button
@@ -805,7 +820,13 @@ export default function DashboardCreate() {
                             </SelectContent>
                           </Select>
                         </TableCell>
-                        <TableCell className="font-mono">${integration.leadPrice}</TableCell>
+                        <TableCell className="font-mono">
+                          {integration.isMarketRate ? (
+                            <Badge variant="outline" className="bg-blue-500/10 text-blue-400 border-blue-500/20">Market</Badge>
+                          ) : (
+                            `$${integration.leadPrice}`
+                          )}
+                        </TableCell>
                         <TableCell className="font-mono">{integration.leadsReceived}</TableCell>
                         <TableCell>
                           {integration.isActive ? (

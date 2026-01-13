@@ -931,23 +931,36 @@ export default function FormBuilder() {
                       </p>
                     </div>
                     <div>
-                      <Label>Lead Price <span className="text-red-500">*</span></Label>
+                      <Label>Lead Price {!formData.isMarketRate && <span className="text-red-500">*</span>}</Label>
                       <div className="relative mt-1">
                         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">$</span>
                         <Input 
                           type="number"
                           min="0"
                           step="0.01"
-                          value={formData.leadPrice || ""} 
+                          value={formData.isMarketRate ? "" : (formData.leadPrice || "")} 
                           onChange={(e) => handleUpdateForm({ leadPrice: e.target.value })}
-                          placeholder="0.00"
-                          className={`pl-7 ${!formData.leadPrice ? 'border-amber-500' : ''}`}
+                          placeholder={formData.isMarketRate ? "Market rate" : "0.00"}
+                          disabled={formData.isMarketRate}
+                          className={`pl-7 ${formData.isMarketRate ? 'opacity-50' : (!formData.leadPrice ? 'border-amber-500' : '')}`}
                           data-testid="input-lead-price"
                         />
                       </div>
                       <p className="text-xs text-muted-foreground mt-2">
                         Price charged per lead from this form. Required before publishing.
                       </p>
+                    </div>
+                    <div className="flex items-center justify-between py-2 border-t border-border mt-2 pt-4">
+                      <div className="space-y-0.5">
+                        <Label htmlFor="form-market-rate-toggle" className="text-sm font-medium">Market Lead Rate</Label>
+                        <p className="text-xs text-muted-foreground">Lead prices are dependent on market rates and are calculated within 24 hours of delivery.</p>
+                      </div>
+                      <Switch
+                        id="form-market-rate-toggle"
+                        checked={formData.isMarketRate || false}
+                        onCheckedChange={(checked) => handleUpdateForm({ isMarketRate: checked })}
+                        data-testid="switch-form-market-rate"
+                      />
                     </div>
                   </CardContent>
                 </Card>
