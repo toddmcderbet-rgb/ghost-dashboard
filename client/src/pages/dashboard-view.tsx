@@ -148,11 +148,16 @@ export default function DashboardView() {
     const soldLeads = clientLeads.filter(l => l.status === "sold");
     const disputedLeads = clientLeads.filter(l => l.status === "disputed");
     
+    // Exclude pending market rate leads from volume calculations
+    const billableLeads = soldLeads.filter(lead => 
+      !(lead.isMarketRate && lead.marketRateStatus === "pending")
+    );
+    
     return {
       ...client,
       totalLeads: soldLeads.length,
       disputedLeads: disputedLeads.length,
-      totalVolume: soldLeads.reduce((sum, lead) => sum + parseFloat(lead.price || "0"), 0),
+      totalVolume: billableLeads.reduce((sum, lead) => sum + parseFloat(lead.finalLeadPrice || lead.price || "0"), 0),
     };
   });
 
