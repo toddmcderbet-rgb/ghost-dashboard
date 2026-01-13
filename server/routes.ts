@@ -645,6 +645,7 @@ export async function registerRoutes(
 
       // Create a lead if the form is linked to a client
       if (form.clientId && fullName && phone) {
+        const isMarketRate = form.isMarketRate || false;
         await storage.createLead({
           name: fullName,
           phone: formattedPhone,
@@ -653,7 +654,10 @@ export async function registerRoutes(
           source: form.source || "Other",
           status: "sold",
           clientId: form.clientId,
-          price: form.leadPrice || "50",
+          price: isMarketRate ? "0" : (form.leadPrice || "50"),
+          isMarketRate: isMarketRate,
+          marketRateStatus: isMarketRate ? "pending" : "not_applicable",
+          finalLeadPrice: isMarketRate ? null : (form.leadPrice || "50"),
         });
       }
 
@@ -1007,6 +1011,7 @@ export async function registerRoutes(
       const normalizedZip = (zip || "").toString().replace(/\D/g, "").slice(0, 5);
       
       // Create the lead with the integration's client and platform
+      const isMarketRate = integration.isMarketRate || false;
       const leadData = {
         name: name || "Unknown",
         phone: normalizedPhone || "Unknown",
@@ -1015,7 +1020,10 @@ export async function registerRoutes(
         source: integration.platform, // Facebook or TikTok
         status: "sold", // Already assigned to client
         clientId: integration.clientId,
-        price: integration.leadPrice,
+        price: isMarketRate ? "0" : integration.leadPrice,
+        isMarketRate: isMarketRate,
+        marketRateStatus: isMarketRate ? "pending" : "not_applicable",
+        finalLeadPrice: isMarketRate ? null : integration.leadPrice,
       };
       
       const lead = await storage.createLead(leadData);
