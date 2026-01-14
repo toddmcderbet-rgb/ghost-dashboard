@@ -1707,6 +1707,246 @@ export async function registerRoutes(
     }
   });
 
+  // ============================================
+  // INTERNAL LANDING PAGES MODULE (Isolated)
+  // ============================================
+
+  // Admin: Get all internal landing pages
+  app.get("/api/internal-landing/pages", async (_req, res) => {
+    try {
+      const pages = await storage.getAllInternalLandingPages();
+      res.json(pages);
+    } catch (error) {
+      console.error("Get internal landing pages error:", error);
+      res.status(500).json({ error: "Failed to fetch landing pages" });
+    }
+  });
+
+  // Admin: Get single internal landing page
+  app.get("/api/internal-landing/pages/:id", async (req, res) => {
+    try {
+      const page = await storage.getInternalLandingPageById(req.params.id);
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      res.json(page);
+    } catch (error) {
+      console.error("Get internal landing page error:", error);
+      res.status(500).json({ error: "Failed to fetch landing page" });
+    }
+  });
+
+  // Admin: Create internal landing page
+  app.post("/api/internal-landing/pages", async (req, res) => {
+    try {
+      const { name, slug } = req.body;
+      if (!name || !slug) {
+        return res.status(400).json({ error: "Name and slug are required" });
+      }
+      const existing = await storage.getInternalLandingPageBySlug(slug);
+      if (existing) {
+        return res.status(400).json({ error: "Slug already exists" });
+      }
+      const page = await storage.createInternalLandingPage({
+        name,
+        slug,
+        status: "draft",
+        heroVideoType: "url",
+        heroVideoUrl: null,
+        heroVideoFilePath: null,
+        heroPosterUrl: null,
+        copyJson: JSON.stringify({
+          page1Headline: "See If You Qualify",
+          page2Headline: "You Qualify! We'd love to help you get leads!",
+          disqualifyMessage: "Not a fit just yet — but keep us in mind as you grow!",
+          successMessage: "Submitted! Our team will be in touch with you via text shortly!",
+          mainHeadline: "LOCK IN $95 Leads BEFORE",
+          mainSubheadline: "Wed | Jan 21",
+          ctaText: "EXPIRES SOON | SEE IF YOU QUALIFY"
+        }),
+        configJson: JSON.stringify({
+          revenueOptions: [
+            { value: "1-15k", label: "$1K - $15K/mo", qualifies: false },
+            { value: "15-50k", label: "$15K - $50K/mo", qualifies: true },
+            { value: "50-100k", label: "$50K - $100K/mo", qualifies: true },
+            { value: "100k+", label: "$100K+/mo", qualifies: true }
+          ],
+          nicheChips: ["Hardscaping", "Turf", "Pavers/Patios", "Landscape Lighting", "Sod", "Irrigation"]
+        }),
+        metaPixelId: null,
+        trackingPixelUrl: null,
+      });
+      res.status(201).json(page);
+    } catch (error) {
+      console.error("Create internal landing page error:", error);
+      res.status(500).json({ error: "Failed to create landing page" });
+    }
+  });
+
+  // Admin: Update internal landing page
+  app.put("/api/internal-landing/pages/:id", async (req, res) => {
+    try {
+      const page = await storage.getInternalLandingPageById(req.params.id);
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      const updates: any = {};
+      const allowedFields = ["name", "slug", "status", "heroVideoType", "heroVideoUrl", "heroVideoFilePath", "heroPosterUrl", "copyJson", "configJson", "metaPixelId", "trackingPixelUrl"];
+      for (const field of allowedFields) {
+        if (req.body[field] !== undefined) {
+          updates[field] = req.body[field];
+        }
+      }
+      if (updates.slug && updates.slug !== page.slug) {
+        const existing = await storage.getInternalLandingPageBySlug(updates.slug);
+        if (existing) {
+          return res.status(400).json({ error: "Slug already exists" });
+        }
+      }
+      const updated = await storage.updateInternalLandingPage(req.params.id, updates);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update internal landing page error:", error);
+      res.status(500).json({ error: "Failed to update landing page" });
+    }
+  });
+
+  // Admin: Delete internal landing page
+  app.delete("/api/internal-landing/pages/:id", async (req, res) => {
+    try {
+      await storage.deleteInternalLandingPage(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete internal landing page error:", error);
+      res.status(500).json({ error: "Failed to delete landing page" });
+    }
+  });
+
+  // Admin: Get submissions for a landing page
+  app.get("/api/internal-landing/pages/:id/submissions", async (req, res) => {
+    try {
+      const submissions = await storage.getInternalLandingSubmissions(req.params.id);
+      res.json(submissions);
+    } catch (error) {
+      console.error("Get internal landing submissions error:", error);
+      res.status(500).json({ error: "Failed to fetch submissions" });
+    }
+  });
+
+  // Admin: Get all internal landing submissions (for Internal Leads tab)
+  app.get("/api/internal-landing/submissions", async (_req, res) => {
+    try {
+      const submissions = await storage.getAllInternalLandingSubmissions();
+      res.json(submissions);
+    } catch (error) {
+      console.error("Get all internal landing submissions error:", error);
+      res.status(500).json({ error: "Failed to fetch submissions" });
+    }
+  });
+
+  // Public: Get landing page by slug (no auth)
+  app.get("/api/internal-landing/public/:slug", async (req, res) => {
+    try {
+      const page = await storage.getLiveInternalLandingPageBySlug(req.params.slug);
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      await storage.incrementInternalLandingPageVisits(page.id);
+      res.json({
+        id: page.id,
+        name: page.name,
+        slug: page.slug,
+        heroVideoType: page.heroVideoType,
+        heroVideoUrl: page.heroVideoUrl,
+        heroVideoFilePath: page.heroVideoFilePath,
+        heroPosterUrl: page.heroPosterUrl,
+        copyJson: page.copyJson,
+        configJson: page.configJson,
+        metaPixelId: page.metaPixelId,
+      });
+    } catch (error) {
+      console.error("Get public landing page error:", error);
+      res.status(500).json({ error: "Failed to fetch landing page" });
+    }
+  });
+
+  // Public: Get default landing page (for /takeoff without slug)
+  app.get("/api/internal-landing/public", async (_req, res) => {
+    try {
+      const page = await storage.getDefaultLiveInternalLandingPage();
+      if (!page) {
+        return res.status(404).json({ error: "No live landing page available" });
+      }
+      await storage.incrementInternalLandingPageVisits(page.id);
+      res.json({
+        id: page.id,
+        name: page.name,
+        slug: page.slug,
+        heroVideoType: page.heroVideoType,
+        heroVideoUrl: page.heroVideoUrl,
+        heroVideoFilePath: page.heroVideoFilePath,
+        heroPosterUrl: page.heroPosterUrl,
+        copyJson: page.copyJson,
+        configJson: page.configJson,
+        metaPixelId: page.metaPixelId,
+      });
+    } catch (error) {
+      console.error("Get default landing page error:", error);
+      res.status(500).json({ error: "Failed to fetch landing page" });
+    }
+  });
+
+  // Public: Submit form on landing page (no auth)
+  app.post("/api/internal-landing/public/:slug/submit", async (req, res) => {
+    try {
+      const page = await storage.getLiveInternalLandingPageBySlug(req.params.slug);
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      const { revenueRange, nicheText, qualified, name, phone } = req.body;
+      if (!revenueRange || !nicheText || qualified === undefined) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const submission = await storage.createInternalLandingSubmission({
+        landingPageId: page.id,
+        monthKey,
+        revenueRange,
+        nicheText,
+        qualified,
+        name: name || null,
+        phone: phone ? normalizePhone(phone) : null,
+        ipAddress: (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.socket.remoteAddress || null,
+        userAgent: req.headers["user-agent"] || null,
+        referrer: req.headers["referer"] || null,
+        acceptLanguage: req.headers["accept-language"] || null,
+      });
+
+      // Fire tracking beacon if configured
+      if (page.trackingPixelUrl && qualified) {
+        try {
+          const trackingUrl = new URL(page.trackingPixelUrl);
+          trackingUrl.searchParams.set("submission_id", submission.id);
+          trackingUrl.searchParams.set("page_slug", page.slug);
+          trackingUrl.searchParams.set("qualified", "true");
+          fetch(trackingUrl.toString()).catch(() => {});
+        } catch (e) {
+          console.error("Tracking beacon error:", e);
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        submissionId: submission.id,
+        qualified,
+      });
+    } catch (error) {
+      console.error("Submit internal landing form error:", error);
+      res.status(500).json({ error: "Failed to submit form" });
+    }
+  });
+
   return httpServer;
 }
 
