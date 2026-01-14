@@ -1,0 +1,192 @@
+You are working inside an existing application called Ghost Leads.
+
+Your task is to implement/repair a single internal landing page funnel under a new Create & Build tab called:
+✅ “Internal Lead Generation Landing Pages”
+
+This is a focused extension of the prior attempt. It must be:
+- Mobile-first
+- Extremely fast load
+- Clean premium Ghost Leads aesthetic
+- Isolated from other systems (do NOT refactor existing core features)
+- It MAY write submissions into the existing Lead Inventory area, but rename that tab to “Internal Leads”.
+
+DO NOT break or change existing routes or features besides what is explicitly requested below.
+
+────────────────────────────────────────────
+GOAL
+────────────────────────────────────────────
+Create one primary landing page with slug:
+  /takeoff
+
+This page should visually resemble the provided inspiration (image 1) layout:
+- A hero section with a video at the top (autoplays)
+- The form is near the fold (visible quickly on mobile)
+- Page is dark/black Ghost Leads styling
+- Premium feel, minimal, conversion-focused
+
+We own the referenced page and assets; you may replicate the structure and layout, but optimize for speed.
+
+────────────────────────────────────────────
+CREATE & BUILD → INTERNAL LANDING PAGES (ADMIN UI)
+────────────────────────────────────────────
+Add a NEW tab under Create & Build:
+  “Internal Lead Generation Landing Pages”
+
+Inside it, create a simple manager for landing pages. For now, we only need ONE page:
+  /takeoff
+
+Backend / Admin must allow:
+1) Upload/replace the HERO VIDEO (MP4 preferred)
+   - Stored in app storage and served from Ghost Leads domain
+   - Must be optimized: compressed, stream-friendly, fast to load
+2) Configure per-page Meta Pixel ID (string)
+3) Configure optional basic copy fields:
+   - Headline text
+   - Subheadline text
+   - CTA text
+   (Provide sensible defaults if not set)
+
+IMPORTANT:
+- Keep this feature isolated as a separate module.
+- Use new isolated tables only if needed for “internal landing page configs”.
+- Do NOT reuse existing tables unless absolutely necessary.
+- Do NOT alter other Create & Build behavior.
+
+────────────────────────────────────────────
+LANDING PAGE: /takeoff (PUBLIC, NO LOGIN)
+────────────────────────────────────────────
+The page should be:
+- Dark background (black/charcoal)
+- Ghost logo centered at top
+- Mobile-first layout
+- Video autoplays at top
+- Form appears near the fold (do not push it far down)
+
+VIDEO REQUIREMENTS (IMPORTANT)
+- Autoplay on load
+- SOUND ON
+- Loop enabled
+- If mobile browser blocks autoplay with sound, implement the best possible fallback:
+  - Show a minimal “Tap to unmute / play with sound” overlay on first interaction
+  - After user taps, video plays with sound
+- Use playsInline, muted=false when possible; handle mobile restrictions gracefully.
+- Preload metadata; do not block page render.
+
+COUNTDOWN TIMER (IMPORTANT)
+We want a “Limited Time” countdown at the top:
+- Always starts at “6 days remaining” for a user’s FIRST visit
+- Does NOT reset on refresh
+- Per-user persistent countdown (use localStorage with a stored start timestamp)
+- Show “6 days left to order 1 lead to start”
+- Ensure it cannot be gamed by refresh
+- Clean UI pill/banner
+
+COPY REQUIREMENTS (on page)
+This is Ghost Leads positioning:
+- Premium lead sourcing platform
+- We source the leads, they only pay per lead
+- Market rate range: $75–$150 per lead
+- Leads include: Name + VERIFIED PHONE NUMBER + quote request + details
+- Delivered instantly
+- Include small bullet/value blocks for speed
+
+Also include:
+FOR A LIMITED TIME: “ORDER 1 LEAD TO START”
+
+────────────────────────────────────────────
+FORM REQUIREMENTS (2-STEP QUALIFICATION)
+────────────────────────────────────────────
+The form should be a 2-step UI (like a Typeform feel), but still fast.
+
+STEP 1: Qualification
+Headline: “✅ See If You Qualify”
+
+Fields:
+1) Monthly Revenue (select)
+   - 1–15K → DISQUALIFY
+   - 15–50K → qualify
+   - 50–100K → qualify
+   - 100K+ → qualify
+
+2) Landscaping niche (text input)
+   - Allow open-ended
+   - Show clickable examples underneath (chips):
+     Hardscaping, Turf, Pavers, Sod, Outdoor Lighting, Irrigation, Full-Service Landscaping
+   Clicking chips can autofill/append.
+
+If disqualified:
+Show a clean message screen:
+“You’re not a fit just yet — but keep us in mind as you grow!”
+No extra CTA. Let them close or restart.
+
+If qualified:
+Go to STEP 2.
+
+STEP 2: Contact
+Show:
+✅ “You Qualify! We’d love to help you get leads!”
+
+Fields:
+- Name (required)
+- Phone number (required, format/validation)
+Submit button: strong primary Ghost style
+
+AFTER SUBMIT (IMPORTANT UX)
+- Trigger confetti animation
+- Show confirmation:
+  “✅ Submitted! Our team will be in touch with you via text shortly!”
+- Display what they submitted (name + phone + revenue + niche) in a clean summary card
+- Then remain on page (no redirect)
+
+TRACKING (Meta Pixel)
+- After successful form submission ONLY:
+  fire Meta Pixel event using the per-page Pixel ID:
+    fbq('init', PIXEL_ID)
+    fbq('track', 'Lead')
+- Do not fire pixel on page load; only on successful submit
+- Ensure fbq script loads async and does not slow page render
+
+────────────────────────────────────────────
+SUBMISSIONS: WHERE THEY GO
+────────────────────────────────────────────
+Rename existing “Lead Inventory” tab to:
+✅ “Internal Leads”
+
+Submissions from /takeoff must appear there.
+
+Store fields:
+- Name
+- Phone
+- Revenue range
+- Landscaping niche
+- Source = “Internal / Takeoff”
+- Created timestamp
+- Any internal metadata you already store for leads (do not break existing schema)
+Do NOT assign “market lead rate” or pricing to these.
+
+Make sure Internal Leads list can display these leads clearly, and they are searchable like other leads.
+
+────────────────────────────────────────────
+PERFORMANCE REQUIREMENTS (VERY IMPORTANT)
+────────────────────────────────────────────
+- Fast load (optimize video delivery and lazy load where appropriate)
+- Avoid heavy libraries unless already installed
+- Keep JS minimal
+- No blocking network requests
+- Mobile-first layout and typography
+
+────────────────────────────────────────────
+DELIVERABLES
+────────────────────────────────────────────
+Implement:
+1) Admin tab under Create & Build: Internal Lead Generation Landing Pages
+   - Manage /takeoff config (video upload + pixel id + copy)
+2) Public page /takeoff with the described layout and behavior
+3) Lead capture logic that stores into Internal Leads (renamed Lead Inventory)
+4) Confetti + success UI
+5) Per-user 6-day countdown using localStorage that persists across refresh
+6) Meta Pixel fires only on successful submit
+
+Do NOT modify unrelated code.
+
+Proceed carefully and keep everything modular.

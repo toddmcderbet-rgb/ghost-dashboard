@@ -1,0 +1,124 @@
+{
+  "colorScheme": "light",
+  "fonts": [
+    {
+      "family": "sans-serif",
+      "count": 96
+    },
+    {
+      "family": "Arial",
+      "count": 25
+    },
+    {
+      "family": "Figtree",
+      "count": 22
+    },
+    {
+      "family": "ui-sans-serif",
+      "count": 18
+    },
+    {
+      "family": "system-ui",
+      "count": 18
+    },
+    {
+      "family": "-apple-system",
+      "count": 18
+    },
+    {
+      "family": "BlinkMacSystemFont",
+      "count": 18
+    },
+    {
+      "family": "Segoe UI",
+      "count": 18
+    },
+    {
+      "family": "Roboto",
+      "count": 18
+    },
+    {
+      "family": "Helvetica Neue",
+      "count": 18
+    }
+  ],
+  "colors": {
+    "primary": "#6B7280",
+    "accent": "#21A308",
+    "background": "#F3F3F3",
+    "textPrimary": "#000000",
+    "link": "#21A308"
+  },
+  "typography": {
+    "fontFamilies": {
+      "primary": "Figtree",
+      "heading": "Figtree"
+    },
+    "fontStacks": {
+      "body": [
+        "Figtree",
+        "sans-serif"
+      ],
+      "heading": [
+        "Figtree",
+        "sans-serif"
+      ],
+      "paragraph": [
+        "sans-serif"
+      ]
+    },
+    "fontSizes": {
+      "h1": "16px",
+      "h2": "13px",
+      "body": "16px"
+    }
+  },
+  "spacing": {
+    "baseUnit": 4,
+    "borderRadius": "0px"
+  },
+  "components": {
+    "input": {
+      "background": "transparent",
+      "textColor": "#000000",
+      "borderColor": null,
+      "borderRadius": "0px",
+      "borderRadiusCorners": {
+        "topLeft": "0px",
+        "topRight": "0px",
+        "bottomRight": "0px",
+        "bottomLeft": "0px"
+      },
+      "shadow": "none"
+    }
+  },
+  "images": {
+    "logo": "File saved at: attached_assets/logo.png",
+    "favicon": "File saved at: attached_assets/favicon.png",
+    "ogImage": null
+  },
+  "__framework_hints": [],
+  "__llm_logo_reasoning": {
+    "selectedIndex": 0,
+    "reasoning": "Strong indicators: header logo linking to homepage, header location, visible, highest logo on page, class contains logo, alt exactly matches brand name \"Ghost Media\", reasonable size. Score: 127 (clear winner by 127 points)",
+    "confidence": 0.9
+  },
+  "__llm_button_reasoning": {
+    "primary": {
+      "index": -1,
+      "text": "N/A",
+      "reasoning": "LLM failed"
+    },
+    "secondary": {
+      "index": -1,
+      "text": "N/A",
+      "reasoning": "LLM failed"
+    },
+    "confidence": 0
+  },
+  "confidence": {
+    "buttons": 0,
+    "colors": 0,
+    "overall": 0
+  }
+}
