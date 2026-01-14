@@ -12,6 +12,8 @@ import { Loader2, CheckCircle2, XCircle, Star, Settings, Zap, Smile, Phone, Mail
 import confetti from "canvas-confetti";
 import ghostLogo from "@assets/logo.png";
 
+import Screenshot_2026_01_14_at_3_14_19_PM from "@assets/Screenshot 2026-01-14 at 3.14.19 PM.png";
+
 interface LandingPageData {
   id: string;
   name: string;
@@ -241,21 +243,12 @@ export default function InternalLandingPublic() {
           animation: marquee 20s linear infinite;
         }
       `}</style>
-
-      <header className="bg-white py-3 px-4 flex items-center justify-between border-b border-neutral-200">
-        <button className="p-2">
-          <div className="w-6 h-0.5 bg-black mb-1.5"></div>
-          <div className="w-6 h-0.5 bg-black mb-1.5"></div>
-          <div className="w-6 h-0.5 bg-black"></div>
-        </button>
-        <img src={ghostLogo} alt="Ghost Media" className="h-10 object-contain" />
-        <button className="p-2">
-          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 100 4 2 2 0 000-4z" />
-          </svg>
-        </button>
+      <header className="bg-black py-4 px-4 flex items-center justify-center">
+        <div className="flex items-center gap-3">
+          <img src={Screenshot_2026_01_14_at_3_14_19_PM} alt="Ghost Leads" className="h-10 object-contain" />
+          <span className="text-white text-xl font-bold tracking-tight">GHOST LEADS</span>
+        </div>
       </header>
-
       <section className="bg-amber-100 py-8 px-4 text-center">
         <div className="flex justify-center mb-2">
           {[...Array(5)].map((_, i) => (
@@ -267,7 +260,6 @@ export default function InternalLandingPublic() {
         </h1>
         <CountdownTimer />
       </section>
-
       <section className="bg-amber-100 px-4 pb-6">
         <div className="max-w-md mx-auto">
           <div className="bg-neutral-900 rounded-xl overflow-hidden shadow-2xl">
@@ -291,20 +283,17 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section className="bg-black py-3 overflow-hidden">
         <p className="text-white text-center text-sm font-medium tracking-wide">
           *LIMITED TIME: ORDER 1 LEAD TO START
         </p>
       </section>
-
       <section className="bg-amber-400 py-2 overflow-hidden">
         <Marquee 
           text="👇 EXPIRES SOON | SEE IF YOU QUALIFY 👇" 
           className="text-black font-bold text-sm"
         />
       </section>
-
       <section ref={formRef} className="bg-neutral-100 py-8 px-4">
         <form onSubmit={handleSubmit} className="max-w-md mx-auto space-y-4">
           <div>
@@ -388,14 +377,12 @@ export default function InternalLandingPublic() {
           </p>
         </form>
       </section>
-
       <section className="bg-sky-400 py-2 overflow-hidden">
         <Marquee 
           text="📥 GET LEADS TO YOUR PHONE 📥" 
           className="text-white font-bold text-sm"
         />
       </section>
-
       <section className="bg-white py-8 px-4">
         <div className="max-w-md mx-auto">
           <div className="bg-neutral-100 rounded-2xl p-4 shadow-lg">
@@ -439,7 +426,6 @@ export default function InternalLandingPublic() {
           </p>
         </div>
       </section>
-
       <section className="bg-black py-12 px-4">
         <div className="max-w-md mx-auto text-center">
           <h2 className="text-4xl md:text-5xl font-black text-white mb-2" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
@@ -507,7 +493,6 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section className="bg-white py-12 px-4">
         <div className="max-w-md mx-auto space-y-10">
           <div className="text-center">
@@ -535,7 +520,6 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section className="bg-white py-12 px-4 border-t border-neutral-200">
         <div className="max-w-md mx-auto">
           <h2 className="text-3xl font-bold text-center mb-8">Real Reviews from Real People</h2>
@@ -597,11 +581,9 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <footer className="bg-black py-8 px-4 text-center">
         <p className="text-neutral-500 text-sm">Copyright © 2025 Ghost Media. All Rights Reserved.</p>
       </footer>
-
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black to-transparent md:hidden">
         <Button 
           className="w-full h-14 bg-amber-400 hover:bg-amber-500 text-black font-bold text-lg"
