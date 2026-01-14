@@ -470,35 +470,88 @@ export default function InternalLandingPublic() {
         </Marquee>
       </section>
       <section ref={formRef} className="bg-[#0B0B0B] py-6 px-4">
+        <style>{`
+          .revenue-btn {
+            position: relative;
+            background: #F7F7F7;
+            color: #0B0B0B;
+            border: 1px solid rgba(76, 224, 140, 0.85);
+            box-shadow: 0 0 0 2px rgba(76, 224, 140, 0.12), 0 10px 30px rgba(0,0,0,0.35);
+            transition: transform 120ms ease, background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+          }
+          .revenue-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 100%);
+            border-radius: inherit;
+            pointer-events: none;
+          }
+          .revenue-btn:active {
+            transform: scale(0.99);
+          }
+          .revenue-btn.selected {
+            background: #4CE08C;
+            color: #07110A;
+            border: 1px solid rgba(76, 224, 140, 1);
+            box-shadow: 0 0 0 3px rgba(76, 224, 140, 0.25), 0 16px 40px rgba(0,0,0,0.45);
+          }
+          .services-input {
+            background: #F7F7F7;
+            color: #0B0B0B;
+            border: 1px solid rgba(76, 224, 140, 0.65);
+            box-shadow: 0 0 0 2px rgba(76, 224, 140, 0.10);
+            min-height: 52px;
+            font-size: 16px;
+          }
+          .services-input::placeholder {
+            color: rgba(0,0,0,0.5);
+          }
+          .services-input:focus {
+            box-shadow: 0 0 0 3px rgba(76, 224, 140, 0.22);
+            outline: none;
+          }
+          .continue-btn {
+            height: 56px;
+            background: #4CE08C;
+            color: #07110A;
+            font-weight: 600;
+          }
+          .continue-btn:disabled {
+            background: rgba(76,224,140,0.25);
+            color: rgba(255,255,255,0.6);
+            box-shadow: none;
+          }
+        `}</style>
         <div className="max-w-md mx-auto">
           <h2 className="text-xl font-bold text-white text-center mb-4">See If You Qualify 👇</h2>
           
           <div className="space-y-5">
             <div>
               <Label className="text-white mb-3 block text-sm">What's your average monthly revenue?</Label>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-3">
                 {config.revenueOptions.map((option) => (
-                  <Button
+                  <button
                     key={option.value}
-                    variant="outline"
-                    className={`h-12 border-2 text-sm transition-all ${
-                      revenueRange === option.value 
-                        ? "bg-[#1ED760]/10 border-[#1ED760] text-[#1ED760]" 
-                        : "bg-[#141414] border-[#333] text-white hover:border-[#1ED760]/50"
+                    className={`revenue-btn h-14 px-4 rounded-lg text-sm font-medium ${
+                      revenueRange === option.value ? "selected" : ""
                     }`}
                     onClick={() => setRevenueRange(option.value)}
                     data-testid={`button-revenue-${option.value}`}
                   >
                     {option.label}
-                  </Button>
+                  </button>
                 ))}
               </div>
             </div>
 
             <div>
               <Label className="text-white mb-2 block text-sm">What services do you offer?</Label>
-              <Input
-                className="h-12 bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+              <input
+                className="services-input w-full px-4 rounded-lg"
                 placeholder="e.g., Hardscaping, Turf, Landscaping..."
                 value={nicheText}
                 onChange={(e) => setNicheText(e.target.value)}
@@ -509,15 +562,15 @@ export default function InternalLandingPublic() {
               </p>
             </div>
 
-            <Button
-              className="w-full h-12 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold"
+            <button
+              className="continue-btn w-full rounded-lg flex items-center justify-center text-lg"
               onClick={handleQualifySubmit}
               disabled={!revenueRange || !nicheText.trim()}
               data-testid="button-qualify-inline"
             >
               Continue
               <ChevronRight className="w-5 h-5 ml-2" />
-            </Button>
+            </button>
           </div>
         </div>
       </section>

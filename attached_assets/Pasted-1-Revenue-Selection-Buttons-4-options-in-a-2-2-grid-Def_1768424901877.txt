@@ -1,0 +1,120 @@
+1) Revenue Selection Buttons (4 options in a 2×2 grid)
+Default (unselected) state
+
+Background: light / inverted compared to the dark card (ex: off-white #F7F7F7)
+
+Text: dark (#0B0B0B)
+
+Border: 1px solid rgba(76, 224, 140, 0.85) (Ghost green)
+
+Outer glow always on (subtle):
+
+box-shadow: 0 0 0 2px rgba(76, 224, 140, 0.12), 0 10px 30px rgba(0,0,0,0.35);
+
+Add a tasteful “shine” without animation:
+
+Use ::before with a faint top highlight gradient so it looks glossy/premium (but subtle)
+
+Selected state
+
+When user taps one option:
+
+Background becomes Ghost green: #4CE08C
+
+Text becomes near-black: #07110A
+
+Border becomes stronger: 1px solid rgba(76, 224, 140, 1)
+
+Glow increases slightly:
+
+box-shadow: 0 0 0 3px rgba(76, 224, 140, 0.25), 0 16px 40px rgba(0,0,0,0.45);
+
+The selected state should be persistent until user chooses a different option.
+
+Tap feedback (mobile)
+
+On press (active), slightly shrink:
+
+transform: scale(0.99);
+
+Transition should be quick and snappy:
+
+transition: transform 120ms ease, background 160ms ease, box-shadow 160ms ease, border-color 160ms ease;
+
+Layout constraints
+
+2×2 grid, thumb friendly:
+
+min height 56px
+
+generous padding
+
+spacing between buttons ~12px
+
+Make buttons full-width inside each grid cell.
+
+2) “What services do you offer?” Text Input
+
+Match the inverted premium style:
+
+Background: #F7F7F7
+
+Text: #0B0B0B
+
+Placeholder: medium gray rgba(0,0,0,0.5)
+
+Border: 1px solid rgba(76, 224, 140, 0.65)
+
+Subtle green outline always (like buttons):
+
+box-shadow: 0 0 0 2px rgba(76, 224, 140, 0.10);
+
+On focus:
+
+stronger border + glow:
+
+box-shadow: 0 0 0 3px rgba(76, 224, 140, 0.22);
+
+Input should feel tall and easy to type on mobile (min-height 52px, font-size 16px so iOS doesn’t zoom).
+
+3) Continue Button
+
+Keep it green, premium, full-width:
+
+Height: 56px
+
+Strong readable text
+
+Disabled until:
+
+user selects revenue AND has non-empty services text
+
+Disabled state should be obvious but still on-brand:
+
+background: rgba(76,224,140,0.25)
+
+text: rgba(255,255,255,0.6)
+
+remove strong glow when disabled
+
+Implementation Notes
+
+Use existing component structure. Only adjust CSS + small state handling.
+
+Add selectedRevenue state (string) and services state (string) if not already.
+
+Ensure the selected button uses a .selected class or data-selected=true.
+
+Do NOT introduce hover-based styling.
+
+Keep everything mobile-first and accessible (proper contrast, large tap targets).
+
+Deliverable
+
+Return:
+
+Updated CSS (or Tailwind class updates if using Tailwind)
+
+Any small React/JS changes needed for selected state + disabled Continue logic
+
+Make sure this applies only to the embedded quiz component and doesn’t affect other pages/components.
