@@ -398,3 +398,86 @@ export async function submitDemoRequest(data: {
   }
   return result;
 }
+
+// Internal Landing Pages operations
+export async function getAllInternalLandingPages(): Promise<any[]> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages`);
+  if (!response.ok) throw new Error("Failed to fetch internal landing pages");
+  return response.json();
+}
+
+export async function getInternalLandingPageById(id: string): Promise<any> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch internal landing page");
+  return response.json();
+}
+
+export async function createInternalLandingPage(data: { name: string; slug: string }): Promise<any> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to create internal landing page");
+  }
+  return response.json();
+}
+
+export async function updateInternalLandingPage(id: string, data: Record<string, any>): Promise<any> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to update internal landing page");
+  }
+  return response.json();
+}
+
+export async function deleteInternalLandingPage(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete internal landing page");
+}
+
+export async function getAllInternalLandingSubmissions(): Promise<any[]> {
+  const response = await fetch(`${API_BASE}/internal-landing/submissions`);
+  if (!response.ok) throw new Error("Failed to fetch internal landing submissions");
+  return response.json();
+}
+
+export async function getPublicInternalLandingPage(slug: string): Promise<any> {
+  const response = await fetch(`${API_BASE}/internal-landing/public/${slug}`);
+  if (!response.ok) throw new Error("Landing page not found");
+  return response.json();
+}
+
+export async function getDefaultPublicInternalLandingPage(): Promise<any> {
+  const response = await fetch(`${API_BASE}/internal-landing/public`);
+  if (!response.ok) throw new Error("No live landing page available");
+  return response.json();
+}
+
+export async function submitInternalLandingForm(slug: string, data: {
+  revenueRange: string;
+  nicheText: string;
+  qualified: boolean;
+  name?: string;
+  phone?: string;
+}): Promise<{ success: boolean; submissionId: string; qualified: boolean }> {
+  const response = await fetch(`${API_BASE}/internal-landing/public/${slug}/submit`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to submit form");
+  }
+  return response.json();
+}

@@ -28,7 +28,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests, searchDemoRequests, deleteDemoRequest } from "@/lib/api";
+import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests, searchDemoRequests, deleteDemoRequest, getAllInternalLandingPages, createInternalLandingPage, updateInternalLandingPage, deleteInternalLandingPage } from "@/lib/api";
 import type { ExternalIntegration } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -73,6 +73,11 @@ export default function DashboardCreate() {
   const { data: integrations = [] } = useQuery({
     queryKey: ["externalIntegrations"],
     queryFn: getAllExternalIntegrations,
+  });
+
+  const { data: internalLandingPages = [] } = useQuery({
+    queryKey: ["internalLandingPages"],
+    queryFn: getAllInternalLandingPages,
   });
 
   const { data: savedRedirectUrl } = useQuery({
@@ -231,6 +236,49 @@ export default function DashboardCreate() {
     },
   });
 
+  // Internal Landing Pages mutations
+  const [isLandingPageDialogOpen, setIsLandingPageDialogOpen] = useState(false);
+  const [newLandingPageName, setNewLandingPageName] = useState("");
+  const [landingPageToDelete, setLandingPageToDelete] = useState<{ id: string; name: string } | null>(null);
+
+  const createLandingPageMutation = useMutation({
+    mutationFn: (data: { name: string; slug: string }) => createInternalLandingPage(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internalLandingPages"] });
+      setIsLandingPageDialogOpen(false);
+      setNewLandingPageName("");
+      toast({ title: "Landing Page Created", description: "You can now edit the page settings." });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message || "Failed to create landing page.", variant: "destructive" });
+    },
+  });
+
+  const toggleLandingPageMutation = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => updateInternalLandingPage(id, { status }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internalLandingPages"] });
+    },
+  });
+
+  const deleteLandingPageMutation = useMutation({
+    mutationFn: (id: string) => deleteInternalLandingPage(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internalLandingPages"] });
+      setLandingPageToDelete(null);
+      toast({ title: "Landing Page Deleted", description: "The landing page has been removed." });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete landing page.", variant: "destructive" });
+    },
+  });
+
+  const handleCreateLandingPage = () => {
+    if (!newLandingPageName.trim()) return;
+    const slug = newLandingPageName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    createLandingPageMutation.mutate({ name: newLandingPageName, slug });
+  };
+
   const openConfigureModal = useCallback((integration: ExternalIntegration) => {
     setConfiguringIntegration(integration);
     setIsListening(false);
@@ -375,6 +423,10 @@ export default function DashboardCreate() {
             <TabsTrigger value="integrations" data-testid="tab-integrations">
               <Link2 className="w-4 h-4 mr-1" />
               External Leads
+            </TabsTrigger>
+            <TabsTrigger value="landing-pages" data-testid="tab-landing-pages">
+              <Globe className="w-4 h-4 mr-1" />
+              Internal Landing Pages
             </TabsTrigger>
           </TabsList>
 
@@ -891,6 +943,153 @@ export default function DashboardCreate() {
               </Card>
             )}
           </TabsContent>
+
+          {/* Internal Landing Pages Tab */}
+          <TabsContent value="landing-pages" className="space-y-4">
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-lg font-semibold">Internal Lead Gen Landing Pages</h3>
+                <p className="text-sm text-muted-foreground">Create and manage landing pages for internal lead generation campaigns</p>
+              </div>
+              <Dialog open={isLandingPageDialogOpen} onOpenChange={setIsLandingPageDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-create-landing-page">
+                    <Plus className="w-4 h-4 mr-2" />
+                    New Landing Page
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Create Landing Page</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4 pt-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="landingPageName">Page Name</Label>
+                      <Input
+                        id="landingPageName"
+                        placeholder="e.g., January Promo"
+                        value={newLandingPageName}
+                        onChange={(e) => setNewLandingPageName(e.target.value)}
+                        data-testid="input-landing-page-name"
+                      />
+                      {newLandingPageName.trim() && (
+                        <p className="text-xs text-muted-foreground">
+                          URL: /takeoff/{newLandingPageName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}
+                        </p>
+                      )}
+                    </div>
+                    <Button
+                      className="w-full"
+                      onClick={handleCreateLandingPage}
+                      disabled={!newLandingPageName.trim() || createLandingPageMutation.isPending}
+                      data-testid="button-confirm-create-landing-page"
+                    >
+                      {createLandingPageMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Create Page"}
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {internalLandingPages.length === 0 ? (
+              <Card className="text-center py-12">
+                <CardContent>
+                  <Globe className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-2">No Landing Pages Yet</h3>
+                  <p className="text-muted-foreground mb-4">Create your first internal lead generation landing page</p>
+                  <Button onClick={() => setIsLandingPageDialogOpen(true)} data-testid="button-create-first-landing-page">
+                    <Plus className="w-4 h-4 mr-2" />
+                    Create Landing Page
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Slug</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="text-right">Visits</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {internalLandingPages.map((page: any) => (
+                      <TableRow key={page.id}>
+                        <TableCell className="font-medium">{page.name}</TableCell>
+                        <TableCell>
+                          <code className="text-xs bg-muted px-2 py-1 rounded">/takeoff/{page.slug}</code>
+                        </TableCell>
+                        <TableCell>
+                          {page.status === "live" ? (
+                            <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
+                              <CheckCircle2 className="w-3 h-3 mr-1" /> Live
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-yellow-500/10 text-yellow-500 border-yellow-500/20">
+                              <Clock className="w-3 h-3 mr-1" /> Draft
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">{page.visits || 0}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex gap-1 justify-end">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                const url = `${window.location.origin}/takeoff/${page.slug}`;
+                                navigator.clipboard.writeText(url);
+                                toast({ title: "Copied", description: "Landing page URL copied to clipboard." });
+                              }}
+                              data-testid={`button-copy-landing-page-${page.id}`}
+                            >
+                              <Copy className="w-3 h-3" />
+                            </Button>
+                            <a href={`/takeoff/${page.slug}`} target="_blank" rel="noopener noreferrer">
+                              <Button size="sm" variant="outline" data-testid={`button-preview-landing-page-${page.id}`}>
+                                <Eye className="w-3 h-3" />
+                              </Button>
+                            </a>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => navigate(`/dashboard/landing-pages/${page.id}`)}
+                              data-testid={`button-edit-landing-page-${page.id}`}
+                            >
+                              <Settings className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => toggleLandingPageMutation.mutate({
+                                id: page.id,
+                                status: page.status === "live" ? "draft" : "live"
+                              })}
+                              data-testid={`button-toggle-landing-page-${page.id}`}
+                            >
+                              {page.status === "live" ? <PowerOff className="w-3 h-3" /> : <Power className="w-3 h-3" />}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                              onClick={() => setLandingPageToDelete({ id: page.id, name: page.name })}
+                              data-testid={`button-delete-landing-page-${page.id}`}
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+            )}
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -943,6 +1142,33 @@ export default function DashboardCreate() {
               data-testid="button-confirm-delete-integration"
             >
               {deleteIntegrationMutation.isPending ? "Deleting..." : "Delete Integration"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!landingPageToDelete} onOpenChange={(open) => !open && !deleteLandingPageMutation.isPending && setLandingPageToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Landing Page</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete "{landingPageToDelete?.name}"? This action cannot be undone and all submissions will be permanently removed.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteLandingPageMutation.isPending} data-testid="button-cancel-delete-landing-page">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={(e) => {
+                e.preventDefault();
+                if (landingPageToDelete) {
+                  deleteLandingPageMutation.mutate(landingPageToDelete.id);
+                }
+              }}
+              disabled={deleteLandingPageMutation.isPending}
+              data-testid="button-confirm-delete-landing-page"
+            >
+              {deleteLandingPageMutation.isPending ? "Deleting..." : "Delete Landing Page"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

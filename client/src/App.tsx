@@ -19,6 +19,8 @@ import ClientOnboarding from "@/pages/client-onboarding";
 import BookDemo from "@/pages/book-demo";
 import FormBuilder from "@/pages/form-builder";
 import PublicLanding from "@/pages/public-landing";
+import InternalLandingPublic from "@/pages/internal-landing-public";
+import LandingPageEditor from "@/pages/landing-page-editor";
 import { Loader2 } from "lucide-react";
 
 function useIsPublicDomain() {
@@ -115,6 +117,15 @@ function AdminRouter() {
       
       {/* Proposal Public Route (no auth) */}
       <Route path="/p/:slug" component={ProposalPublic} />
+      
+      {/* Internal Landing Pages (public) */}
+      <Route path="/takeoff" component={InternalLandingPublic} />
+      <Route path="/takeoff/:slug" component={InternalLandingPublic} />
+      
+      {/* Landing Page Editor (admin) */}
+      <Route path="/dashboard/landing-pages/:id">
+        {() => <ProtectedRoute component={LandingPageEditor} />}
+      </Route>
       
       {/* External Client Route (token-based, no auth needed) */}
       <Route path="/c/:token" component={ClientView} />
