@@ -5,14 +5,10 @@ import { getPublicInternalLandingPage, getDefaultPublicInternalLandingPage, subm
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Loader2, CheckCircle2, XCircle, Star, Settings, Zap, Smile, Phone, Mail, User, MessageSquare } from "lucide-react";
+import { Loader2, CheckCircle2, XCircle, Star, ChevronRight, Phone, Zap, DollarSign, Users, MessageSquare, TrendingUp } from "lucide-react";
 import confetti from "canvas-confetti";
 import ghostLogo from "@assets/logo.png";
-
-import Screenshot_2026_01_14_at_3_14_19_PM from "@assets/Screenshot 2026-01-14 at 3.14.19 PM.png";
 
 interface LandingPageData {
   id: string;
@@ -51,12 +47,12 @@ interface PageConfig {
   nicheChips: string[];
 }
 
-function Marquee({ text, className = "" }: { text: string; className?: string }) {
+function Marquee({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={`overflow-hidden whitespace-nowrap ${className}`}>
       <div className="inline-flex animate-marquee">
-        {[...Array(10)].map((_, i) => (
-          <span key={i} className="mx-8">{text}</span>
+        {[...Array(3)].map((_, i) => (
+          <span key={i} className="flex items-center">{children}</span>
         ))}
       </div>
     </div>
@@ -97,15 +93,12 @@ function CountdownTimer() {
     return () => clearInterval(interval);
   }, []);
 
-  const targetDate = new Date();
-  targetDate.setDate(targetDate.getDate() + timeLeft.days);
-  const dayName = targetDate.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
-  const monthDay = targetDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }).toUpperCase();
-
   return (
-    <div className="text-center">
-      <p className="text-2xl md:text-4xl font-black tracking-wide text-amber-500" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
-        {dayName} | {monthDay}
+    <div className="bg-[#0B0B0B] border-t border-[#1a1a1a] py-3 px-4">
+      <p className="text-center text-sm">
+        <span className="text-[#9CA3AF]">LIMITED TIME:</span>{" "}
+        <span className="text-white">Order your first lead with no commitment</span>{" "}
+        <span className="text-[#1ED760] font-medium">{timeLeft.days} days remaining</span>
       </p>
     </div>
   );
@@ -114,14 +107,11 @@ function CountdownTimer() {
 export default function InternalLandingPublic() {
   const params = useParams<{ slug?: string }>();
   const formRef = useRef<HTMLDivElement>(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    message: "",
-    consent: false,
-  });
-  const [submitted, setSubmitted] = useState(false);
+  const [step, setStep] = useState<"landing" | "qualify" | "contact" | "success" | "disqualified">("landing");
+  const [revenueRange, setRevenueRange] = useState("");
+  const [nicheText, setNicheText] = useState("");
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
 
   const { data: pageData, isLoading, error } = useQuery({
     queryKey: ["internalLandingPublic", params.slug],
@@ -131,14 +121,14 @@ export default function InternalLandingPublic() {
   const copy = useMemo<CopyConfig>(() => {
     const defaults = {
       page1Headline: "See If You Qualify",
-      page2Headline: "You Qualify! We'd love to help you get leads!",
-      disqualifyMessage: "Not a fit just yet — but keep us in mind as you grow!",
-      successMessage: "Submitted! Our team will be in touch with you via text shortly!",
-      mainHeadline: "LOCK IN $95 Leads BEFORE",
-      mainSubheadline: "",
-      ctaText: "EXPIRES SOON | SEE IF YOU QUALIFY",
+      page2Headline: "You Qualify!",
+      disqualifyMessage: "Not a fit just yet — but you're on the right path.",
+      successMessage: "You're all set. Our team will text you shortly.",
+      mainHeadline: "Predictable Leads. Paid Per Qualified Result.",
+      mainSubheadline: "We source and deliver verified, high-intent leads. You only pay when they hit your inbox.",
+      ctaText: "See If You Qualify",
       leadPrice: "$75",
-      originalPrice: "$100",
+      originalPrice: "$150",
     };
     if (!pageData?.copyJson) return defaults;
     try {
@@ -147,6 +137,24 @@ export default function InternalLandingPublic() {
       return defaults;
     }
   }, [pageData?.copyJson]);
+
+  const config = useMemo<PageConfig>(() => {
+    const defaults = {
+      revenueOptions: [
+        { value: "1-15k", label: "$1K - $15K/mo", qualifies: false },
+        { value: "15-50k", label: "$15K - $50K/mo", qualifies: true },
+        { value: "50-100k", label: "$50K - $100K/mo", qualifies: true },
+        { value: "100k+", label: "$100K+/mo", qualifies: true }
+      ],
+      nicheChips: ["Hardscaping", "Turf", "Pavers/Patios", "Landscape Lighting", "Sod", "Irrigation", "Full-Service"]
+    };
+    if (!pageData?.configJson) return defaults;
+    try {
+      return { ...defaults, ...JSON.parse(pageData.configJson) };
+    } catch {
+      return defaults;
+    }
+  }, [pageData?.configJson]);
 
   useEffect(() => {
     if (pageData?.metaPixelId) {
@@ -170,24 +178,33 @@ export default function InternalLandingPublic() {
 
   const submitMutation = useMutation({
     mutationFn: () => submitInternalLandingForm(pageData?.slug || params.slug || "", {
-      revenueRange: "qualified",
-      nicheText: formData.message,
+      revenueRange,
+      nicheText,
       qualified: true,
-      name: formData.name,
-      phone: formData.phone,
+      name,
+      phone,
     }),
     onSuccess: () => {
-      setSubmitted(true);
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+      setStep("success");
+      confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 }, colors: ["#1ED760", "#ffffff"] });
       if (pageData?.metaPixelId && typeof window !== "undefined" && (window as any).fbq) {
         (window as any).fbq("track", "Lead");
       }
     },
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name || !formData.phone || !formData.consent) return;
+  const handleQualifySubmit = () => {
+    if (!revenueRange || !nicheText.trim()) return;
+    const selectedOption = config.revenueOptions.find(o => o.value === revenueRange);
+    if (selectedOption?.qualifies) {
+      setStep("contact");
+    } else {
+      setStep("disqualified");
+    }
+  };
+
+  const handleContactSubmit = () => {
+    if (!name.trim() || !phone.trim()) return;
     submitMutation.mutate();
   };
 
@@ -195,36 +212,201 @@ export default function InternalLandingPublic() {
     formRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
+  const selectedNiches = nicheText.split(",").map(n => n.trim()).filter(Boolean);
+
+  const toggleNiche = (niche: string) => {
+    if (selectedNiches.includes(niche)) {
+      setNicheText(selectedNiches.filter(n => n !== niche).join(", "));
+    } else {
+      setNicheText([...selectedNiches, niche].join(", "));
+    }
+  };
+
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-amber-100 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-black" />
+      <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-[#1ED760]" />
       </div>
     );
   }
 
   if (error || !pageData) {
     return (
-      <div className="min-h-screen bg-black flex items-center justify-center p-4">
-        <Card className="w-full max-w-md bg-neutral-900 border-neutral-800">
+      <div className="min-h-screen bg-[#0B0B0B] flex items-center justify-center p-4">
+        <Card className="w-full max-w-md bg-[#141414] border-[#222]">
           <CardContent className="pt-6 text-center">
             <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
             <h2 className="text-xl font-bold text-white mb-2">Page Not Found</h2>
-            <p className="text-neutral-400">This landing page is not available.</p>
+            <p className="text-[#9CA3AF]">This landing page is not available.</p>
           </CardContent>
         </Card>
       </div>
     );
   }
 
-  if (submitted) {
+  if (step === "qualify") {
     return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center p-4">
-        <Card className="w-full max-w-md bg-neutral-900 border-neutral-800">
+      <div className="min-h-screen bg-[#0B0B0B] text-white">
+        <style>{`
+          @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-33.33%); } }
+          .animate-marquee { animation: marquee 25s linear infinite; }
+        `}</style>
+        
+        <div className="max-w-lg mx-auto px-4 py-8">
+          <div className="mb-8">
+            <div className="h-1 bg-[#141414] rounded-full overflow-hidden">
+              <div className="h-full w-1/2 bg-[#1ED760] rounded-full" />
+            </div>
+            <p className="text-xs text-[#9CA3AF] mt-2">Step 1 of 2</p>
+          </div>
+
+          <h1 className="text-2xl font-bold mb-6">{copy.page1Headline}</h1>
+
+          <div className="space-y-6">
+            <div>
+              <Label className="text-white mb-3 block">What's your average monthly revenue?</Label>
+              <div className="grid grid-cols-2 gap-3">
+                {config.revenueOptions.map((option) => (
+                  <Button
+                    key={option.value}
+                    variant="outline"
+                    className={`h-14 border-2 transition-all ${
+                      revenueRange === option.value 
+                        ? "bg-[#1ED760]/10 border-[#1ED760] text-[#1ED760]" 
+                        : "bg-[#141414] border-[#333] text-white hover:border-[#1ED760]/50"
+                    }`}
+                    onClick={() => setRevenueRange(option.value)}
+                    data-testid={`button-revenue-${option.value}`}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-white mb-3 block">What services do you offer?</Label>
+              <div className="flex flex-wrap gap-2 mb-3">
+                {config.nicheChips.map((niche) => (
+                  <Button
+                    key={niche}
+                    variant="outline"
+                    size="sm"
+                    className={`transition-all ${
+                      selectedNiches.includes(niche)
+                        ? "bg-[#1ED760]/10 border-[#1ED760] text-[#1ED760]"
+                        : "bg-[#141414] border-[#333] text-white hover:border-[#1ED760]/50"
+                    }`}
+                    onClick={() => toggleNiche(niche)}
+                    data-testid={`button-niche-${niche.toLowerCase().replace(/\s+/g, "-")}`}
+                  >
+                    {niche}
+                  </Button>
+                ))}
+              </div>
+              <Input
+                className="bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+                placeholder="Or type your niche..."
+                value={nicheText}
+                onChange={(e) => setNicheText(e.target.value)}
+                data-testid="input-niche-text"
+              />
+            </div>
+          </div>
+
+          <Button
+            className="w-full h-14 mt-8 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+            onClick={handleQualifySubmit}
+            disabled={!revenueRange || !nicheText.trim()}
+            data-testid="button-qualify-continue"
+          >
+            Continue
+            <ChevronRight className="w-5 h-5 ml-2" />
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === "contact") {
+    return (
+      <div className="min-h-screen bg-[#0B0B0B] text-white">
+        <div className="max-w-lg mx-auto px-4 py-8">
+          <div className="mb-8">
+            <div className="h-1 bg-[#141414] rounded-full overflow-hidden">
+              <div className="h-full w-full bg-[#1ED760] rounded-full" />
+            </div>
+            <p className="text-xs text-[#9CA3AF] mt-2">Step 2 of 2</p>
+          </div>
+
+          <div className="flex items-center gap-2 mb-6">
+            <CheckCircle2 className="w-6 h-6 text-[#1ED760]" />
+            <h1 className="text-2xl font-bold">{copy.page2Headline}</h1>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="name" className="text-white mb-2 block">Your Name</Label>
+              <Input
+                id="name"
+                className="h-14 bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+                placeholder="Full name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                data-testid="input-name"
+              />
+            </div>
+
+            <div>
+              <Label htmlFor="phone" className="text-white mb-2 block">Phone Number</Label>
+              <Input
+                id="phone"
+                type="tel"
+                className="h-14 bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+                placeholder="(555) 123-4567"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                data-testid="input-phone"
+              />
+            </div>
+          </div>
+
+          <Button
+            className="w-full h-14 mt-8 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+            onClick={handleContactSubmit}
+            disabled={!name.trim() || !phone.trim() || submitMutation.isPending}
+            data-testid="button-submit"
+          >
+            {submitMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Get My First Lead"}
+            {!submitMutation.isPending && <ChevronRight className="w-5 h-5 ml-2" />}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step === "disqualified") {
+    return (
+      <div className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center p-4">
+        <Card className="w-full max-w-md bg-[#141414] border-[#222]">
           <CardContent className="pt-8 pb-8 text-center">
-            <CheckCircle2 className="w-16 h-16 text-green-500 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold mb-4">Thanks for contacting us!</h2>
-            <p className="text-neutral-400">We'll get back to you as soon as possible.</p>
+            <div className="text-4xl mb-4">🌱</div>
+            <h2 className="text-xl font-bold mb-4">{copy.disqualifyMessage}</h2>
+            <p className="text-[#9CA3AF] text-sm">Keep us in mind as you grow.</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (step === "success") {
+    return (
+      <div className="min-h-screen bg-[#0B0B0B] text-white flex items-center justify-center p-4">
+        <Card className="w-full max-w-md bg-[#141414] border-[#222]">
+          <CardContent className="pt-8 pb-8 text-center">
+            <CheckCircle2 className="w-16 h-16 text-[#1ED760] mx-auto mb-4" />
+            <h2 className="text-2xl font-bold mb-4">{copy.successMessage}</h2>
+            <p className="text-[#9CA3AF]">We're excited to work with you!</p>
           </CardContent>
         </Card>
       </div>
@@ -232,365 +414,273 @@ export default function InternalLandingPublic() {
   }
 
   return (
-    <div className="min-h-screen bg-amber-100">
+    <div className="min-h-screen bg-[#0B0B0B]">
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap');
-        @keyframes marquee {
-          0% { transform: translateX(0); }
-          100% { transform: translateX(-50%); }
-        }
-        .animate-marquee {
-          animation: marquee 20s linear infinite;
-        }
+        @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-33.33%); } }
+        .animate-marquee { animation: marquee 25s linear infinite; }
       `}</style>
-      <header className="bg-black py-4 px-4 flex items-center justify-center">
+
+      <header className="bg-[#0B0B0B] py-5 px-4 flex items-center justify-center border-b border-[#1a1a1a]">
         <div className="flex items-center gap-3">
-          <img src={Screenshot_2026_01_14_at_3_14_19_PM} alt="Ghost Leads" className="h-10 object-contain" />
-          <span className="text-white text-xl font-bold tracking-tight">GHOST LEADS</span>
+          <img src={ghostLogo} alt="Ghost Leads" className="h-8 object-contain" />
+          <span className="text-white text-lg font-bold tracking-tight">GHOST LEADS</span>
         </div>
       </header>
-      <section className="bg-amber-100 py-8 px-4 text-center">
-        <div className="flex justify-center mb-2">
-          {[...Array(5)].map((_, i) => (
-            <Star key={i} className="w-5 h-5 fill-black text-black" />
-          ))}
-        </div>
-        <h1 className="text-2xl md:text-4xl font-black tracking-wide text-red-500 mb-2" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
-          {copy.mainHeadline}
-        </h1>
-        <CountdownTimer />
-      </section>
-      <section className="bg-amber-100 px-4 pb-6">
-        <div className="max-w-md mx-auto">
-          <div className="bg-neutral-900 rounded-xl overflow-hidden shadow-2xl">
-            {(pageData.heroVideoUrl || pageData.heroVideoFilePath) ? (
-              <video
-                className="w-full aspect-video object-cover"
-                poster={pageData.heroPosterUrl || undefined}
-                controls
-                playsInline
-                autoPlay
-                muted
-                loop
-              >
-                <source src={pageData.heroVideoUrl || pageData.heroVideoFilePath || ""} type="video/mp4" />
-              </video>
-            ) : (
-              <div className="w-full aspect-video bg-gradient-to-br from-neutral-800 to-neutral-900 flex items-center justify-center">
-                <img src={ghostLogo} alt="Ghost Media" className="h-16 opacity-50" />
-              </div>
-            )}
-          </div>
-        </div>
-      </section>
-      <section className="bg-black py-3 overflow-hidden">
-        <p className="text-white text-center text-sm font-medium tracking-wide">
-          *LIMITED TIME: ORDER 1 LEAD TO START
-        </p>
-      </section>
-      <section className="bg-amber-400 py-2 overflow-hidden">
-        <Marquee 
-          text="👇 EXPIRES SOON | SEE IF YOU QUALIFY 👇" 
-          className="text-black font-bold text-sm"
-        />
-      </section>
-      <section ref={formRef} className="bg-neutral-100 py-8 px-4">
-        <form onSubmit={handleSubmit} className="max-w-md mx-auto space-y-4">
-          <div>
-            <Label className="text-neutral-600 text-sm mb-1 block">Name</Label>
-            <div className="relative">
-              <Input 
-                className="h-12 bg-white border-neutral-300 pl-4"
-                placeholder="Name"
-                value={formData.name}
-                onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                required
-                data-testid="input-name"
-              />
-            </div>
-          </div>
 
-          <div>
-            <Label className="text-neutral-600 text-sm mb-1 block">Email (Optional)</Label>
-            <div className="relative">
-              <Input 
-                type="email"
-                className="h-12 bg-white border-neutral-300 pl-4"
-                placeholder="Email"
-                value={formData.email}
-                onChange={(e) => setFormData(prev => ({ ...prev, email: e.target.value }))}
-                data-testid="input-email"
-              />
-            </div>
-          </div>
-
-          <div>
-            <Label className="text-neutral-600 text-sm mb-1 block">Phone (Required)</Label>
-            <div className="relative">
-              <Input 
-                type="tel"
-                className="h-12 bg-white border-neutral-300 pl-4"
-                placeholder="Phone"
-                value={formData.phone}
-                onChange={(e) => setFormData(prev => ({ ...prev, phone: e.target.value }))}
-                required
-                data-testid="input-phone"
-              />
-            </div>
-          </div>
-
-          <div>
-            <Label className="text-neutral-600 text-sm mb-1 block">Message</Label>
-            <Textarea 
-              className="min-h-[100px] bg-white border-neutral-300"
-              placeholder="Message"
-              value={formData.message}
-              onChange={(e) => setFormData(prev => ({ ...prev, message: e.target.value }))}
-              data-testid="input-message"
-            />
-          </div>
-
-          <div className="flex items-start gap-2">
-            <Checkbox 
-              id="consent"
-              checked={formData.consent}
-              onCheckedChange={(checked) => setFormData(prev => ({ ...prev, consent: checked === true }))}
-              className="mt-1"
-              data-testid="checkbox-consent"
-            />
-            <Label htmlFor="consent" className="text-xs text-neutral-500 leading-relaxed">
-              By checking this box, I agree and consent to receive text messages from Ghost Media LLC related to my service request and lead notifications. Message frequency varies. Message and data rates may apply. Reply STOP to opt out, HELP for help.
-            </Label>
-          </div>
-
-          <Button 
-            type="submit"
-            className="w-full h-12 bg-black hover:bg-neutral-800 text-white font-semibold"
-            disabled={!formData.name || !formData.phone || !formData.consent || submitMutation.isPending}
-            data-testid="button-submit"
-          >
-            {submitMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Submit"}
-          </Button>
-
-          <p className="text-center text-xs text-neutral-500">
-            Link <a href="#" className="underline">Terms & Conditions</a> | <a href="#" className="underline">Privacy Policy</a>
-          </p>
-        </form>
-      </section>
-      <section className="bg-sky-400 py-2 overflow-hidden">
-        <Marquee 
-          text="📥 GET LEADS TO YOUR PHONE 📥" 
-          className="text-white font-bold text-sm"
-        />
-      </section>
-      <section className="bg-white py-8 px-4">
-        <div className="max-w-md mx-auto">
-          <div className="bg-neutral-100 rounded-2xl p-4 shadow-lg">
-            <div className="text-center text-neutral-400 text-sm mb-2">Tue 12:46 PM</div>
-            <div className="text-center text-neutral-600 mb-4">
-              Tuti Maldonado De Torpy replied to an ad. <span className="text-blue-500">View ad</span>
-            </div>
-            
-            <div className="space-y-3">
-              <div className="flex justify-end">
-                <div className="bg-blue-500 text-white rounded-2xl rounded-br-sm px-4 py-3 max-w-[80%]">
-                  <p className="text-sm">Hi Tuti! 👋 Please let us know a bit about your project & one of our representatives will message you back ASAP. If you prefer to talk over the phone call us 📞</p>
-                </div>
-              </div>
-              
-              <div className="flex justify-start">
-                <div className="bg-neutral-200 rounded-2xl rounded-bl-sm px-4 py-3 max-w-[80%]">
-                  <p className="text-sm text-black">Hey. I'm looking for a quote for landscaping. I already have the design. Front landscape only</p>
-                </div>
-              </div>
-              
-              <div className="flex justify-start items-end gap-2">
-                <div className="w-8 h-8 rounded-full bg-neutral-300 flex items-center justify-center overflow-hidden">
-                  <User className="w-5 h-5 text-neutral-500" />
-                </div>
-                <div className="bg-neutral-200 rounded-2xl rounded-bl-sm px-4 py-3 max-w-[70%]">
-                  <p className="text-sm text-black">So, install and plants.</p>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex justify-center gap-1 mt-4">
-              {[...Array(5)].map((_, i) => (
-                <div key={i} className={`w-2 h-2 rounded-full ${i === 0 ? 'bg-black' : 'bg-neutral-300'}`} />
-              ))}
-            </div>
+      <section className="bg-[#0B0B0B] py-12 px-4 text-center">
+        <div className="max-w-2xl mx-auto">
+          <div className="flex items-center justify-center gap-1 mb-4">
+            {[...Array(5)].map((_, i) => (
+              <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+            ))}
+            <span className="text-[#9CA3AF] text-sm ml-2">Trusted by 100+ Service Businesses</span>
           </div>
           
-          <p className="text-center mt-6 text-sm">
-            BUY <span className="font-black">AS MANY</span> LEADS PER DAY AS YOU'D LIKE
+          <h1 className="text-3xl md:text-5xl font-bold text-white mb-4 leading-tight">
+            {copy.mainHeadline}
+          </h1>
+          
+          <p className="text-[#9CA3AF] text-lg md:text-xl mb-8 max-w-xl mx-auto">
+            {copy.mainSubheadline}
           </p>
+
+          {(pageData.heroVideoUrl || pageData.heroVideoFilePath) && (
+            <div className="max-w-md mx-auto mb-8">
+              <div className="bg-[#141414] rounded-xl overflow-hidden border border-[#222]">
+                <video
+                  className="w-full aspect-video object-cover"
+                  poster={pageData.heroPosterUrl || undefined}
+                  controls
+                  playsInline
+                  autoPlay
+                  muted
+                  loop
+                >
+                  <source src={pageData.heroVideoUrl || pageData.heroVideoFilePath || ""} type="video/mp4" />
+                </video>
+              </div>
+            </div>
+          )}
         </div>
       </section>
-      <section className="bg-black py-12 px-4">
+
+      <CountdownTimer />
+
+      <section className="py-4">
+        <Button
+          className="w-full max-w-md mx-auto flex h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+          onClick={() => setStep("qualify")}
+          data-testid="button-cta-primary"
+        >
+          {copy.ctaText}
+          <ChevronRight className="w-5 h-5 ml-2" />
+        </Button>
+      </section>
+
+      <section className="bg-[#141414] py-3 mt-8">
+        <Marquee className="text-[#9CA3AF] text-sm font-medium">
+          <span className="mx-6">ONLY PAY PER QUALIFIED LEAD</span>
+          <span className="mx-6 text-[#333]">•</span>
+          <span className="mx-6">NO RETAINERS</span>
+          <span className="mx-6 text-[#333]">•</span>
+          <span className="mx-6">NO AD SPEND</span>
+          <span className="mx-6 text-[#333]">•</span>
+          <span className="mx-6">REAL BUYERS ONLY</span>
+          <span className="mx-6 text-[#333]">•</span>
+        </Marquee>
+      </section>
+
+      <section className="bg-[#0B0B0B] py-16 px-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <p className="text-[#1ED760] text-sm font-medium tracking-wider uppercase mb-2">MEET GHOST LEADS</p>
+            <h2 className="text-2xl md:text-3xl font-bold text-white">Your hidden partner for predictable growth</h2>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            <Card className="bg-[#141414] border-[#222]">
+              <CardContent className="pt-6">
+                <div className="w-12 h-12 bg-[#1ED760]/10 rounded-lg flex items-center justify-center mb-4">
+                  <DollarSign className="w-6 h-6 text-[#1ED760]" />
+                </div>
+                <h3 className="text-white font-semibold text-lg mb-2">Guaranteed Lead Costs</h3>
+                <p className="text-[#9CA3AF] text-sm mb-4">Predictable CAC. No surprises.</p>
+                <ul className="space-y-2 text-sm text-[#9CA3AF]">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Fast forms
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Verified phone numbers
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Market-rate pricing only
+                  </li>
+                </ul>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-[#141414] border-[#222]">
+              <CardContent className="pt-6">
+                <div className="w-12 h-12 bg-[#1ED760]/10 rounded-lg flex items-center justify-center mb-4">
+                  <Zap className="w-6 h-6 text-[#1ED760]" />
+                </div>
+                <h3 className="text-white font-semibold text-lg mb-2">We Source & Deliver Daily</h3>
+                <p className="text-[#9CA3AF] text-sm mb-4">Speed-to-lead advantage.</p>
+                <ul className="space-y-2 text-sm text-[#9CA3AF]">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Facebook, TikTok, Google
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Instant alerts
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    Real-time delivery
+                  </li>
+                </ul>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-[#141414] border-[#222]">
+              <CardContent className="pt-6">
+                <div className="w-12 h-12 bg-[#1ED760]/10 rounded-lg flex items-center justify-center mb-4">
+                  <TrendingUp className="w-6 h-6 text-[#1ED760]" />
+                </div>
+                <h3 className="text-white font-semibold text-lg mb-2">You Close. Pay Per Lead.</h3>
+                <p className="text-[#9CA3AF] text-sm mb-4">Simple, transparent pricing.</p>
+                <ul className="space-y-2 text-sm text-[#9CA3AF]">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    <span className="text-[#1ED760] font-medium">{copy.leadPrice}–{copy.originalPrice}</span> market rate
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    No retainers
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-[#1ED760]" />
+                    No contracts
+                  </li>
+                </ul>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+      </section>
+
+      <section ref={formRef} className="bg-[#141414] py-12 px-4">
         <div className="max-w-md mx-auto text-center">
-          <h2 className="text-4xl md:text-5xl font-black text-white mb-2" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
-            LIMITED TIME
-          </h2>
-          <h3 className="text-4xl md:text-5xl font-black text-amber-400 mb-8" style={{ fontFamily: "'Bebas Neue', sans-serif" }}>
-            OFFER
-          </h3>
+          <h2 className="text-2xl font-bold text-white mb-2">Get Leads to Your Phone</h2>
+          <p className="text-[#9CA3AF] mb-8">Every lead arrives with name, verified phone number, and service request.</p>
           
-          <div className="relative bg-gradient-to-b from-neutral-800 to-neutral-900 rounded-2xl p-8 border border-neutral-700">
-            <div className="absolute inset-0 opacity-10">
-              <img src={ghostLogo} alt="" className="w-full h-full object-contain" />
+          <div className="bg-[#0B0B0B] rounded-xl p-6 border border-[#222]">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
+                <MessageSquare className="w-5 h-5 text-[#1ED760]" />
+              </div>
+              <div className="text-left">
+                <p className="text-white font-medium">New Lead</p>
+                <p className="text-[#9CA3AF] text-sm">Just now</p>
+              </div>
             </div>
             
-            <div className="relative z-10">
-              <div className="relative inline-block mb-4">
-                <span className="text-6xl font-bold text-neutral-500">{copy.originalPrice}</span>
-                <div className="absolute top-1/2 left-0 right-0 h-1 bg-red-500 -rotate-12 transform -translate-y-1/2" />
-              </div>
-              
-              <p className="text-neutral-400 text-lg mb-4">PER LEAD</p>
-              <p className="text-neutral-300 mb-6">Charged for Inbound qualified lead</p>
-              
-              <div className="relative">
-                <div className="absolute right-0 -top-4 flex items-end">
-                  <span className="text-5xl font-black text-green-400 bg-green-900/30 px-3 py-1 rounded transform rotate-3">
-                    {copy.leadPrice}
-                  </span>
-                  <svg className="w-8 h-8 text-green-400 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-                  </svg>
+            <div className="bg-[#141414] rounded-lg p-4 text-left space-y-2">
+              <p className="text-white"><span className="text-[#9CA3AF]">Name:</span> Sarah Johnson</p>
+              <p className="text-white"><span className="text-[#9CA3AF]">Phone:</span> (555) 234-5678</p>
+              <p className="text-white"><span className="text-[#9CA3AF]">Service:</span> Front yard landscaping</p>
+              <p className="text-white text-sm"><span className="text-[#9CA3AF]">Message:</span> Looking for a complete redesign with pavers and native plants.</p>
+            </div>
+          </div>
+
+          <Button
+            className="w-full h-14 mt-8 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+            onClick={() => setStep("qualify")}
+            data-testid="button-cta-secondary"
+          >
+            {copy.ctaText}
+            <ChevronRight className="w-5 h-5 ml-2" />
+          </Button>
+        </div>
+      </section>
+
+      <section className="bg-[#0B0B0B] py-16 px-4">
+        <div className="max-w-2xl mx-auto">
+          <h2 className="text-2xl font-bold text-white text-center mb-8">What Our Partners Say</h2>
+          
+          <div className="grid gap-6">
+            <Card className="bg-[#141414] border-[#222]">
+              <CardContent className="pt-6">
+                <div className="flex gap-1 mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                  ))}
                 </div>
-              </div>
-              
-              <div className="text-left mt-16 space-y-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-red-400 text-xl">✕</span>
-                  <span className="text-white font-semibold">No Retainers</span>
+                <p className="text-[#9CA3AF] mb-4">
+                  "The leads were amazing quality. I only had 2 of the 7 that I didn't meet with. One of the leads is a potential 6-figure project."
+                </p>
+                <p className="text-white font-medium">Jarred S.</p>
+              </CardContent>
+            </Card>
+            
+            <Card className="bg-[#141414] border-[#222]">
+              <CardContent className="pt-6">
+                <div className="flex gap-1 mb-3">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                  ))}
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-red-400 text-xl">✕</span>
-                  <span className="text-white font-semibold">No Ad Spend</span>
-                  <span className="text-neutral-500 text-xs">GHOST MEDIA Covers Ad Spend Budget</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-blue-400 text-xl">🌐</span>
-                  <span className="text-white font-semibold">We Create</span>
-                  <span className="text-neutral-500 text-xs">AI Generated Content</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-blue-400 text-xl">🌐</span>
-                  <span className="text-white font-semibold">Launch Creatives</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="text-blue-400 text-xl">🌐</span>
-                  <span className="text-white font-semibold">Optimize Campaigns</span>
-                </div>
-              </div>
-              
-              <div className="mt-8 pt-6 border-t border-neutral-700">
-                <p className="text-white">You only pay for leads in your inbox.</p>
-                <p className="text-neutral-500 text-sm mt-1">Other lead types available at market price</p>
-              </div>
+                <p className="text-[#9CA3AF] mb-4">
+                  "Partnering with Ghost was the best decision we made this year. They know exactly how to leverage metrics to drive results."
+                </p>
+                <p className="text-white font-medium">Brian M.</p>
+              </CardContent>
+            </Card>
+          </div>
+          
+          <div className="flex justify-center gap-12 mt-12">
+            <div className="text-center">
+              <p className="text-3xl font-bold text-white">100+</p>
+              <p className="text-[#9CA3AF] text-sm">Customers Served</p>
+            </div>
+            <div className="text-center">
+              <p className="text-3xl font-bold text-white">5,000+</p>
+              <p className="text-[#9CA3AF] text-sm">Leads Delivered</p>
             </div>
           </div>
         </div>
       </section>
-      <section className="bg-white py-12 px-4">
-        <div className="max-w-md mx-auto space-y-10">
-          <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100 rounded-full flex items-center justify-center">
-              <Settings className="w-8 h-8 text-neutral-600" />
-            </div>
-            <h3 className="font-bold mb-2">STEP 1: Order Your First Lead 📦</h3>
-            <p className="text-neutral-600 text-sm">This order covers everything we need to launch your campaigns — no hidden costs, no fluff.</p>
-          </div>
-          
-          <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100 rounded-full flex items-center justify-center">
-              <Zap className="w-8 h-8 text-neutral-600" />
-            </div>
-            <h3 className="font-bold mb-2">STEP 2: We Build & Launch Everything 🎯</h3>
-            <p className="text-neutral-600 text-sm">We launch controlled tests to analyze performance data, identifying what works best. Using a positive feedback loop, we refine and relaunch ads, guaranteeing a consistent stream of winning creatives that deliver results.</p>
-          </div>
-          
-          <div className="text-center">
-            <div className="w-16 h-16 mx-auto mb-4 bg-neutral-100 rounded-full flex items-center justify-center">
-              <Smile className="w-8 h-8 text-neutral-600" />
-            </div>
-            <h3 className="font-bold mb-2">STEP 3: Get Leads 📥</h3>
-            <p className="text-neutral-600 text-sm">Whenever someone opts in for a quote for your services through Facebook or Instagram, that's when you pay. If no leads reaches out, you don't pay. Simple as that.</p>
-          </div>
-        </div>
-      </section>
-      <section className="bg-white py-12 px-4 border-t border-neutral-200">
+
+      <section className="bg-[#141414] py-12 px-4 text-center">
         <div className="max-w-md mx-auto">
-          <h2 className="text-3xl font-bold text-center mb-8">Real Reviews from Real People</h2>
-          
-          <div className="flex justify-center gap-8 mb-8">
-            <div className="text-center">
-              <p className="text-4xl font-bold">5,000+</p>
-              <p className="text-sm text-neutral-500 uppercase tracking-wide">Content Pieces Created</p>
-            </div>
-            <div className="border-l border-neutral-200" />
-            <div className="text-center">
-              <p className="text-4xl font-bold">100+</p>
-              <p className="text-sm text-neutral-500 uppercase tracking-wide">Customers Served</p>
-            </div>
-          </div>
-          
-          <div className="space-y-6">
-            <Card className="border-neutral-200">
-              <CardContent className="pt-6">
-                <div className="flex mb-2">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  ))}
-                </div>
-                <p className="text-sm text-neutral-600 mb-4">
-                  "The leads were amazing quality. I only had 2 of the 7 that I didn't meet with. I have 1 that should close tomorrow, and the other 4 are all in the pipeline and very hot. One of the leads is a potential 6-figure project."
-                </p>
-                <p className="font-semibold">Jarred S.</p>
-              </CardContent>
-            </Card>
-            
-            <Card className="border-neutral-200">
-              <CardContent className="pt-6">
-                <div className="flex mb-2">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  ))}
-                </div>
-                <p className="text-sm text-neutral-600 mb-4">
-                  "Ghost Media has completely transformed the way we approach marketing. Their team is incredibly knowledgeable about social marketing and paid media."
-                </p>
-                <p className="font-semibold">Jessica R.</p>
-              </CardContent>
-            </Card>
-            
-            <Card className="border-neutral-200">
-              <CardContent className="pt-6">
-                <div className="flex mb-2">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
-                  ))}
-                </div>
-                <p className="text-sm text-neutral-600 mb-4">
-                  "Partnering with Ghost Media was the best decision we made this year. Their expertise in UGC is unmatched. They know exactly how to leverage metrics to drive results."
-                </p>
-                <p className="font-semibold">Brian M.</p>
-              </CardContent>
-            </Card>
-          </div>
+          <h2 className="text-2xl font-bold text-white mb-4">Ready to grow?</h2>
+          <p className="text-[#9CA3AF] mb-6">Start with just one lead. No commitment.</p>
+          <Button
+            className="w-full h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+            onClick={() => setStep("qualify")}
+            data-testid="button-cta-final"
+          >
+            {copy.ctaText}
+            <ChevronRight className="w-5 h-5 ml-2" />
+          </Button>
         </div>
       </section>
-      <footer className="bg-black py-8 px-4 text-center">
-        <p className="text-neutral-500 text-sm">Copyright © 2025 Ghost Media. All Rights Reserved.</p>
+
+      <footer className="bg-[#0B0B0B] py-8 px-4 text-center border-t border-[#1a1a1a]">
+        <p className="text-[#666] text-sm">Copyright 2025 Ghost Leads. All Rights Reserved.</p>
       </footer>
-      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black to-transparent md:hidden">
+
+      <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#0B0B0B] to-transparent md:hidden">
         <Button 
-          className="w-full h-14 bg-amber-400 hover:bg-amber-500 text-black font-bold text-lg"
-          onClick={scrollToForm}
+          className="w-full h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-bold text-lg"
+          onClick={() => setStep("qualify")}
           data-testid="button-cta-mobile"
         >
-          GET STARTED NOW
+          {copy.ctaText}
         </Button>
       </div>
     </div>

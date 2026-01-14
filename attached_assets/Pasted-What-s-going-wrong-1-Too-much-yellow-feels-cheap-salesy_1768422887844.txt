@@ -1,0 +1,151 @@
+What’s going wrong:
+1. Too much yellow → feels cheap + salesy
+2. Hero section is doing too many jobs
+3. Value prop is buried under CTAs
+4. Platform credibility is shown too late
+5. Flow feels like a long ad, not a product funnel
+We’re going to fix this by:
+* Switching to black + deep green + white
+* Moving platform proof ABOVE the form
+* Making the funnel feel like “SaaS product onboarding”, not a lead gen page
+
+2. Color System (Critical Fix)
+Kill the yellow. Replace with:
+Primary Green
+* #1ED760 (Spotify green energy, premium, modern)
+* or slightly darker: #19C37D (OpenAI-style green)
+Background
+* True black: #0B0B0B
+* Soft black cards: #141414
+Text
+* White: #FFFFFF
+* Muted gray: #9CA3AF
+Accent (sparingly)
+* Green only for:
+    * Price
+    * Qualification success
+    * Primary CTA
+⚠️ Green should signal progress + trust, not urgency spam.
+
+3. Hero Section (Top of Page)
+What to KEEP:
+* Autoplay video
+* Countdown timer
+* “Order 1 lead to start”
+What to CHANGE:
+Layout:
+
+[ Logo ]
+
+★★★★★ Trusted by 100+ Service Businesses
+
+HEADLINE:
+Predictable Leads. Paid Per Qualified Result.
+
+Subheadline:
+We source and deliver verified, high-intent leads.
+You only pay when they hit your inbox.
+
+[ Autoplay Video Card ]
+
+[ Countdown Bar ]
+Only 6 days left to order your first lead.
+
+[ Primary CTA ]
+See If You Qualify →
+Key Changes:
+* Remove “LOCK IN $95 LEADS BEFORE…”
+    * Too specific, too ad-like
+* Replace with category-level promise
+* Pricing comes later, after belief is built
+
+4. Countdown Timer (Important Detail)
+You were right here — just refine execution:
+* Sticky bar under hero
+* Black background
+* Green text
+* Small, calm, confident
+Example:
+LIMITED TIME: Order your first lead with no commitment ⏳ 6 days remaining
+No flashing. No emojis. Premium SaaS tone.
+
+5. NEW SECTION (Before “Get Leads to Your Phone”)
+This is the biggest upgrade you asked for 👇
+
+🔥 Scrolling Black Bar (Marquee)
+Full-width, slow scroll, subtle glow:
+ONLY PAY PER QUALIFIED LEAD • NO RETAINERS • NO AD SPEND • REAL BUYERS ONLY
+This immediately reframes everything.
+
+6. Platform Proof Section (Your Images 1–3)
+This should come BEFORE the form.
+Section Header:
+MEET GHOST LEADS Your hidden partner for predictable growth
+
+Feature Stack (Use your images)
+Card 1 — Image 1
+Guaranteed Lead Costs Predictable CAC. No surprises.
+* Fast forms
+* Verified phone numbers
+* Market-rate pricing only
+
+Card 2 — Image 2
+We Source & Deliver Leads Daily
+* Facebook, TikTok, Google
+* Instant alerts
+* Speed-to-lead advantage
+
+Card 3 — Image 3
+You Close. You Only Pay Per Lead.
+* $75–$150 market rate
+* No retainers
+* No ad spend
+* No contracts
+💡 This is where pricing belongs — after trust is established
+
+7. “Get Leads to Your Phone” Section (Refine)
+This section is good, just clean it up.
+Changes:
+* Reduce height
+* One visual at a time (carousel is fine)
+* Add caption:
+Every lead arrives with name, verified phone number, and service request.
+No hype. Matter-of-fact confidence.
+
+8. Qualification Form (Flow Fix)
+Your logic is correct — presentation needs tightening.
+Step 1 (Screen 1):
+See If You Qualify
+* Monthly Revenue (buttons)
+* Landscaping Niche (input + suggestions)
+Green progress bar at top.
+
+Step 2 (Screen 2):
+You Qualify 🎉
+* Name
+* Phone (required)
+CTA: Get My First Lead →
+
+Success State:
+Confetti (quick, subtle) Message:
+✅ You’re all set. Our team will text you shortly.
+Then auto-submit → Internal Leads tab
+
+9. Disqualification Screen (Perfect as-is, just soften tone)
+Current is fine. Slight tweak:
+Not a fit just yet — but you’re on the right path. Keep us in mind as you grow.
+No CTA needed.
+
+10. Final CTA Placement
+Repeat ONE CTA throughout the page:
+See If You Qualify
+Do NOT rotate CTAs. Consistency = conversions.
+
+11. Overall Vibe Check (What This Becomes)
+After these changes, the page will feel like:
+* ❌ Not a “marketing agency”
+* ❌ Not a hype funnel
+* ✅ A lead infrastructure platform
+* ✅ A product you “plug into”
+* ✅ Something a serious operator trusts
+Think Stripe × Lead Gen, not “FB ads bro page”.
