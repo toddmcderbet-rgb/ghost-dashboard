@@ -15,6 +15,8 @@ import {
   gamifySales,
   proposals,
   proposalSubmissions,
+  internalLandingPages,
+  internalLandingSubmissions,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -29,6 +31,8 @@ import {
   type GamifySale,
   type Proposal,
   type ProposalSubmission,
+  type InternalLandingPage,
+  type InternalLandingSubmission,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -42,7 +46,9 @@ import {
   type InsertGamifySalesperson,
   type InsertGamifySale,
   type InsertProposal,
-  type InsertProposalSubmission
+  type InsertProposalSubmission,
+  type InsertInternalLandingPage,
+  type InsertInternalLandingSubmission
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -661,6 +667,75 @@ export class DatabaseStorage implements IStorage {
 
   async updateProposalSubmissionSignedPdf(id: string, signedPdfStorageKey: string): Promise<void> {
     await db.update(proposalSubmissions).set({ signedPdfStorageKey }).where(eq(proposalSubmissions.id, id));
+  }
+
+  // Internal Landing Pages operations
+  async getAllInternalLandingPages(): Promise<InternalLandingPage[]> {
+    return await db.select().from(internalLandingPages).orderBy(desc(internalLandingPages.createdAt));
+  }
+
+  async getInternalLandingPageById(id: string): Promise<InternalLandingPage | undefined> {
+    const [page] = await db.select().from(internalLandingPages).where(eq(internalLandingPages.id, id));
+    return page || undefined;
+  }
+
+  async getInternalLandingPageBySlug(slug: string): Promise<InternalLandingPage | undefined> {
+    const [page] = await db.select().from(internalLandingPages).where(eq(internalLandingPages.slug, slug));
+    return page || undefined;
+  }
+
+  async getLiveInternalLandingPageBySlug(slug: string): Promise<InternalLandingPage | undefined> {
+    const [page] = await db.select().from(internalLandingPages).where(and(eq(internalLandingPages.slug, slug), eq(internalLandingPages.status, "live")));
+    return page || undefined;
+  }
+
+  async getDefaultLiveInternalLandingPage(): Promise<InternalLandingPage | undefined> {
+    const [page] = await db.select().from(internalLandingPages).where(eq(internalLandingPages.status, "live")).orderBy(desc(internalLandingPages.createdAt)).limit(1);
+    return page || undefined;
+  }
+
+  async createInternalLandingPage(page: InsertInternalLandingPage): Promise<InternalLandingPage> {
+    const [newPage] = await db.insert(internalLandingPages).values(page).returning();
+    return newPage;
+  }
+
+  async updateInternalLandingPage(id: string, updates: Partial<InsertInternalLandingPage>): Promise<InternalLandingPage> {
+    const [updatedPage] = await db.update(internalLandingPages).set({ ...updates, updatedAt: new Date() }).where(eq(internalLandingPages.id, id)).returning();
+    return updatedPage;
+  }
+
+  async deleteInternalLandingPage(id: string): Promise<void> {
+    await db.delete(internalLandingPages).where(eq(internalLandingPages.id, id));
+  }
+
+  async incrementInternalLandingPageVisits(id: string): Promise<void> {
+    await db.update(internalLandingPages).set({ visits: sql`${internalLandingPages.visits} + 1` }).where(eq(internalLandingPages.id, id));
+  }
+
+  // Internal Landing Submissions operations
+  async getInternalLandingSubmissions(landingPageId: string): Promise<InternalLandingSubmission[]> {
+    return await db.select().from(internalLandingSubmissions).where(eq(internalLandingSubmissions.landingPageId, landingPageId)).orderBy(desc(internalLandingSubmissions.createdAt));
+  }
+
+  async getAllInternalLandingSubmissions(): Promise<(InternalLandingSubmission & { pageName?: string; pageSlug?: string })[]> {
+    const submissions = await db.select().from(internalLandingSubmissions).orderBy(desc(internalLandingSubmissions.createdAt));
+    const pages = await db.select().from(internalLandingPages);
+    const pageMap = new Map(pages.map(p => [p.id, p]));
+    return submissions.map(s => ({
+      ...s,
+      pageName: pageMap.get(s.landingPageId)?.name,
+      pageSlug: pageMap.get(s.landingPageId)?.slug
+    }));
+  }
+
+  async createInternalLandingSubmission(submission: InsertInternalLandingSubmission): Promise<InternalLandingSubmission> {
+    const [newSubmission] = await db.insert(internalLandingSubmissions).values(submission).returning();
+    return newSubmission;
+  }
+
+  async getInternalLandingSubmissionById(id: string): Promise<InternalLandingSubmission | undefined> {
+    const [submission] = await db.select().from(internalLandingSubmissions).where(eq(internalLandingSubmissions.id, id));
+    return submission || undefined;
   }
 }
 
