@@ -1,0 +1,196 @@
+You are working inside the existing Ghost Leads App codebase.
+
+Goal
+
+Update the /takeoff internal landing page (mobile-first) to match the latest layout + copy changes below, while keeping the current styling and components that are already working.
+
+Non-negotiables
+
+Keep the black scrolling bar that says: “ONLY PAY PER QUALIFIED LEAD” exactly as-is (same styling + animation).
+
+The embedded qualifying quiz MUST appear before the fold on mobile (visible without scrolling, or at worst barely below with minimal scroll).
+
+The video section must still exist and be placed directly under the headline.
+
+Page must remain insanely fast.
+
+Section 1 — Hero (Top of page)
+Replace the existing headline area
+
+Change the main headline text from:
+“LOCK IN $95 LEADS BEFORE”
+to:
+
+“FOR A LIMITED TIME ORDER YOUR FIRST LEAD TO GET STARTED!”
+
+Under that headline, show a small countdown timer (subheadline sized).
+This timer must follow the prior rules:
+
+Does NOT reset on refresh
+
+For a brand-new user (first time visiting /takeoff on that device/browser), it should start at 6 days remaining
+
+Store the user’s timer start time in localStorage so it persists
+
+Keep the rest of the hero styling consistent with the current clean dark theme + green accent.
+
+Section 2 — Video (directly under headline)
+
+Right under the headline + small countdown timer, render the video area (same placement/feel as the original inspiration).
+
+Requirements:
+
+Video is uploaded/managed from backend (Internal Landing Pages admin UI)
+
+Must load fast: use compressed mp4/webm, lazy load only if needed, but don’t cause layout shift
+
+Mobile-first sizing (full width, rounded, premium feel)
+
+Autoplay behavior:
+
+On mobile, true autoplay with sound is usually blocked by browsers. Implement best possible:
+
+Default: autoplay muted + playsInline
+
+Show a single tap “Tap to unmute” overlay that instantly enables sound
+
+If browser allows sound autoplay, allow it, but do not break if it’s blocked
+
+Section 3 — Scrolling Bar (DO NOT CHANGE)
+
+Immediately after the video, keep the existing scrolling strip:
+
+Text: ONLY PAY PER QUALIFIED LEAD
+
+Do not change styling, animation, spacing, colors, or copy
+
+Section 4 — Qualifying Quiz (BEFORE THE FOLD)
+
+Directly under the scrolling bar, embed the qualification quiz and ensure it’s positioned so the user sees it before the fold on mobile.
+
+Quiz flow must remain:
+
+Step 1 (Qualification)
+
+Question 1: Monthly revenue (select)
+
+1–15K → disqualify screen (“Not a fit yet, keep us in mind as you grow!!!”)
+
+15–50K → continue
+
+50–100K → continue
+
+100K+ → continue
+
+Question 2: Landscaping niche (text input)
+
+Add placeholder suggestions under the input (non-selectable helper text):
+
+Hardscaping
+
+Turf / Artificial Turf
+
+Maintenance / Mowing
+
+Landscaping Design/Build
+
+Irrigation
+
+Step 2 (Contact)
+
+Name
+
+Phone Number
+
+Submit behavior
+
+On successful submit:
+
+confetti animation
+
+success message: “Our team will be in touch with you via text shortly!”
+
+fire tracking pixel (Meta Pixel) for THIS page (per-page pixel ID)
+
+create a record in Ghost Leads DB and display it in the app under:
+Create & Build → Internal Leads (rename “Lead Inventory” tab to “Internal Leads” if not already done)
+
+Important: These are INTERNAL leads only. Do NOT apply pricing/market rate billing logic.
+
+Admin / Backend Requirements
+
+Under Create & Build, add/ensure a tab called:
+
+“Internal Landing Pages”
+
+Inside it, allow admin to manage the /takeoff landing page:
+
+Editable settings for /takeoff:
+
+Page name (Takeoff)
+
+Slug: /takeoff (fixed)
+
+Video upload (store URL in DB / storage)
+
+Per-page Meta Pixel ID input (string)
+
+Quiz configuration editing (questions + options)
+
+revenue options + disqualify rule
+
+niche prompt text
+
+step 2 fields (name/phone required)
+
+When /takeoff form is submitted:
+
+Create internal lead record with fields:
+
+createdAt
+
+pageSlug (“takeoff”)
+
+revenueRange
+
+niche
+
+name
+
+phone
+
+status default (“New”)
+
+Persist to DB
+
+Show in Internal Leads table in the app
+
+UI / Layout Rules (STRICT)
+
+Mobile-first: hero + countdown + video + scrolling bar + quiz should feel like one tight funnel.
+
+Keep premium dark UI with clean green accents.
+
+No huge padding gaps. The user should hit the quiz fast.
+
+Ensure everything is responsive desktop too, but prioritize mobile.
+
+Deliverables
+
+Updated /takeoff page layout per above
+
+Countdown timer persistence logic
+
+Video area restored and placed correctly
+
+Quiz embedded before fold
+
+Submissions saved to DB and visible in Internal Leads
+
+Per-page Meta Pixel fires only after successful submission
+
+Admin UI for Internal Landing Pages to edit video + pixel + quiz
+
+Do not break any other Ghost Leads App functionality.
+
+If you want, paste me the current component name/file path Replit is using fo

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2, CheckCircle2, XCircle, Star, ChevronRight, Phone, Zap, DollarSign, Users, MessageSquare, TrendingUp } from "lucide-react";
 import confetti from "canvas-confetti";
-import ghostLogo from "@assets/logo.png";
+import ghostLeadsLogo from "@assets/ghost-leads-logo-dark.png";
 
 interface LandingPageData {
   id: string;
@@ -59,8 +59,8 @@ function Marquee({ children, className = "" }: { children: React.ReactNode; clas
   );
 }
 
-function CountdownTimer() {
-  const [timeLeft, setTimeLeft] = useState({ days: 6, hours: 0, minutes: 0 });
+function CountdownTimer({ inline = false }: { inline?: boolean }) {
+  const [timeLeft, setTimeLeft] = useState({ days: 6, hours: 0, minutes: 0, seconds: 0 });
 
   useEffect(() => {
     const STORAGE_KEY = "ghost_leads_countdown_start";
@@ -78,20 +78,29 @@ function CountdownTimer() {
       const diff = endTime - now;
 
       if (diff <= 0) {
-        return { days: 0, hours: 0, minutes: 0 };
+        return { days: 0, hours: 0, minutes: 0, seconds: 0 };
       }
 
       return {
         days: Math.floor(diff / (1000 * 60 * 60 * 24)),
         hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
         minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
+        seconds: Math.floor((diff % (1000 * 60)) / 1000),
       };
     };
 
     setTimeLeft(calculateTimeLeft());
-    const interval = setInterval(() => setTimeLeft(calculateTimeLeft()), 60000);
+    const interval = setInterval(() => setTimeLeft(calculateTimeLeft()), 1000);
     return () => clearInterval(interval);
   }, []);
+
+  if (inline) {
+    return (
+      <p className="text-[#1ED760] text-sm font-medium">
+        {timeLeft.days}d {timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s remaining
+      </p>
+    );
+  }
 
   return (
     <div className="bg-[#0B0B0B] border-t border-[#1a1a1a] py-3 px-4">
@@ -420,32 +429,20 @@ export default function InternalLandingPublic() {
         .animate-marquee { animation: marquee 25s linear infinite; }
       `}</style>
 
-      <header className="bg-[#0B0B0B] py-5 px-4 flex items-center justify-center border-b border-[#1a1a1a]">
-        <div className="flex items-center gap-3">
-          <img src={ghostLogo} alt="Ghost Leads" className="h-8 object-contain" />
-          <span className="text-white text-lg font-bold tracking-tight">GHOST LEADS</span>
-        </div>
+      <header className="bg-[#0B0B0B] py-4 px-4 flex items-center justify-center">
+        <img src={ghostLeadsLogo} alt="Ghost Leads" className="h-12 md:h-14 object-contain" />
       </header>
 
-      <section className="bg-[#0B0B0B] py-12 px-4 text-center">
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-center gap-1 mb-4">
-            {[...Array(5)].map((_, i) => (
-              <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
-            ))}
-            <span className="text-[#9CA3AF] text-sm ml-2">Trusted by 100+ Service Businesses</span>
-          </div>
-          
-          <h1 className="text-3xl md:text-5xl font-bold text-white mb-4 leading-tight">
-            {copy.mainHeadline}
+      <section className="bg-[#0B0B0B] pt-4 pb-6 px-4 text-center">
+        <div className="max-w-lg mx-auto">
+          <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
+            FOR A LIMITED TIME ORDER YOUR FIRST LEAD TO GET STARTED!
           </h1>
           
-          <p className="text-[#9CA3AF] text-lg md:text-xl mb-8 max-w-xl mx-auto">
-            {copy.mainSubheadline}
-          </p>
+          <CountdownTimer inline />
 
           {(pageData.heroVideoUrl || pageData.heroVideoFilePath) && (
-            <div className="max-w-md mx-auto mb-8">
+            <div className="mt-4 mb-4">
               <div className="bg-[#141414] rounded-xl overflow-hidden border border-[#222]">
                 <video
                   className="w-full aspect-video object-cover"
@@ -464,20 +461,7 @@ export default function InternalLandingPublic() {
         </div>
       </section>
 
-      <CountdownTimer />
-
-      <section className="py-4">
-        <Button
-          className="w-full max-w-md mx-auto flex h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
-          onClick={() => setStep("qualify")}
-          data-testid="button-cta-primary"
-        >
-          {copy.ctaText}
-          <ChevronRight className="w-5 h-5 ml-2" />
-        </Button>
-      </section>
-
-      <section className="bg-[#141414] py-3 mt-8">
+      <section className="bg-[#141414] py-3">
         <Marquee className="text-[#9CA3AF] text-sm font-medium">
           <span className="mx-6">ONLY PAY PER QUALIFIED LEAD</span>
           <span className="mx-6 text-[#333]">•</span>
@@ -488,6 +472,59 @@ export default function InternalLandingPublic() {
           <span className="mx-6">REAL BUYERS ONLY</span>
           <span className="mx-6 text-[#333]">•</span>
         </Marquee>
+      </section>
+
+      <section ref={formRef} className="bg-[#0B0B0B] py-6 px-4">
+        <div className="max-w-md mx-auto">
+          <h2 className="text-xl font-bold text-white text-center mb-4">See If You Qualify</h2>
+          
+          <div className="space-y-5">
+            <div>
+              <Label className="text-white mb-3 block text-sm">What's your average monthly revenue?</Label>
+              <div className="grid grid-cols-2 gap-2">
+                {config.revenueOptions.map((option) => (
+                  <Button
+                    key={option.value}
+                    variant="outline"
+                    className={`h-12 border-2 text-sm transition-all ${
+                      revenueRange === option.value 
+                        ? "bg-[#1ED760]/10 border-[#1ED760] text-[#1ED760]" 
+                        : "bg-[#141414] border-[#333] text-white hover:border-[#1ED760]/50"
+                    }`}
+                    onClick={() => setRevenueRange(option.value)}
+                    data-testid={`button-revenue-${option.value}`}
+                  >
+                    {option.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-white mb-2 block text-sm">What services do you offer?</Label>
+              <Input
+                className="h-12 bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+                placeholder="e.g., Hardscaping, Turf, Landscaping..."
+                value={nicheText}
+                onChange={(e) => setNicheText(e.target.value)}
+                data-testid="input-niche-text"
+              />
+              <p className="text-[#666] text-xs mt-2">
+                Examples: Hardscaping, Turf / Artificial Turf, Maintenance / Mowing, Landscaping Design/Build, Irrigation
+              </p>
+            </div>
+
+            <Button
+              className="w-full h-12 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold"
+              onClick={handleQualifySubmit}
+              disabled={!revenueRange || !nicheText.trim()}
+              data-testid="button-qualify-inline"
+            >
+              Continue
+              <ChevronRight className="w-5 h-5 ml-2" />
+            </Button>
+          </div>
+        </div>
       </section>
 
       <section className="bg-[#0B0B0B] py-16 px-4">
