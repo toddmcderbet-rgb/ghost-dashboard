@@ -22,7 +22,7 @@ export function Sidebar({ className }: SidebarProps) {
   const navItems = [
     { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
     { href: "/dashboard/create", label: "Create & Build", icon: PlusCircle },
-    { href: "/dashboard/grow", label: "Lead Inventory", icon: Users },
+    { href: "/dashboard/grow", label: "Internal Leads", icon: Users },
     { href: "/dashboard/gamify", label: "Gamify", icon: Trophy },
     { href: "/dashboard/proposals", label: "Send a Proposal", icon: FileText },
   ];
