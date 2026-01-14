@@ -1,0 +1,376 @@
+⚠️ Hard constraints
+
+Do NOT modify/refactor existing features, routes, tables, billing logic, lead logic, CRM logic, or UI components beyond:
+
+Adding a single new sidebar item under Create & Build
+
+Renaming the existing “Lead Inventory” tab label to “Internal Leads” (label change only, do not change underlying data/behavior)
+
+Showing internal landing page submissions inside that tab (without breaking or changing existing lead records)
+
+Do NOT reuse existing database tables for storage (create new tables for this module).
+
+Use the existing auth/role system only for admin access.
+
+Public landing pages must be accessible with no login.
+
+1) FEATURE OVERVIEW
+
+Add a new tab under Create & Build called:
+
+✅ Internal Lead Gen Landing Pages
+
+This module lets admins:
+
+Create/manage internal landing pages
+
+Upload/attach a hero video
+
+Configure a 2-step conditional questionnaire
+
+Configure per-page tracking (Meta Pixel ID + optional generic tracking beacon)
+
+View submissions in the backend
+
+Ensure submissions appear live in the renamed Internal Leads tab
+
+Public route:
+
+A default landing page at: /takeoff on the GhostLeads.app domain
+
+Also support optional slugs: /takeoff/:slug (but /takeoff must exist)
+
+We are replicating the look/structure of this owned page (use it as design reference & content layout):
+https://ghostmedia.online/a/gempages?version=v7&shop_id=545460848018064575&theme_page_id=601926352840426447&page_type=GP_STATIC
+
+Goal: near-identical layout but improved performance + clean Ghost Leads styling.
+
+2) PUBLIC PAGE UI / DESIGN
+Visual requirements
+
+Mobile-first, insanely fast, dark theme consistent with Ghost Leads
+
+Above the fold: hero video + primary CTA copy + form card
+
+Below: sections similar to the reference lander (social proof, process, outcomes, CTA repeats)
+
+Pull assets (logos/fonts/images) by:
+
+Preferred: download once and serve locally from Ghost Leads domain for speed
+
+Fallback: reference existing hosted assets
+
+Video requirements
+
+Use native <video> (not iframe).
+
+Must load fast
+
+autoPlay, playsInline, loop
+
+On mobile, autoplay with sound is blocked; implement:
+
+autoplay muted + big Tap to unmute overlay button
+
+Admin can upload mp4 OR set hosted mp4 URL + optional poster
+
+3) QUESTIONNAIRE FORM LOGIC (CONDITIONAL)
+Page 1
+
+Headline: ✅ See If You Qualify
+
+Q1: “What is your current monthly revenue?”
+Options:
+
+1–15K → DISQUALIFY
+
+15–50K → qualifies
+
+50–100K → qualifies
+
+100K+ → qualifies
+
+Q2: “What landscaping niche are you in?”
+
+open text input
+
+show clickable example chips:
+
+Hardscaping
+
+Turf
+
+Pavers/Patios
+
+Landscape Lighting
+
+Sod
+
+Irrigation
+
+If qualified → proceed to Page 2
+
+If disqualified → show a clean disqualify screen:
+
+Default disqualify message (admin editable):
+
+“Not a fit just yet — but keep us in mind as you grow!”
+
+No CTA link needed.
+
+Page 2
+
+Headline: ✅ You Qualify! We’d love to help you get leads!
+Fields:
+
+Name
+
+Phone Number
+
+Submit behavior:
+
+Confetti animation
+
+Message:
+“✅ Submitted! Our team will be in touch with you via text shortly!”
+
+Store submission in module tables
+
+Fire tracking events
+
+4) ADMIN UI (Create & Build)
+
+Add sidebar item under Create & Build:
+✅ Internal Lead Gen Landing Pages
+
+Admin screen features:
+
+List pages
+
+Create page
+
+Edit page settings
+
+View submissions per page (table)
+
+Publish toggle (draft/live)
+
+Per-page settings:
+
+Page name
+
+Slug (default “takeoff” for /takeoff)
+
+Status draft/live
+
+Hero video upload or URL
+
+Editable copy:
+
+Page 1 headline
+
+Page 2 headline
+
+Disqualify message
+
+Success message
+
+Editable revenue thresholds (keep defaults)
+
+Editable niche chips
+
+Tracking (PER PAGE):
+
+Meta Pixel ID
+
+Optional Tracking Pixel URL (image beacon)
+
+5) INTERNAL LEADS TAB INTEGRATION (IMPORTANT)
+
+Rename the existing UI label “Lead Inventory” → “Internal Leads” (label-only, keep existing behavior/data intact).
+
+Inside Internal Leads, show landing page submissions as a live list.
+
+Do NOT merge tables or modify existing leads.
+Instead:
+
+Display two sections/tabs inside Internal Leads:
+
+Existing inventory leads (unchanged)
+
+Internal Landing Submissions (new)
+OR a unified table view that is visually unified but technically still pulls from two different sources without impacting existing records.
+
+Internal Landing submission row columns:
+
+Date/time
+
+Source: “Internal Landing Page”
+
+Page slug/name
+
+Revenue range
+
+Niche
+
+Name (if provided)
+
+Phone (if provided)
+
+Qualified yes/no
+
+Actions: view full details
+
+Details drawer/modal includes:
+
+All captured fields
+
+IP, user agent, referrer, accept-language
+
+Created timestamp (server time)
+
+6) TRACKING / PIXEL REQUIREMENTS
+
+On page load:
+
+If Meta Pixel ID is set → fire PageView
+
+On successful Page 2 submission:
+
+fire Meta event Lead
+
+fire optional generic tracking beacon:
+GET request to tracking_pixel_url with query params:
+
+submission_id
+
+page_slug
+
+qualified=true
+
+Also store:
+
+ip_address
+
+user_agent
+
+referrer
+
+accept_language
+
+server timestamp
+
+month_key (YYYY-MM)
+
+7) DATABASE (NEW TABLES ONLY)
+
+Create new tables isolated from existing Ghost Leads tables:
+
+internal_landing_pages
+
+id (uuid)
+
+name (text)
+
+slug (text unique)
+
+status (draft|live)
+
+hero_video_type (upload|url)
+
+hero_video_url (text nullable)
+
+hero_video_file_path (text nullable)
+
+hero_poster_url (text nullable)
+
+copy_json (json)
+
+config_json (json)
+
+meta_pixel_id (text nullable) // PER PAGE
+
+tracking_pixel_url (text nullable)
+
+created_at, updated_at
+
+internal_landing_submissions
+
+id (uuid)
+
+landing_page_id (fk)
+
+month_key (YYYY-MM)
+
+revenue_range (text)
+
+niche_text (text)
+
+qualified (boolean)
+
+name (text nullable)
+
+phone (text nullable)
+
+ip_address (text)
+
+user_agent (text)
+
+referrer (text)
+
+accept_language (text)
+
+created_at
+
+8) API ROUTES (ISOLATED)
+
+Namespace all routes:
+/api/internal-landing/*
+
+Admin routes (auth required, admin role):
+
+GET /api/internal-landing/pages
+
+POST /api/internal-landing/pages
+
+GET /api/internal-landing/pages/:id
+
+PUT /api/internal-landing/pages/:id
+
+DELETE /api/internal-landing/pages/:id
+
+GET /api/internal-landing/pages/:id/submissions
+
+Public routes (no auth):
+
+GET /api/internal-landing/public/:slug
+
+POST /api/internal-landing/public/:slug/submit
+
+File route:
+
+POST /api/internal-landing/pages/:id/upload-video (multipart)
+
+9) PERFORMANCE REQUIREMENTS (HIGH PRIORITY)
+
+Keep public bundle tiny
+
+Lazy-load below-the-fold sections
+
+Optimize video delivery (preload metadata, poster, compress, local hosting)
+
+Avoid heavy libraries
+
+10) OUTPUT REQUIRED
+
+Return:
+
+Database migrations/schema
+
+API routes + request/response examples
+
+Frontend components structure (admin vs public)
+
+How isolation is enforced (module folder, route namespace, new tables)
+
+How “Internal Leads” shows submissions without affecting existing leads
