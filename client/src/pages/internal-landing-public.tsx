@@ -260,7 +260,6 @@ export default function InternalLandingPublic() {
           @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-33.33%); } }
           .animate-marquee { animation: marquee 25s linear infinite; }
         `}</style>
-        
         <div className="max-w-lg mx-auto px-4 py-8">
           <div className="mb-8">
             <div className="h-1 bg-[#141414] rounded-full overflow-hidden">
@@ -428,11 +427,9 @@ export default function InternalLandingPublic() {
         @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-33.33%); } }
         .animate-marquee { animation: marquee 25s linear infinite; }
       `}</style>
-
       <header className="bg-[#0B0B0B] py-4 px-4 flex items-center justify-center">
         <img src={ghostLeadsLogo} alt="Ghost Leads" className="h-12 md:h-14 object-contain" />
       </header>
-
       <section className="bg-[#0B0B0B] pt-4 pb-6 px-4 text-center">
         <div className="max-w-lg mx-auto">
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
@@ -460,7 +457,6 @@ export default function InternalLandingPublic() {
           )}
         </div>
       </section>
-
       <section className="bg-[#141414] py-3">
         <Marquee className="text-[#9CA3AF] text-sm font-medium">
           <span className="mx-6">ONLY PAY PER QUALIFIED LEAD</span>
@@ -473,10 +469,9 @@ export default function InternalLandingPublic() {
           <span className="mx-6 text-[#333]">•</span>
         </Marquee>
       </section>
-
       <section ref={formRef} className="bg-[#0B0B0B] py-6 px-4">
         <div className="max-w-md mx-auto">
-          <h2 className="text-xl font-bold text-white text-center mb-4">See If You Qualify</h2>
+          <h2 className="text-xl font-bold text-white text-center mb-4">See If You Qualify 👇</h2>
           
           <div className="space-y-5">
             <div>
@@ -526,7 +521,6 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section className="bg-[#0B0B0B] py-16 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-12">
@@ -609,7 +603,6 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section ref={formRef} className="bg-[#141414] py-12 px-4">
         <div className="max-w-md mx-auto text-center">
           <h2 className="text-2xl font-bold text-white mb-2">Get Leads to Your Phone</h2>
@@ -644,7 +637,6 @@ export default function InternalLandingPublic() {
           </Button>
         </div>
       </section>
-
       <section className="bg-[#0B0B0B] py-16 px-4">
         <div className="max-w-2xl mx-auto">
           <h2 className="text-2xl font-bold text-white text-center mb-8">What Our Partners Say</h2>
@@ -691,7 +683,6 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-
       <section className="bg-[#141414] py-12 px-4 text-center">
         <div className="max-w-md mx-auto">
           <h2 className="text-2xl font-bold text-white mb-4">Ready to grow?</h2>
@@ -706,11 +697,9 @@ export default function InternalLandingPublic() {
           </Button>
         </div>
       </section>
-
       <footer className="bg-[#0B0B0B] py-8 px-4 text-center border-t border-[#1a1a1a]">
         <p className="text-[#666] text-sm">Copyright 2025 Ghost Leads. All Rights Reserved.</p>
       </footer>
-
       <div className="fixed bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-[#0B0B0B] to-transparent md:hidden">
         <Button 
           className="w-full h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-bold text-lg"
