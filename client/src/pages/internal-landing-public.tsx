@@ -800,10 +800,11 @@ export default function InternalLandingPublic() {
                 ref={testimonialVideoRef}
                 className="w-full h-full object-cover"
                 playsInline
+                preload="auto"
                 controls={testimonialPlaying}
                 onEnded={() => setTestimonialPlaying(false)}
               >
-                <source src="/attached_assets/Ver_2_-_Idea_2_-_Hook_1_-_AI-esv2-70p-bg-100p_(2)_1768484129040.mp4" type="video/mp4" />
+                <source src="/attached_assets/Ver_2_-_Idea_2_-_Hook_1_-_AI-esv2-70p-bg-100p_(2)_1768484330067.mp4" type="video/mp4" />
               </video>
               {!testimonialPlaying && (
                 <button
