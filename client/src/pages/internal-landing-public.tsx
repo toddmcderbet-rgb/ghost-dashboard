@@ -453,6 +453,7 @@ export default function InternalLandingPublic() {
                   <source src={pageData.heroVideoUrl || pageData.heroVideoFilePath || ""} type="video/mp4" />
                 </video>
               </div>
+              <p className="text-white text-xs mt-2">*Limited-time intro offer. Minimum order resets to 10 leads soon.</p>
             </div>
           )}
         </div>
