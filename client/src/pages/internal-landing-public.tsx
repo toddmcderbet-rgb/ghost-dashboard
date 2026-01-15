@@ -531,7 +531,7 @@ export default function InternalLandingPublic() {
           
           <div className="space-y-5">
             <div>
-              <Label className="text-white mb-3 block text-sm">What's your average monthly revenue?</Label>
+              <Label className="text-white mb-3 block text-[16px] text-center">What's your average monthly revenue?</Label>
               <div className="grid grid-cols-2 gap-3">
                 {config.revenueOptions.map((option) => (
                   <button
