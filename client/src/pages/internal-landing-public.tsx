@@ -659,7 +659,7 @@ export default function InternalLandingPublic() {
       </section>
       <section ref={formRef} className="bg-[#141414] py-12 px-4">
         <div className="max-w-md mx-auto text-center">
-          <h2 className="text-2xl font-bold text-white mb-2">Get Leads to Your Phone</h2>
+          <h2 className="text-2xl font-bold text-white mb-2">Real Leads Sent Instantly To Your Phone</h2>
           <p className="text-[#9CA3AF] mb-8">Every lead arrives with name, verified phone number, and service request.</p>
           
           <div className="bg-[#0B0B0B] rounded-xl p-6 border border-[#222]">
