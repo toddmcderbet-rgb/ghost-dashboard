@@ -201,6 +201,63 @@ export function log(message: string, source = "express") {
   console.log(`${formattedTime} [${source}] ${message}`);
 }
 
+// Seed the default /takeoff landing page if it doesn't exist
+async function seedDefaultLandingPage() {
+  const { db } = await import("./db");
+  const { internalLandingPages } = await import("@shared/schema");
+  const { eq } = await import("drizzle-orm");
+
+  try {
+    // Check if a default (empty slug) landing page already exists
+    const [existingDefault] = await db.select()
+      .from(internalLandingPages)
+      .where(eq(internalLandingPages.slug, ""))
+      .limit(1);
+
+    if (!existingDefault) {
+      // Create the default landing page
+      const defaultPage = {
+        id: crypto.randomUUID(),
+        name: "Landscaping Leads",
+        slug: "",
+        status: "live" as const,
+        heroVideoType: "url",
+        heroVideoUrl: "https://cdn.shopify.com/videos/c/o/v/1a013eb9ead341c4b94a5b875dfcfdbb.mp4",
+        heroVideoFilePath: null,
+        heroPosterUrl: null,
+        copyJson: JSON.stringify({
+          page1Headline: "See If You Qualify",
+          page2Headline: "You Qualify! We'd love to help you get leads!",
+          disqualifyMessage: "Not a fit just yet — but keep us in mind as you grow!",
+          successMessage: "Submitted! Our team will be in touch with you via text shortly!",
+          mainHeadline: "LOCK IN $95 Leads BEFORE",
+          mainSubheadline: "Wed | Jan 21",
+          ctaText: "SEE IF YOU QUALIFY",
+        }),
+        configJson: JSON.stringify({
+          revenueOptions: [
+            { value: "1-15k", label: "$1K - $15K/mo", qualifies: false },
+            { value: "15-50k", label: "$15K - $50K/mo", qualifies: true },
+            { value: "50-100k", label: "$50K - $100K/mo", qualifies: true },
+            { value: "100k+", label: "$100K+/mo", qualifies: true },
+          ],
+          nicheChips: ["Hardscaping", "Turf", "Pavers/Patios", "Landscape Lighting", "Sod", "Irrigation"],
+        }),
+        metaPixelId: null,
+        trackingPixelUrl: null,
+        visits: 0,
+      };
+
+      await db.insert(internalLandingPages).values(defaultPage);
+      log("Default /takeoff landing page created");
+    } else {
+      log("Default /takeoff landing page already exists");
+    }
+  } catch (error) {
+    console.error("Error seeding default landing page:", error);
+  }
+}
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
@@ -229,6 +286,9 @@ app.use((req, res, next) => {
 
 (async () => {
   await registerRoutes(httpServer, app);
+
+  // Seed default /takeoff landing page if it doesn't exist
+  await seedDefaultLandingPage();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
