@@ -549,7 +549,7 @@ export default function InternalLandingPublic() {
             </div>
 
             <div>
-              <Label className="text-white mb-2 block text-sm text-center">What services do you offer?</Label>
+              <Label className="text-white mb-2 block text-center text-[16px] font-normal">What services do you offer?</Label>
               <input
                 className="services-input w-full px-4 rounded-lg"
                 placeholder="e.g., Hardscaping, Turf, Landscaping..."
