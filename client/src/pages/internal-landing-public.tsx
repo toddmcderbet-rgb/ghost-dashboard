@@ -785,7 +785,7 @@ export default function InternalLandingPublic() {
             onClick={() => setStep("qualify")}
             data-testid="button-cta-secondary"
           >
-            {copy.ctaText}
+            SEE IF YOU QUALIFY
             <ChevronRight className="w-5 h-5 ml-2" />
           </Button>
         </div>
