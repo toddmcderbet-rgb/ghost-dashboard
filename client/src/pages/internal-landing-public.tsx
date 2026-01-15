@@ -821,34 +821,149 @@ export default function InternalLandingPublic() {
             </div>
           </div>
 
-          <div className="grid gap-6">
-            <Card className="bg-[#141414] border-[#222]">
-              <CardContent className="pt-6">
-                <div className="flex gap-1 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
-                  ))}
+          <style>{`
+            @keyframes scrollReviews { 
+              0% { transform: translateY(0); } 
+              100% { transform: translateY(-50%); } 
+            }
+            .reviews-scroll { animation: scrollReviews 40s linear infinite; }
+            .reviews-scroll:hover { animation-play-state: paused; }
+          `}</style>
+          
+          <div className="h-[500px] overflow-hidden relative">
+            <div className="reviews-scroll">
+              {[...Array(2)].map((_, setIndex) => (
+                <div key={setIndex} className="space-y-4">
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "The leads were amazing quality. I only had 2 of the 7 that I didn't meet with. One of the leads is a potential 6-figure project."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Jarred S.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "Partnering with Ghost was the best decision we made this year. They know exactly how to leverage metrics to drive results."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Brian M.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "We were skeptical at first because we've tried lead services before. These were different. People answered the phone, knew what they wanted, and were ready for quotes. Closed 3 out of the first 8."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Alex R.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "The quality surprised me. These weren't 'tire kickers.' Most had real projects and realistic budgets. One lead alone paid for the rest of the batch."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Kevin D.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "What stood out was speed. Leads hit my phone instantly and I could call within minutes. That alone increased our close rate compared to anything else we've tried."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Marco L.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "We've worked with agencies, freelancers, and marketplaces. This is the first setup where we felt like the leads were actually filtered for intent, not just clicks."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Steven P.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "These leads are clean. Verified numbers, clear service requests, and people who expected a call. That makes a huge difference when you're running a busy operation."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Daniel M.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222]">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "We booked jobs within the first week. Not all were massive, but the intent was there. This feels built for real operators, not volume for volume's sake."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Ryan T.</p>
+                    </CardContent>
+                  </Card>
+                  
+                  <Card className="bg-[#141414] border-[#222] mb-4">
+                    <CardContent className="pt-5 pb-5">
+                      <div className="flex gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
+                        ))}
+                      </div>
+                      <p className="text-[#9CA3AF] text-sm mb-2">
+                        "Not every lead was perfect, but the overall quality was better than anything we were running on our own. We're continuing with it."
+                      </p>
+                      <p className="text-white font-medium text-sm">— Mike S.</p>
+                    </CardContent>
+                  </Card>
                 </div>
-                <p className="text-[#9CA3AF] mb-4">
-                  "The leads were amazing quality. I only had 2 of the 7 that I didn't meet with. One of the leads is a potential 6-figure project."
-                </p>
-                <p className="text-white font-medium">Jarred S.</p>
-              </CardContent>
-            </Card>
-            
-            <Card className="bg-[#141414] border-[#222]">
-              <CardContent className="pt-6">
-                <div className="flex gap-1 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-4 h-4 fill-[#1ED760] text-[#1ED760]" />
-                  ))}
-                </div>
-                <p className="text-[#9CA3AF] mb-4">
-                  "Partnering with Ghost was the best decision we made this year. They know exactly how to leverage metrics to drive results."
-                </p>
-                <p className="text-white font-medium">Brian M.</p>
-              </CardContent>
-            </Card>
+              ))}
+            </div>
+            <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-[#0B0B0B] to-transparent pointer-events-none" />
+            <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-[#0B0B0B] to-transparent pointer-events-none" />
           </div>
           
           <div className="flex justify-center gap-12 mt-12">
