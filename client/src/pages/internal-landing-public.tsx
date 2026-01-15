@@ -798,7 +798,7 @@ export default function InternalLandingPublic() {
             <div className="relative rounded-xl overflow-hidden bg-[#141414]" style={{ aspectRatio: '9/16' }}>
               <video
                 ref={testimonialVideoRef}
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${testimonialPlaying ? 'block' : 'hidden'}`}
                 playsInline
                 preload="auto"
                 controls={testimonialPlaying}
@@ -809,13 +809,18 @@ export default function InternalLandingPublic() {
               {!testimonialPlaying && (
                 <button
                   onClick={playTestimonialVideo}
-                  className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-black/20 via-transparent to-black/40 transition-all hover:from-black/30 hover:to-black/50"
+                  className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#1ED760]/20 via-[#141414] to-[#0B0B0B]"
                   aria-label="Play video"
                   data-testid="button-testimonial-play"
                 >
-                  <div className="w-20 h-20 rounded-full bg-black/60 backdrop-blur-sm border-2 border-white/30 flex items-center justify-center transition-transform hover:scale-110">
-                    <Play className="w-10 h-10 text-white ml-1" fill="white" />
+                  <div className="absolute top-6 left-0 right-0 flex justify-center">
+                    <span className="text-[#1ED760] font-bold text-xl tracking-wide">GHOST</span>
                   </div>
+                  <div className="w-20 h-20 rounded-full bg-[#1ED760]/20 backdrop-blur-sm border-2 border-[#1ED760]/50 flex items-center justify-center transition-transform hover:scale-110 hover:bg-[#1ED760]/30">
+                    <Play className="w-10 h-10 text-[#1ED760] ml-1" fill="#1ED760" />
+                  </div>
+                  <p className="text-white/80 text-sm mt-4 font-medium">Watch Testimonial</p>
+                  <p className="text-[#9CA3AF] text-xs mt-1">Tap to play</p>
                 </button>
               )}
             </div>
