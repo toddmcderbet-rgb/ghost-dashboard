@@ -527,7 +527,7 @@ export default function InternalLandingPublic() {
           }
         `}</style>
         <div className="max-w-md mx-auto">
-          <h2 className="text-xl font-bold text-white text-center mb-4">See If You Qualify 👇</h2>
+          <h2 className="text-white text-center mb-4 font-black text-[24px]">SEE IF YOU QUALIFY 👇</h2>
           
           <div className="space-y-5">
             <div>
