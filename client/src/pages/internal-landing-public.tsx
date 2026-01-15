@@ -809,18 +809,19 @@ export default function InternalLandingPublic() {
               {!testimonialPlaying && (
                 <button
                   onClick={playTestimonialVideo}
-                  className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#1ED760]/20 via-[#141414] to-[#0B0B0B]"
+                  className="absolute inset-0 flex items-center justify-center"
                   aria-label="Play video"
                   data-testid="button-testimonial-play"
                 >
-                  <div className="absolute top-6 left-0 right-0 flex justify-center">
-                    <span className="text-[#1ED760] font-bold text-xl tracking-wide">GHOST</span>
+                  <img 
+                    src="/attached_assets/image_1768485555331.png" 
+                    alt="Testimonial cover" 
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/20" />
+                  <div className="relative w-20 h-20 rounded-full bg-black/60 backdrop-blur-sm border-2 border-white/30 flex items-center justify-center transition-transform hover:scale-110">
+                    <Play className="w-10 h-10 text-white ml-1" fill="white" />
                   </div>
-                  <div className="w-20 h-20 rounded-full bg-[#1ED760]/20 backdrop-blur-sm border-2 border-[#1ED760]/50 flex items-center justify-center transition-transform hover:scale-110 hover:bg-[#1ED760]/30">
-                    <Play className="w-10 h-10 text-[#1ED760] ml-1" fill="#1ED760" />
-                  </div>
-                  <p className="text-white/80 text-sm mt-4 font-medium">Watch Testimonial</p>
-                  <p className="text-[#9CA3AF] text-xs mt-1">Tap to play</p>
                 </button>
               )}
             </div>
