@@ -1896,7 +1896,58 @@ export async function registerRoutes(
     }
   });
 
-  // Public: Submit form on landing page (no auth)
+  // Public: Submit form on default landing page (no slug)
+  app.post("/api/internal-landing/public/submit", async (req, res) => {
+    try {
+      const page = await storage.getDefaultLiveInternalLandingPage();
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      const { revenueRange, nicheText, qualified, name, phone } = req.body;
+      if (!revenueRange || !nicheText || qualified === undefined) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      const now = new Date();
+      const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const submission = await storage.createInternalLandingSubmission({
+        landingPageId: page.id,
+        monthKey,
+        revenueRange,
+        nicheText,
+        qualified,
+        name: name || null,
+        phone: phone ? normalizePhone(phone) : null,
+        ipAddress: (req.headers["x-forwarded-for"] as string)?.split(",")[0] || req.socket.remoteAddress || null,
+        userAgent: req.headers["user-agent"] || null,
+        referrer: req.headers["referer"] || null,
+        acceptLanguage: req.headers["accept-language"] || null,
+      });
+
+      // Fire tracking beacon if configured
+      if (page.trackingPixelUrl && qualified) {
+        try {
+          const trackingUrl = new URL(page.trackingPixelUrl);
+          trackingUrl.searchParams.set("submission_id", submission.id);
+          trackingUrl.searchParams.set("page_slug", page.slug);
+          trackingUrl.searchParams.set("qualified", "true");
+          fetch(trackingUrl.toString()).catch(() => {});
+        } catch (e) {
+          console.error("Tracking beacon error:", e);
+        }
+      }
+
+      res.status(201).json({
+        success: true,
+        submissionId: submission.id,
+        qualified,
+      });
+    } catch (error) {
+      console.error("Submit internal landing form error:", error);
+      res.status(500).json({ error: "Failed to submit form" });
+    }
+  });
+
+  // Public: Submit form on landing page with slug
   app.post("/api/internal-landing/public/:slug/submit", async (req, res) => {
     try {
       const page = await storage.getLiveInternalLandingPageBySlug(req.params.slug);

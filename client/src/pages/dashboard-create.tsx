@@ -1020,7 +1020,12 @@ export default function DashboardCreate() {
                       <TableRow key={page.id}>
                         <TableCell className="font-medium">{page.name}</TableCell>
                         <TableCell>
-                          <code className="text-xs bg-muted px-2 py-1 rounded">/takeoff/{page.slug}</code>
+                          <code className="text-xs bg-muted px-2 py-1 rounded">
+                            {page.slug ? `/takeoff/${page.slug}` : "/takeoff"}
+                          </code>
+                          {!page.slug && (
+                            <span className="ml-2 text-xs text-muted-foreground">(default)</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {page.status === "live" ? (
@@ -1040,7 +1045,9 @@ export default function DashboardCreate() {
                               size="sm"
                               variant="outline"
                               onClick={() => {
-                                const url = `${window.location.origin}/takeoff/${page.slug}`;
+                                const url = page.slug 
+                                  ? `${window.location.origin}/takeoff/${page.slug}`
+                                  : `${window.location.origin}/takeoff`;
                                 navigator.clipboard.writeText(url);
                                 toast({ title: "Copied", description: "Landing page URL copied to clipboard." });
                               }}
@@ -1048,7 +1055,7 @@ export default function DashboardCreate() {
                             >
                               <Copy className="w-3 h-3" />
                             </Button>
-                            <a href={`/takeoff/${page.slug}`} target="_blank" rel="noopener noreferrer">
+                            <a href={page.slug ? `/takeoff/${page.slug}` : "/takeoff"} target="_blank" rel="noopener noreferrer">
                               <Button size="sm" variant="outline" data-testid={`button-preview-landing-page-${page.id}`}>
                                 <Eye className="w-3 h-3" />
                               </Button>

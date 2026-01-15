@@ -470,7 +470,10 @@ export async function submitInternalLandingForm(slug: string, data: {
   name?: string;
   phone?: string;
 }): Promise<{ success: boolean; submissionId: string; qualified: boolean }> {
-  const response = await fetch(`${API_BASE}/internal-landing/public/${slug}/submit`, {
+  const endpoint = slug 
+    ? `${API_BASE}/internal-landing/public/${slug}/submit`
+    : `${API_BASE}/internal-landing/public/submit`;
+  const response = await fetch(endpoint, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
