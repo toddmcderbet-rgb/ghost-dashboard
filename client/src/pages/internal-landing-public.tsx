@@ -657,32 +657,101 @@ export default function InternalLandingPublic() {
           </div>
         </div>
       </section>
-      <section ref={formRef} className="bg-[#141414] py-12 px-4">
-        <div className="max-w-md mx-auto text-center">
+      <section ref={formRef} className="bg-[#141414] py-12 px-4 overflow-hidden">
+        <div className="max-w-md mx-auto text-center mb-8">
           <h2 className="text-2xl font-bold text-white mb-2">Real Leads Sent Instantly To Your Phone</h2>
-          <p className="text-[#9CA3AF] mb-8">Every lead arrives with name, verified phone number, and service request.</p>
-          
-          <div className="bg-[#0B0B0B] rounded-xl p-6 border border-[#222]">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
-                <MessageSquare className="w-5 h-5 text-[#1ED760]" />
+          <p className="text-[#9CA3AF]">Every lead arrives with name, verified phone number, and service request.</p>
+        </div>
+        
+        <style>{`
+          @keyframes scrollLeads { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
+          .leads-scroll { animation: scrollLeads 30s linear infinite; }
+          .leads-scroll:hover { animation-play-state: paused; }
+        `}</style>
+        
+        <div className="relative">
+          <div className="flex leads-scroll" style={{ width: 'max-content' }}>
+            {[...Array(2)].map((_, setIndex) => (
+              <div key={setIndex} className="flex gap-4">
+                <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4 text-[#1ED760]" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-white font-medium text-sm">🟢 New Lead — Landscaping</p>
+                      <p className="text-[#9CA3AF] text-xs">Just now</p>
+                    </div>
+                  </div>
+                  <div className="bg-[#141414] rounded-lg p-3 text-left space-y-1.5">
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Name:</span> Sarah Johnson</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Phone:</span> (555) 234-5678</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Service:</span> Front yard landscaping</p>
+                    <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Looking for a complete redesign with pavers and native plants.</p>
+                  </div>
+                </div>
+                
+                <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4 text-[#1ED760]" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-white font-medium text-sm">🟢 New Lead — Turf</p>
+                      <p className="text-[#9CA3AF] text-xs">Just now</p>
+                    </div>
+                  </div>
+                  <div className="bg-[#141414] rounded-lg p-3 text-left space-y-1.5">
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Name:</span> Michael Ramirez</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Phone:</span> (555) 418-9023</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Service:</span> Artificial turf installation</p>
+                    <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Looking to replace natural grass with turf in my backyard. Have kids and dogs.</p>
+                  </div>
+                </div>
+                
+                <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4 text-[#1ED760]" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-white font-medium text-sm">🟢 New Lead — Patio</p>
+                      <p className="text-[#9CA3AF] text-xs">Just now</p>
+                    </div>
+                  </div>
+                  <div className="bg-[#141414] rounded-lg p-3 text-left space-y-1.5">
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Name:</span> Jessica Lee</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Phone:</span> (555) 771-3409</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Service:</span> Patio installation</p>
+                    <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Interested in a paver patio for entertaining. About 400 sq ft, possibly with a fire pit.</p>
+                  </div>
+                </div>
+                
+                <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0 mr-4">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
+                      <MessageSquare className="w-4 h-4 text-[#1ED760]" />
+                    </div>
+                    <div className="text-left">
+                      <p className="text-white font-medium text-sm">🟢 New Lead — Driveway</p>
+                      <p className="text-[#9CA3AF] text-xs">Just now</p>
+                    </div>
+                  </div>
+                  <div className="bg-[#141414] rounded-lg p-3 text-left space-y-1.5">
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Name:</span> Daniel Thompson</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Phone:</span> (555) 609-1128</p>
+                    <p className="text-white text-sm"><span className="text-[#9CA3AF]">Service:</span> Driveway installation</p>
+                    <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Need to replace existing concrete driveway. Interested in stamped concrete or pavers.</p>
+                  </div>
+                </div>
               </div>
-              <div className="text-left">
-                <p className="text-white font-medium">New Lead</p>
-                <p className="text-[#9CA3AF] text-sm">Just now</p>
-              </div>
-            </div>
-            
-            <div className="bg-[#141414] rounded-lg p-4 text-left space-y-2">
-              <p className="text-white"><span className="text-[#9CA3AF]">Name:</span> Sarah Johnson</p>
-              <p className="text-white"><span className="text-[#9CA3AF]">Phone:</span> (555) 234-5678</p>
-              <p className="text-white"><span className="text-[#9CA3AF]">Service:</span> Front yard landscaping</p>
-              <p className="text-white text-sm"><span className="text-[#9CA3AF]">Message:</span> Looking for a complete redesign with pavers and native plants.</p>
-            </div>
+            ))}
           </div>
+        </div>
 
+        <div className="max-w-md mx-auto mt-8">
           <Button
-            className="w-full h-14 mt-8 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
+            className="w-full h-14 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
             onClick={() => setStep("qualify")}
             data-testid="button-cta-secondary"
           >
