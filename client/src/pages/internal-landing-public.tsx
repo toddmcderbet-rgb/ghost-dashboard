@@ -794,28 +794,30 @@ export default function InternalLandingPublic() {
         <div className="max-w-2xl mx-auto">
           <h2 className="text-2xl font-bold text-white text-center mb-8">What Our Partners Say</h2>
           
-          <div className="relative rounded-xl overflow-hidden mb-8">
-            <video
-              ref={testimonialVideoRef}
-              className="w-full aspect-video object-cover"
-              playsInline
-              controls={testimonialPlaying}
-              onEnded={() => setTestimonialPlaying(false)}
-            >
-              <source src="/attached_assets/Ver_2_-_Idea_2_-_Hook_1_-_AI-esv2-70p-bg-100p_(2)_1768483776940.mp4" type="video/mp4" />
-            </video>
-            {!testimonialPlaying && (
-              <button
-                onClick={playTestimonialVideo}
-                className="absolute inset-0 flex items-center justify-center bg-black/30 transition-all hover:bg-black/40"
-                aria-label="Play video"
-                data-testid="button-testimonial-play"
+          <div className="max-w-sm mx-auto mb-8">
+            <div className="relative rounded-xl overflow-hidden bg-[#141414]" style={{ aspectRatio: '9/16' }}>
+              <video
+                ref={testimonialVideoRef}
+                className="w-full h-full object-cover"
+                playsInline
+                controls={testimonialPlaying}
+                onEnded={() => setTestimonialPlaying(false)}
               >
-                <div className="w-20 h-20 rounded-full bg-black/60 backdrop-blur-sm border-2 border-white/30 flex items-center justify-center transition-transform hover:scale-110">
-                  <Play className="w-10 h-10 text-white ml-1" fill="white" />
-                </div>
-              </button>
-            )}
+                <source src="/attached_assets/Ver_2_-_Idea_2_-_Hook_1_-_AI-esv2-70p-bg-100p_(2)_1768484129040.mp4" type="video/mp4" />
+              </video>
+              {!testimonialPlaying && (
+                <button
+                  onClick={playTestimonialVideo}
+                  className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-black/20 via-transparent to-black/40 transition-all hover:from-black/30 hover:to-black/50"
+                  aria-label="Play video"
+                  data-testid="button-testimonial-play"
+                >
+                  <div className="w-20 h-20 rounded-full bg-black/60 backdrop-blur-sm border-2 border-white/30 flex items-center justify-center transition-transform hover:scale-110">
+                    <Play className="w-10 h-10 text-white ml-1" fill="white" />
+                  </div>
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="grid gap-6">
