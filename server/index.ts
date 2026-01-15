@@ -34,6 +34,9 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
+// Serve attached_assets folder for uploaded files
+app.use("/attached_assets", express.static("attached_assets"));
+
 // Session middleware for authentication with PostgreSQL storage
 app.use(
   session({
