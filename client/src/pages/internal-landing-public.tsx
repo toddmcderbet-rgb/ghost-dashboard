@@ -433,7 +433,7 @@ export default function InternalLandingPublic() {
       <section className="bg-[#0B0B0B] pt-4 pb-6 px-4 text-center">
         <div className="max-w-lg mx-auto">
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
-            FOR A LIMITED TIME <span className="text-[#1ED760]">ORDER YOUR FIRST LEAD</span> TO GET STARTED!
+            FOR A LIMITED TIME <span className="text-[#1ED760]">ORDER 1 LEAD</span> TO GET STARTED!
           </h1>
           
           <CountdownTimer inline />
