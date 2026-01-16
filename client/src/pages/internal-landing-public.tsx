@@ -246,10 +246,14 @@ export default function InternalLandingPublic() {
   const getVideoSrc = () => {
     if (!pageData) return null;
     if (pageData.heroVideoFilePath) {
-      // Normalize the path - remove leading /objects/ if present
-      const path = pageData.heroVideoFilePath.replace(/^\/objects\//, "");
-      // Add type param to ensure correct Content-Type for video streaming
-      return `/objects/${path}?type=video/mp4`;
+      const path = pageData.heroVideoFilePath;
+      // Handle attached_assets paths (served directly with correct MIME type)
+      if (path.startsWith("/attached_assets/")) {
+        return path;
+      }
+      // Handle object storage paths - normalize and add type param
+      const normalizedPath = path.replace(/^\/objects\//, "");
+      return `/objects/${normalizedPath}?type=video/mp4`;
     }
     return pageData.heroVideoUrl || null;
   };

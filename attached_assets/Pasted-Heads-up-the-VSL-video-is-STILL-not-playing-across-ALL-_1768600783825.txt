@@ -1,0 +1,42 @@
+Heads up: the VSL video is STILL not playing across ALL Internal Landing Pages.
+
+Current error in the admin editor player:
+Error 4 (MEDIA_ERR_SRC_NOT_SUPPORTED): MEDIA_ELEMENT_ERROR: Format error
+
+This means the <video> tag is successfully receiving a response, but the response is NOT a playable MP4 stream (common causes: wrong Content-Type, HTML/JSON error page being returned, missing/incorrect Range handling, or corrupted bytes).
+
+REQUEST (DO THIS ONLY — NO OTHER CHANGES):
+1) Do NOT touch any unrelated systems, refactors, UI, or business logic.
+2) For ALL Internal Landing Pages, temporarily use ONE single known-good MP4 file as the embedded VSL source so it reliably plays everywhere (Admin preview + Published pages).
+   - Use the file in object storage as the canonical embedded VSL.
+   - Set it as the default hero video source for internal landing pages (global fallback) OR update all existing pages to reference it — choose the smallest safe change that is reversible and backwards-compatible.
+
+IMPORTANT TECH REQUIREMENTS (must be satisfied so the browser plays it):
+- The GET /objects/* response MUST return:
+  - Status: 200 or 206 (206 for Range requests is ideal)
+  - Header: Content-Type: video/mp4
+  - Header: Accept-Ranges: bytes
+  - Correct Content-Range behavior when Range is provided
+- Ensure the /objects route is not returning HTML/JSON under any circumstances for this video request.
+- Do not change upload flow. Fix only playback/serving and the default embed reference.
+
+DELIVERABLES:
+- Identify the root cause of “Format error” with proof:
+  - Show the exact response headers/body snippet being returned for the video request in prod
+  - Show why it’s not playable (wrong Content-Type, wrong bytes, HTML, etc.)
+- Implement the smallest fix to make the embedded VSL play for all internal landing pages.
+- List ONLY the files touched.
+- Test plan:
+  - Open the embedded VSL URL directly in browser
+  - Confirm Network shows video/mp4 + 206 partial content
+  - Confirm Admin editor preview plays
+  - Confirm Published /takeoff/* page plays
+
+EMBEDDED VSL FILE TO USE:
+Use this specific object storage file as the single default embedded VSL:
+<PASTE_THE_OBJECT_PATH_OR_FULL_URL_HERE>
+Example format:
+- /objects/uploads/<uuid>.mp4  (preferred) OR
+- https://ghostleads.app/objects/uploads/<uuid>.mp4
+
+Do not proceed until you’ve verified the URL returns Content-Type: video/mp4 and supports Range requests.

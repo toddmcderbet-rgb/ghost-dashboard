@@ -403,7 +403,7 @@ export default function LandingPageEditor() {
                     <div className="space-y-3">
                       <div className="relative rounded-lg overflow-hidden bg-black aspect-video">
                         <video
-                          src={`/objects/${heroVideoFilePath.replace(/^\/objects\//, "")}?type=video/mp4`}
+                          src={heroVideoFilePath.startsWith("/attached_assets/") ? heroVideoFilePath : `/objects/${heroVideoFilePath.replace(/^\/objects\//, "")}?type=video/mp4`}
                           controls
                           className="w-full h-full object-contain"
                           playsInline
