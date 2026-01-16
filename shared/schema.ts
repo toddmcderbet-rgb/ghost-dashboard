@@ -412,6 +412,10 @@ export const internalLandingPages = pgTable("internal_landing_pages", {
   })),
   metaPixelId: text("meta_pixel_id"),
   trackingPixelUrl: text("tracking_pixel_url"),
+  webhookEnabled: boolean("webhook_enabled").notNull().default(false),
+  webhookUrl: text("webhook_url"),
+  webhookSecret: text("webhook_secret"),
+  webhookHeaders: text("webhook_headers"), // JSON array [{key, value}]
   visits: integer("visits").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
@@ -419,6 +423,7 @@ export const internalLandingPages = pgTable("internal_landing_pages", {
 
 export const internalLandingPagesRelations = relations(internalLandingPages, ({ many }) => ({
   submissions: many(internalLandingSubmissions),
+  webhookAttempts: many(landingPageWebhookAttempts),
 }));
 
 export const insertInternalLandingPageSchema = createInsertSchema(internalLandingPages).omit({ id: true, createdAt: true, updatedAt: true, visits: true });
@@ -452,3 +457,32 @@ export const internalLandingSubmissionsRelations = relations(internalLandingSubm
 export const insertInternalLandingSubmissionSchema = createInsertSchema(internalLandingSubmissions).omit({ id: true, createdAt: true });
 export type InsertInternalLandingSubmission = z.infer<typeof insertInternalLandingSubmissionSchema>;
 export type InternalLandingSubmission = typeof internalLandingSubmissions.$inferSelect;
+
+// Landing Page Webhook Attempts table
+export const landingPageWebhookAttempts = pgTable("landing_page_webhook_attempts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  landingPageId: varchar("landing_page_id").notNull().references(() => internalLandingPages.id, { onDelete: "cascade" }),
+  submissionId: varchar("submission_id").references(() => internalLandingSubmissions.id, { onDelete: "set null" }),
+  targetUrl: text("target_url").notNull(),
+  success: boolean("success").notNull(),
+  statusCode: integer("status_code"),
+  responseSnippet: text("response_snippet"),
+  errorMessage: text("error_message"),
+  isTest: boolean("is_test").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const landingPageWebhookAttemptsRelations = relations(landingPageWebhookAttempts, ({ one }) => ({
+  landingPage: one(internalLandingPages, {
+    fields: [landingPageWebhookAttempts.landingPageId],
+    references: [internalLandingPages.id],
+  }),
+  submission: one(internalLandingSubmissions, {
+    fields: [landingPageWebhookAttempts.submissionId],
+    references: [internalLandingSubmissions.id],
+  }),
+}));
+
+export const insertLandingPageWebhookAttemptSchema = createInsertSchema(landingPageWebhookAttempts).omit({ id: true, createdAt: true });
+export type InsertLandingPageWebhookAttempt = z.infer<typeof insertLandingPageWebhookAttemptSchema>;
+export type LandingPageWebhookAttempt = typeof landingPageWebhookAttempts.$inferSelect;

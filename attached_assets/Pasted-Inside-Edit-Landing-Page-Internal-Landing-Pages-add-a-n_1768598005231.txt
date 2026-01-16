@@ -1,0 +1,109 @@
+Inside “Edit Landing Page” (Internal Landing Pages), add a new top tab called **Integrations** (next to General / Copy & Text / Questionnaire / Tracking). This Integrations tab should mirror the UX pattern of: Create & Build → Form Builder → Integrations (existing feature), but scoped per-landing-page.
+
+ABSOLUTE REQUIREMENTS / SAFETY:
+- Do NOT change or refactor any existing backend systems, lead routing, submission storage, pixel logic, tracking behavior, questionnaire logic, countdown logic, or page rendering.
+- Only ADD the Integrations tab + its data fields + webhook send + test send.
+- Backwards compatible: existing landing pages must behave exactly the same if Integrations are unused.
+- No breaking changes to DB schema, API contracts, or existing integrations logic in other modules.
+
+WHAT TO BUILD (UI):
+1) Add new tab in Edit Landing Page: **Integrations**
+2) Layout inside Integrations tab:
+   - Section header: “Webhook Integrations”
+   - Helper text: “Send lead submissions to Zapier (or any webhook endpoint).”
+   - Toggle: “Enable webhooks for this landing page”
+   - Webhook URL input (required if enabled)
+   - Optional: Secret / Signature key input (optional, used to sign payload)
+   - Optional: Custom headers (key/value repeater)
+   - Optional: “Send only on successful submission” (default ON; should already be true — keep it consistent with current behavior)
+   - Button: “Send Test Webhook”
+   - Test status area: success/fail, response code, response body snippet, timestamp
+   - Button: “View last 10 webhook attempts” (simple list: timestamp, status code, success/fail, error message)
+
+3) “Send Test Webhook” behavior:
+   - Does NOT create a lead submission.
+   - Sends a sample payload shaped EXACTLY like a real lead submission webhook payload (see payload section below).
+   - Include a “forcing landingPageId + slug” that matches the page being edited.
+   - Include a “test”: true flag.
+
+WHAT TO BUILD (BACKEND):
+A) Data storage (per landing page):
+- Add fields to internal landing page model:
+  - webhookEnabled: boolean (default false)
+  - webhookUrl: string (nullable)
+  - webhookSecret: string (nullable; store securely if possible)
+  - webhookHeaders: JSON array [{key, value}] (nullable)
+  - webhookCreatedAt / updatedAt if your pattern needs it
+
+B) Sending webhooks on submission:
+- On successful lead submit ONLY (existing success point where pixel fires and lead is written to Internal Leads):
+  - If webhookEnabled && webhookUrl present:
+    - POST to webhookUrl with JSON body payload (below).
+    - Add headers:
+      - Content-Type: application/json
+      - X-GhostLeads-Event: lead.submitted
+      - X-GhostLeads-Slug: /takeoff (or actual slug)
+      - If webhookSecret present: include signature header:
+        - X-GhostLeads-Signature: HMAC-SHA256(secret, rawBody) hex
+    - Include any custom headers from webhookHeaders.
+    - Timeouts: short (e.g., 5–8s). Retries: conservative (e.g., 2 retries with backoff) but DO NOT block the user response.
+    - Webhook send must be async/non-blocking. The user should get the same success UI instantly as now.
+
+C) Webhook attempts logging (per landing page):
+- Store last N attempts (at least 10) with:
+  - id, landingPageId
+  - timestamp
+  - targetUrl
+  - success boolean
+  - statusCode
+  - responseSnippet (truncate safely)
+  - errorMessage (if any)
+- Provide API endpoint for the admin UI to fetch the last 10 attempts.
+- Provide API endpoint for “Send Test Webhook” which:
+  - uses the stored settings, sends a webhook with test payload, logs the attempt, returns result.
+
+PAYLOAD FORMAT (MUST BE STABLE):
+Send the lead in a single JSON object:
+{
+  "event": "lead.submitted",
+  "test": false,
+  "timestamp": "<ISO8601>",
+  "landingPage": {
+    "id": "<landingPageId>",
+    "name": "<Landing Page Name>",
+    "slug": "/takeoff"
+  },
+  "lead": {
+    "id": "<internalLeadId>",
+    "name": "<name>",
+    "phone": "<normalizedE164 if available>",
+    "phoneRaw": "<what user entered>",
+    "services": "<open ended niche/services field>",
+    "monthlyRevenueRange": "<selected range label>",
+    "qualified": true,
+    "source": "internal_landing_page",
+    "createdAt": "<ISO8601>"
+  }
+}
+
+Test payload should match structure but use:
+- "test": true
+- lead.id: "test"
+- realistic example values.
+
+IMPORTANT CONSTRAINTS:
+- Do NOT change existing lead schema or internal leads ingestion logic. Only map whatever already exists into payload.
+- If E164 normalization is available, include it; otherwise send phoneRaw and phone as-is.
+
+NAV / ROUTES:
+- Keep the existing edit landing page route.
+- Add tab navigation state for Integrations.
+- Integrations settings are saved only when clicking “Save Changes” (same save pattern as other tabs).
+
+EDGE CASES:
+- If webhook URL is invalid or missing while enabled, block saving with inline validation.
+- If webhook fails, do not affect user’s submission success.
+- If Zapier returns non-2xx, log as failure with response snippet.
+
+DELIVERABLE:
+Implement the Integrations tab + webhook sending + test webhook + attempt logs, WITHOUT modifying any other features or existing backend behavior.
