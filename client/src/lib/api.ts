@@ -484,3 +484,20 @@ export async function submitInternalLandingForm(slug: string, data: {
   }
   return response.json();
 }
+
+export async function getVideoUploadUrl(name: string, size: number, contentType: string): Promise<{
+  uploadURL: string;
+  objectPath: string;
+  metadata: { name: string; size: number; contentType: string };
+}> {
+  const response = await fetch(`${API_BASE}/uploads/video`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, size, contentType }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to get upload URL");
+  }
+  return response.json();
+}

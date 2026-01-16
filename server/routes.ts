@@ -1102,6 +1102,44 @@ export async function registerRoutes(
     }
   });
 
+  // Video upload for landing pages (VSL videos)
+  app.post("/api/uploads/video", async (req, res) => {
+    try {
+      const { name, size, contentType } = req.body;
+
+      // Validate video types (mp4, mov)
+      const validTypes = ["video/mp4", "video/quicktime"];
+      if (!validTypes.includes(contentType)) {
+        return res.status(400).json({ 
+          error: "Invalid file type. Only MP4 and MOV videos are allowed." 
+        });
+      }
+
+      // Validate 200MB max
+      const maxSize = 200 * 1024 * 1024; // 200MB
+      if (size > maxSize) {
+        return res.status(400).json({ 
+          error: "File too large. Maximum size is 200MB." 
+        });
+      }
+
+      // Use the object storage service to get upload URL
+      const { ObjectStorageService } = await import("./replit_integrations/object_storage");
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      const objectPath = objectStorageService.normalizeObjectEntityPath(uploadURL);
+
+      res.json({
+        uploadURL,
+        objectPath,
+        metadata: { name, size, contentType },
+      });
+    } catch (error) {
+      console.error("Error generating video upload URL:", error);
+      res.status(500).json({ error: "Failed to generate upload URL" });
+    }
+  });
+
   // App Settings routes
   app.get("/api/settings/:key", async (req, res) => {
     try {

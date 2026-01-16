@@ -1,0 +1,91 @@
+We need to improve Internal Landing Pages (mobile-first) WITHOUT changing any existing functionality, lead flow, tracking, routing, pricing logic, or backend behavior — except for ONE new feature request: allow uploading the VSL video directly in the Internal Landing Page Settings (drag-and-drop) so admins don’t need to paste an external video URL anymore.
+
+ABSOLUTE RULES:
+- Do NOT alter the landing page funnel steps, quiz logic, disqualification logic, copy (unless explicitly stated below), CTA placements, countdown behavior, internal lead ingestion, or Meta Pixel firing logic.
+- Do NOT break any existing internal landing pages that currently use a video URL. Must remain backwards compatible.
+- Maintain the exact same user-facing layout: hero headline + countdown, hero video at top, scrolling bar, embedded quiz before the fold, and everything else as-is.
+- Pixel must fire ONLY after a lead is successfully submitted (already required).
+- Leads must still be submitted into Internal Leads data (already required).
+- Countdown timer must not reset on refresh; new users start at 6 days on first visit (already required).
+- Mobile-first performance improvements must not change features.
+
+NEW FEATURE (ADMIN ONLY):
+Add a drag-and-drop uploader for the VSL video inside the “Internal Landing Page Settings” screen.
+- Admin can upload a video file (mp4 recommended).
+- After upload, the landing page uses the uploaded video as the hero VSL.
+- Persist the uploaded video in storage on the backend (not the client) and store a reference on the landing page record.
+- Provide a preview player in settings after upload.
+- Provide ability to remove/replace the uploaded video.
+- Keep existing “Video URL” field working for old pages and as an optional fallback. Priority order:
+  1) If uploaded video exists => use it
+  2) Else if external video URL exists => use it
+  3) Else => show a safe placeholder state (same layout, no broken UI)
+
+VIDEO STORAGE / DELIVERY REQUIREMENTS:
+- Store videos in a backend-managed bucket (Cloudflare R2 / S3-compatible / similar) tied to the Command Center backend.
+- Return a CDN/public URL for playback.
+- Ensure proper caching headers for versioned assets.
+- Support byte-range requests so video can start quickly.
+- Ensure uploaded file size limits and validation:
+  - Accept .mp4 (and optionally .mov) but normalize/serve mp4.
+  - Hard limit (example): 200MB (or whatever existing infra supports).
+  - Show clear error messages for unsupported files.
+
+SECURITY:
+- Only authenticated admins can upload/replace/delete videos.
+- Public landing page must only have read access to the finalized playback URL.
+
+PERFORMANCE IMPROVEMENTS (LANDING PAGE ONLY — NO FEATURE CHANGES):
+Lighthouse currently shows FCP ~10s, LCP ~11s, TBT 0ms (network/LCP bound). Fix performance by optimizing hero video delivery and deferring non-critical resources.
+
+A) HERO VIDEO OPTIMIZATION (KEEP SAME UX)
+- Video component must:
+  - playsInline
+  - preload="auto" (prioritize instant playback)
+  - poster must be a lightweight optimized image (webp/avif) sized for mobile
+- Add <link rel="preload" as="video" href="{heroVideoUrl}" type="video/mp4"> in <head> for hero video only.
+- If supported, use fetchpriority="high" on hero video/poster fetches.
+- Ensure hero video container has fixed aspect-ratio to prevent layout shift.
+
+IMPORTANT: AUTOPLAY WITH SOUND ON MOBILE
+- Attempt autoplay with sound, but handle browser restrictions gracefully (iOS will often block).
+- Implement this logic:
+  1) Try play with sound (muted=false) on load.
+  2) If blocked, fall back to muted autoplay and show a small “Tap for sound” overlay (1 tap unmutes & plays).
+- Do not otherwise change the user experience.
+
+B) CRITICAL RENDER PATH
+- Inline minimal critical CSS for above-the-fold elements (headline, countdown, hero video container, scrolling bar, embedded quiz container) OR ensure CSS is not render blocking.
+- Defer non-critical JS/CSS.
+- Keep CLS low; provide width/height/aspect-ratio for key assets.
+
+C) DEFER / LAZY LOAD BELOW THE FOLD (KEEP SAME CONTENT)
+- All images below fold: loading="lazy", decoding="async"
+- Defer mounting of heavy below-the-fold sections until after first paint (requestIdleCallback or similar)
+- DO NOT defer the embedded qualifying quiz — it must remain visible before the fold.
+
+D) FONTS
+- If using custom fonts:
+  - font-display: swap
+  - preload ONLY the fonts used above the fold
+  - avoid blocking multiple weights
+
+E) CACHING / COMPRESSION
+- Ensure Brotli for text assets
+- Ensure long-lived caching for static assets with hashed filenames if applicable
+
+ADMIN UI DETAILS (INTERNAL LANDING PAGE SETTINGS):
+- In the landing page settings modal/page, add a “VSL Video” section:
+  - Drag-and-drop area + “Choose file” button
+  - Upload progress bar + success state
+  - Preview player of uploaded video
+  - “Replace video” and “Remove video” buttons
+  - If a Video URL exists, show it as “Fallback URL (optional)” and keep it editable for backwards compatibility.
+- Make sure existing pages that already have URL-based video keep working unchanged.
+
+DELIVERABLES / VALIDATION:
+1) Confirm new drag-and-drop upload works and persists.
+2) Confirm landing page loads uploaded video and plays ASAP.
+3) Confirm existing URL-based pages still work.
+4) Confirm no changes to lead flow, countdown persistence, pixel firing-after-submit, or internal leads ingestion.
+5) Confirm Lighthouse FCP/LCP improves materially without regressions.

@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getInternalLandingPageById, updateInternalLandingPage } from "@/lib/api";
+import { getInternalLandingPageById, updateInternalLandingPage, getVideoUploadUrl } from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import { ArrowLeft, Save, Eye, Loader2, CheckCircle2 } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { ArrowLeft, Save, Eye, Loader2, CheckCircle2, Upload, Video, Trash2, RefreshCw } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 
 interface CopyConfig {
@@ -49,9 +50,16 @@ export default function LandingPageEditor() {
   const [slug, setSlug] = useState("");
   const [status, setStatus] = useState("draft");
   const [heroVideoUrl, setHeroVideoUrl] = useState("");
+  const [heroVideoFilePath, setHeroVideoFilePath] = useState("");
   const [heroPosterUrl, setHeroPosterUrl] = useState("");
   const [metaPixelId, setMetaPixelId] = useState("");
   const [trackingPixelUrl, setTrackingPixelUrl] = useState("");
+  
+  // Video upload state
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [isDragOver, setIsDragOver] = useState(false);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const [copy, setCopy] = useState<CopyConfig>({
     page1Headline: "See If You Qualify",
     page2Headline: "You Qualify! We'd love to help you get leads!",
@@ -77,6 +85,7 @@ export default function LandingPageEditor() {
       setSlug(pageData.slug || "");
       setStatus(pageData.status || "draft");
       setHeroVideoUrl(pageData.heroVideoUrl || "");
+      setHeroVideoFilePath(pageData.heroVideoFilePath || "");
       setHeroPosterUrl(pageData.heroPosterUrl || "");
       setMetaPixelId(pageData.metaPixelId || "");
       setTrackingPixelUrl(pageData.trackingPixelUrl || "");
@@ -93,12 +102,72 @@ export default function LandingPageEditor() {
     }
   }, [pageData]);
 
+  // Video upload handler
+  const handleVideoUpload = useCallback(async (file: File) => {
+    const validTypes = ["video/mp4", "video/quicktime"];
+    if (!validTypes.includes(file.type)) {
+      toast({ title: "Invalid file type", description: "Only MP4 and MOV videos are allowed.", variant: "destructive" });
+      return;
+    }
+    const maxSize = 200 * 1024 * 1024; // 200MB
+    if (file.size > maxSize) {
+      toast({ title: "File too large", description: "Maximum video size is 200MB.", variant: "destructive" });
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(0);
+
+    try {
+      // Get upload URL
+      const { uploadURL, objectPath } = await getVideoUploadUrl(file.name, file.size, file.type);
+      
+      // Upload the file with progress
+      const xhr = new XMLHttpRequest();
+      xhr.upload.addEventListener("progress", (e) => {
+        if (e.lengthComputable) {
+          setUploadProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      });
+
+      await new Promise<void>((resolve, reject) => {
+        xhr.open("PUT", uploadURL);
+        xhr.setRequestHeader("Content-Type", file.type);
+        xhr.onload = () => xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Upload failed"));
+        xhr.onerror = () => reject(new Error("Upload failed"));
+        xhr.send(file);
+      });
+
+      setHeroVideoFilePath(objectPath);
+      toast({ title: "Video uploaded", description: "Your video has been uploaded successfully." });
+    } catch (error: any) {
+      toast({ title: "Upload failed", description: error.message || "Failed to upload video.", variant: "destructive" });
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOver(false);
+    const file = e.dataTransfer.files[0];
+    if (file) handleVideoUpload(file);
+  }, [handleVideoUpload]);
+
+  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) handleVideoUpload(file);
+    e.target.value = "";
+  }, [handleVideoUpload]);
+
   const saveMutation = useMutation({
     mutationFn: () => updateInternalLandingPage(params.id!, {
       name,
       slug,
       status,
       heroVideoUrl: heroVideoUrl || null,
+      heroVideoFilePath: heroVideoFilePath || null,
       heroPosterUrl: heroPosterUrl || null,
       metaPixelId: metaPixelId || null,
       trackingPixelUrl: trackingPixelUrl || null,
@@ -229,16 +298,102 @@ export default function LandingPageEditor() {
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="heroVideoUrl">Hero Video URL</Label>
-                  <Input id="heroVideoUrl" placeholder="https://..." value={heroVideoUrl} onChange={(e) => setHeroVideoUrl(e.target.value)} data-testid="input-hero-video" />
-                  <p className="text-xs text-muted-foreground">MP4 video URL to display at the top of the landing page</p>
+                <div className="space-y-4 p-4 border rounded-lg">
+                  <div className="flex items-center gap-2">
+                    <Video className="w-5 h-5" />
+                    <Label className="text-base font-semibold">VSL Video</Label>
+                  </div>
+                  
+                  {/* Uploaded video preview */}
+                  {heroVideoFilePath && (
+                    <div className="space-y-3">
+                      <div className="relative rounded-lg overflow-hidden bg-black aspect-video">
+                        <video
+                          src={`/objects/${heroVideoFilePath.replace(/^\/objects\//, "")}`}
+                          controls
+                          className="w-full h-full object-contain"
+                          playsInline
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => videoInputRef.current?.click()}
+                          disabled={isUploading}
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" /> Replace Video
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setHeroVideoFilePath("")}
+                          disabled={isUploading}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" /> Remove Video
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Upload area */}
+                  {!heroVideoFilePath && (
+                    <div
+                      className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
+                        isDragOver ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-muted-foreground/50"
+                      }`}
+                      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+                      onDragLeave={() => setIsDragOver(false)}
+                      onDrop={handleDrop}
+                    >
+                      {isUploading ? (
+                        <div className="space-y-3">
+                          <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
+                          <p className="text-sm text-muted-foreground">Uploading... {uploadProgress}%</p>
+                          <Progress value={uploadProgress} className="w-48 mx-auto" />
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
+                          <div>
+                            <p className="font-medium">Drag & drop your video here</p>
+                            <p className="text-sm text-muted-foreground">or click to browse (MP4/MOV, max 200MB)</p>
+                          </div>
+                          <Button variant="outline" size="sm" onClick={() => videoInputRef.current?.click()}>
+                            Choose File
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/mp4,video/quicktime"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+
+                  {/* Fallback URL field */}
+                  <div className="space-y-2 pt-2 border-t">
+                    <Label htmlFor="heroVideoUrl" className="text-sm">Fallback Video URL (optional)</Label>
+                    <Input 
+                      id="heroVideoUrl" 
+                      placeholder="https://..." 
+                      value={heroVideoUrl} 
+                      onChange={(e) => setHeroVideoUrl(e.target.value)} 
+                      data-testid="input-hero-video"
+                      className="text-sm"
+                    />
+                    <p className="text-xs text-muted-foreground">Used if no uploaded video exists. Uploaded video takes priority.</p>
+                  </div>
                 </div>
 
                 <div className="space-y-2">
                   <Label htmlFor="heroPosterUrl">Video Poster URL</Label>
                   <Input id="heroPosterUrl" placeholder="https://..." value={heroPosterUrl} onChange={(e) => setHeroPosterUrl(e.target.value)} data-testid="input-hero-poster" />
-                  <p className="text-xs text-muted-foreground">Image to show before video plays</p>
+                  <p className="text-xs text-muted-foreground">Image to show before video plays (optimized WebP/AVIF recommended)</p>
                 </div>
               </CardContent>
             </Card>

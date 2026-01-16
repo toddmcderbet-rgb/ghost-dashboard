@@ -119,6 +119,7 @@ export default function InternalLandingPublic() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const testimonialVideoRef = useRef<HTMLVideoElement>(null);
   const [isMuted, setIsMuted] = useState(true);
+  const [showSoundOverlay, setShowSoundOverlay] = useState(true);
   const [testimonialPlaying, setTestimonialPlaying] = useState(false);
   const [step, setStep] = useState<"landing" | "qualify" | "contact" | "success" | "disqualified">("landing");
   const [revenueRange, setRevenueRange] = useState("");
@@ -227,10 +228,60 @@ export default function InternalLandingPublic() {
 
   const toggleMute = () => {
     if (videoRef.current) {
-      videoRef.current.muted = !videoRef.current.muted;
-      setIsMuted(videoRef.current.muted);
+      const video = videoRef.current;
+      video.muted = !video.muted;
+      setIsMuted(video.muted);
+      if (!video.muted) {
+        setShowSoundOverlay(false);
+        // Ensure video plays on user gesture if autoplay failed
+        if (video.paused) {
+          video.play().catch(() => {});
+        }
+      }
     }
   };
+  
+  // Get video source URL (prioritize uploaded file over URL)
+  const getVideoSrc = () => {
+    if (!pageData) return null;
+    if (pageData.heroVideoFilePath) {
+      // Normalize the path - remove leading /objects/ if present
+      const path = pageData.heroVideoFilePath.replace(/^\/objects\//, "");
+      return `/objects/${path}`;
+    }
+    return pageData.heroVideoUrl || null;
+  };
+  
+  const videoSrc = pageData ? getVideoSrc() : null;
+  
+  // Try to autoplay with sound, fallback to muted
+  useEffect(() => {
+    if (!videoRef.current || !videoSrc) return;
+    
+    const video = videoRef.current;
+    
+    const tryPlayWithSound = async () => {
+      try {
+        video.muted = false;
+        await video.play();
+        setIsMuted(false);
+        setShowSoundOverlay(false);
+      } catch (e) {
+        // Autoplay with sound blocked, fallback to muted
+        video.muted = true;
+        setIsMuted(true);
+        setShowSoundOverlay(true);
+        try {
+          await video.play();
+        } catch (e2) {
+          // Even muted autoplay failed
+          console.log("Autoplay failed");
+        }
+      }
+    };
+    
+    tryPlayWithSound();
+  }, [videoSrc]);
 
   const playTestimonialVideo = () => {
     if (testimonialVideoRef.current) {
@@ -476,7 +527,7 @@ export default function InternalLandingPublic() {
           
           <CountdownTimer inline />
 
-          {(pageData.heroVideoUrl || pageData.heroVideoFilePath) && (
+          {videoSrc && (
             <div className="mt-4 mb-4">
               <div className="bg-[#141414] rounded-xl overflow-hidden border border-[#222] relative">
                 <video
@@ -484,12 +535,27 @@ export default function InternalLandingPublic() {
                   className="w-full aspect-video object-cover"
                   poster={pageData.heroPosterUrl || undefined}
                   playsInline
-                  autoPlay
-                  muted
                   loop
+                  preload="auto"
                 >
-                  <source src={pageData.heroVideoUrl || pageData.heroVideoFilePath || ""} type="video/mp4" />
+                  <source src={videoSrc} type="video/mp4" />
                 </video>
+                
+                {/* Tap for sound overlay */}
+                {isMuted && showSoundOverlay && (
+                  <button
+                    onClick={toggleMute}
+                    className="absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity hover:bg-black/40"
+                    data-testid="button-tap-for-sound"
+                  >
+                    <div className="flex items-center gap-2 bg-black/70 backdrop-blur-sm px-5 py-3 rounded-full border border-white/20">
+                      <Volume2 className="w-5 h-5 text-white" />
+                      <span className="text-white text-sm font-medium">Tap for sound</span>
+                    </div>
+                  </button>
+                )}
+                
+                {/* Mute/unmute button */}
                 <button
                   onClick={toggleMute}
                   className="absolute bottom-3 right-3 w-12 h-12 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 flex items-center justify-center transition-all hover:bg-black/80 hover:scale-105"
