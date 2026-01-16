@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getInternalLandingPageById, updateInternalLandingPage, getVideoUploadUrl } from "@/lib/api";
+import { getInternalLandingPageById, updateInternalLandingPage, getVideoUploadUrl, getWebhookAttempts, sendLandingPageTestWebhook, type WebhookAttempt } from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
-import { ArrowLeft, Save, Eye, Loader2, CheckCircle2, Upload, Video, Trash2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Save, Eye, Loader2, CheckCircle2, Upload, Video, Trash2, RefreshCw, Webhook, Plus, X, Send, Clock, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+
+interface WebhookHeader {
+  key: string;
+  value: string;
+}
 
 interface CopyConfig {
   page1Headline: string;
@@ -55,6 +60,17 @@ export default function LandingPageEditor() {
   const [metaPixelId, setMetaPixelId] = useState("");
   const [trackingPixelUrl, setTrackingPixelUrl] = useState("");
   
+  // Webhook state
+  const [webhookEnabled, setWebhookEnabled] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [webhookHeaders, setWebhookHeaders] = useState<WebhookHeader[]>([]);
+  const [isSendingTest, setIsSendingTest] = useState(false);
+  const [testResult, setTestResult] = useState<{ success: boolean; statusCode?: number; responseSnippet?: string; errorMessage?: string } | null>(null);
+  const [showAttempts, setShowAttempts] = useState(false);
+  const [webhookAttempts, setWebhookAttempts] = useState<WebhookAttempt[]>([]);
+  const [loadingAttempts, setLoadingAttempts] = useState(false);
+  
   // Video upload state
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -89,6 +105,19 @@ export default function LandingPageEditor() {
       setHeroPosterUrl(pageData.heroPosterUrl || "");
       setMetaPixelId(pageData.metaPixelId || "");
       setTrackingPixelUrl(pageData.trackingPixelUrl || "");
+      setWebhookEnabled(pageData.webhookEnabled || false);
+      setWebhookUrl(pageData.webhookUrl || "");
+      setWebhookSecret(pageData.webhookSecret || "");
+      if (pageData.webhookHeaders) {
+        try {
+          const headers = JSON.parse(pageData.webhookHeaders);
+          setWebhookHeaders(Array.isArray(headers) ? headers : []);
+        } catch {
+          setWebhookHeaders([]);
+        }
+      } else {
+        setWebhookHeaders([]);
+      }
       if (pageData.copyJson) {
         try {
           setCopy(JSON.parse(pageData.copyJson));
@@ -171,6 +200,10 @@ export default function LandingPageEditor() {
       heroPosterUrl: heroPosterUrl || null,
       metaPixelId: metaPixelId || null,
       trackingPixelUrl: trackingPixelUrl || null,
+      webhookEnabled,
+      webhookUrl: webhookUrl || null,
+      webhookSecret: webhookSecret || null,
+      webhookHeaders: webhookHeaders.length > 0 ? JSON.stringify(webhookHeaders) : null,
       copyJson: JSON.stringify(copy),
       configJson: JSON.stringify(config),
     }),
@@ -183,6 +216,66 @@ export default function LandingPageEditor() {
       toast({ title: "Error", description: error.message || "Failed to save.", variant: "destructive" });
     },
   });
+
+  const handleSendTestWebhook = async () => {
+    if (!webhookUrl) {
+      toast({ title: "No webhook URL", description: "Please enter a webhook URL first.", variant: "destructive" });
+      return;
+    }
+    setIsSendingTest(true);
+    setTestResult(null);
+    try {
+      // Auto-save before testing to ensure backend uses current values
+      await updateInternalLandingPage(params.id!, {
+        webhookEnabled,
+        webhookUrl: webhookUrl || null,
+        webhookSecret: webhookSecret || null,
+        webhookHeaders: webhookHeaders.length > 0 ? JSON.stringify(webhookHeaders) : null,
+      });
+      queryClient.invalidateQueries({ queryKey: ["internalLandingPage", params.id] });
+      
+      const result = await sendLandingPageTestWebhook(params.id!);
+      setTestResult(result);
+      if (result.success) {
+        toast({ title: "Test sent", description: `Webhook delivered successfully (${result.statusCode})` });
+      } else {
+        toast({ title: "Test failed", description: result.errorMessage || "Webhook delivery failed", variant: "destructive" });
+      }
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to send test webhook", variant: "destructive" });
+    } finally {
+      setIsSendingTest(false);
+    }
+  };
+
+  const handleLoadAttempts = async () => {
+    setLoadingAttempts(true);
+    try {
+      const attempts = await getWebhookAttempts(params.id!);
+      setWebhookAttempts(attempts);
+      setShowAttempts(true);
+    } catch (error: any) {
+      toast({ title: "Error", description: error.message || "Failed to load attempts", variant: "destructive" });
+    } finally {
+      setLoadingAttempts(false);
+    }
+  };
+
+  const addWebhookHeader = () => {
+    setWebhookHeaders(prev => [...prev, { key: "", value: "" }]);
+  };
+
+  const updateWebhookHeader = (index: number, field: "key" | "value", value: string) => {
+    setWebhookHeaders(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  const removeWebhookHeader = (index: number) => {
+    setWebhookHeaders(prev => prev.filter((_, i) => i !== index));
+  };
 
   const updateCopy = (key: keyof CopyConfig, value: string) => {
     setCopy(prev => ({ ...prev, [key]: value }));
@@ -265,6 +358,7 @@ export default function LandingPageEditor() {
             <TabsTrigger value="copy">Copy & Text</TabsTrigger>
             <TabsTrigger value="questionnaire">Questionnaire</TabsTrigger>
             <TabsTrigger value="tracking">Tracking</TabsTrigger>
+            <TabsTrigger value="integrations">Integrations</TabsTrigger>
           </TabsList>
 
           <TabsContent value="general">
@@ -519,6 +613,218 @@ export default function LandingPageEditor() {
                   <Input id="trackingPixelUrl" placeholder="https://your-tracking-endpoint.com/beacon" value={trackingPixelUrl} onChange={(e) => setTrackingPixelUrl(e.target.value)} data-testid="input-tracking-beacon" />
                   <p className="text-xs text-muted-foreground">URL to fire when a qualified lead submits (adds submission_id, page_slug, qualified params)</p>
                 </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="integrations">
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Webhook className="w-5 h-5" />
+                  Webhook Integration
+                </CardTitle>
+                <CardDescription>Send qualified lead data to external systems (CRM, Zapier, etc.)</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+                  <div>
+                    <Label className="text-base font-semibold">Enable Webhook</Label>
+                    <p className="text-sm text-muted-foreground">Send POST requests when qualified leads submit</p>
+                  </div>
+                  <Switch 
+                    checked={webhookEnabled} 
+                    onCheckedChange={setWebhookEnabled}
+                    data-testid="switch-webhook-enabled"
+                  />
+                </div>
+
+                {webhookEnabled && (
+                  <>
+                    <div className="space-y-2">
+                      <Label htmlFor="webhookUrl">Webhook URL</Label>
+                      <Input 
+                        id="webhookUrl" 
+                        placeholder="https://your-endpoint.com/webhook" 
+                        value={webhookUrl} 
+                        onChange={(e) => setWebhookUrl(e.target.value)} 
+                        data-testid="input-webhook-url"
+                      />
+                      <p className="text-xs text-muted-foreground">The endpoint that will receive POST requests with lead data</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="webhookSecret">Webhook Secret (Optional)</Label>
+                      <Input 
+                        id="webhookSecret" 
+                        type="password"
+                        placeholder="Enter a secret for HMAC signature verification" 
+                        value={webhookSecret} 
+                        onChange={(e) => setWebhookSecret(e.target.value)} 
+                        data-testid="input-webhook-secret"
+                      />
+                      <p className="text-xs text-muted-foreground">Used to sign requests with HMAC-SHA256. Verify with the X-Signature header.</p>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-base font-semibold">Custom Headers</Label>
+                        <Button variant="outline" size="sm" onClick={addWebhookHeader} data-testid="button-add-header">
+                          <Plus className="w-4 h-4 mr-1" /> Add Header
+                        </Button>
+                      </div>
+                      <p className="text-sm text-muted-foreground">Add custom headers to webhook requests (e.g., Authorization tokens)</p>
+                      
+                      {webhookHeaders.length === 0 ? (
+                        <p className="text-sm text-muted-foreground italic py-2">No custom headers configured</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {webhookHeaders.map((header, index) => (
+                            <div key={index} className="flex items-center gap-2" data-testid={`row-header-${index}`}>
+                              <Input 
+                                placeholder="Header name" 
+                                value={header.key} 
+                                onChange={(e) => updateWebhookHeader(index, "key", e.target.value)}
+                                className="flex-1"
+                                data-testid={`input-header-key-${index}`}
+                              />
+                              <Input 
+                                placeholder="Header value" 
+                                value={header.value} 
+                                onChange={(e) => updateWebhookHeader(index, "value", e.target.value)}
+                                className="flex-1"
+                                data-testid={`input-header-value-${index}`}
+                              />
+                              <Button 
+                                variant="ghost" 
+                                size="sm" 
+                                className="text-destructive" 
+                                onClick={() => removeWebhookHeader(index)}
+                                data-testid={`button-remove-header-${index}`}
+                              >
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="border-t pt-4 space-y-4">
+                      <div className="flex items-center gap-4">
+                        <Button 
+                          variant="outline" 
+                          onClick={handleSendTestWebhook} 
+                          disabled={isSendingTest || !webhookUrl}
+                          data-testid="button-test-webhook"
+                        >
+                          {isSendingTest ? (
+                            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                          ) : (
+                            <Send className="w-4 h-4 mr-2" />
+                          )}
+                          Send Test Webhook
+                        </Button>
+                        <Button 
+                          variant="ghost" 
+                          onClick={handleLoadAttempts}
+                          disabled={loadingAttempts}
+                          data-testid="button-view-attempts"
+                        >
+                          {loadingAttempts ? (
+                            <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                          ) : (
+                            <Clock className="w-4 h-4 mr-2" />
+                          )}
+                          View Delivery History
+                        </Button>
+                      </div>
+
+                      {testResult && (
+                        <div className={`p-3 rounded-lg text-sm ${testResult.success ? "bg-green-500/10 border border-green-500/30" : "bg-red-500/10 border border-red-500/30"}`}>
+                          <div className="flex items-center gap-2">
+                            {testResult.success ? (
+                              <CheckCircle2 className="w-4 h-4 text-green-500" />
+                            ) : (
+                              <AlertCircle className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={testResult.success ? "text-green-500" : "text-red-500"}>
+                              {testResult.success ? `Success (${testResult.statusCode})` : "Failed"}
+                            </span>
+                          </div>
+                          {testResult.responseSnippet && (
+                            <pre className="mt-2 text-xs text-muted-foreground overflow-x-auto">{testResult.responseSnippet}</pre>
+                          )}
+                          {testResult.errorMessage && (
+                            <p className="mt-2 text-xs text-red-400">{testResult.errorMessage}</p>
+                          )}
+                        </div>
+                      )}
+
+                      {showAttempts && webhookAttempts.length > 0 && (
+                        <div className="border rounded-lg overflow-hidden">
+                          <div className="p-3 bg-muted/50 flex items-center justify-between">
+                            <span className="font-medium text-sm" data-testid="text-attempts-header">Recent Webhook Attempts</span>
+                            <Button variant="ghost" size="sm" onClick={() => setShowAttempts(false)} data-testid="button-close-attempts">
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          <div className="divide-y max-h-60 overflow-y-auto">
+                            {webhookAttempts.map((attempt) => (
+                              <div key={attempt.id} className="p-3 text-sm" data-testid={`row-attempt-${attempt.id}`}>
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    {attempt.success ? (
+                                      <CheckCircle2 className="w-4 h-4 text-green-500" />
+                                    ) : (
+                                      <AlertCircle className="w-4 h-4 text-red-500" />
+                                    )}
+                                    <span className={attempt.success ? "text-green-500" : "text-red-500"}>
+                                      {attempt.success ? `${attempt.statusCode}` : "Failed"}
+                                    </span>
+                                    {attempt.isTest && (
+                                      <span className="text-xs bg-blue-500/20 text-blue-400 px-1.5 py-0.5 rounded">Test</span>
+                                    )}
+                                  </div>
+                                  <span className="text-xs text-muted-foreground">
+                                    {new Date(attempt.createdAt).toLocaleString()}
+                                  </span>
+                                </div>
+                                {attempt.errorMessage && (
+                                  <p className="text-xs text-red-400 mt-1">{attempt.errorMessage}</p>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {showAttempts && webhookAttempts.length === 0 && (
+                        <p className="text-sm text-muted-foreground italic">No webhook attempts recorded yet</p>
+                      )}
+                    </div>
+
+                    <div className="border-t pt-4">
+                      <Label className="text-base font-semibold">Payload Structure</Label>
+                      <pre className="mt-2 p-3 bg-muted rounded-lg text-xs overflow-x-auto">{`{
+  "event": "landing_page.qualified_lead",
+  "landingPage": {
+    "id": "uuid",
+    "name": "Page Name",
+    "slug": "page-slug"
+  },
+  "lead": {
+    "fullName": "John Doe",
+    "phone": "+12025551234",
+    "services": ["Hardscaping", "Turf"],
+    "monthlyRevenueRange": "50-100k",
+    "qualified": true,
+    "createdAt": "2025-01-15T12:00:00Z"
+  }
+}`}</pre>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>

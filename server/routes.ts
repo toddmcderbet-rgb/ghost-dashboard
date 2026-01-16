@@ -2041,7 +2041,7 @@ export async function registerRoutes(
               qualified,
               createdAt: submission.createdAt.toISOString(),
             },
-            async (attempt) => {
+            async (attempt: any) => {
               await storage.createWebhookAttempt(attempt);
             },
             submission.id
@@ -2115,7 +2115,7 @@ export async function registerRoutes(
               qualified,
               createdAt: submission.createdAt.toISOString(),
             },
-            async (attempt) => {
+            async (attempt: any) => {
               await storage.createWebhookAttempt(attempt);
             },
             submission.id

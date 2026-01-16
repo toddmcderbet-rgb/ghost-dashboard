@@ -501,3 +501,39 @@ export async function getVideoUploadUrl(name: string, size: number, contentType:
   }
   return response.json();
 }
+
+export interface WebhookAttempt {
+  id: string;
+  landingPageId: string;
+  submissionId: string | null;
+  targetUrl: string;
+  success: boolean;
+  statusCode: number | null;
+  responseSnippet: string | null;
+  errorMessage: string | null;
+  isTest: boolean;
+  createdAt: string;
+}
+
+export async function getWebhookAttempts(landingPageId: string): Promise<WebhookAttempt[]> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages/${landingPageId}/webhook-attempts`);
+  if (!response.ok) throw new Error("Failed to fetch webhook attempts");
+  return response.json();
+}
+
+export async function sendLandingPageTestWebhook(landingPageId: string): Promise<{
+  success: boolean;
+  statusCode?: number;
+  responseSnippet?: string;
+  errorMessage?: string;
+}> {
+  const response = await fetch(`${API_BASE}/internal-landing/pages/${landingPageId}/test-webhook`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to send test webhook");
+  }
+  return response.json();
+}
