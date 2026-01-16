@@ -17,6 +17,7 @@ import {
   proposalSubmissions,
   internalLandingPages,
   internalLandingSubmissions,
+  landingPageWebhookAttempts,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -33,6 +34,7 @@ import {
   type ProposalSubmission,
   type InternalLandingPage,
   type InternalLandingSubmission,
+  type LandingPageWebhookAttempt,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -48,7 +50,8 @@ import {
   type InsertProposal,
   type InsertProposalSubmission,
   type InsertInternalLandingPage,
-  type InsertInternalLandingSubmission
+  type InsertInternalLandingSubmission,
+  type InsertLandingPageWebhookAttempt
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -152,6 +155,10 @@ export interface IStorage {
   getProposalSubmissionById(id: string): Promise<ProposalSubmission | undefined>;
   createProposalSubmission(submission: InsertProposalSubmission): Promise<ProposalSubmission>;
   updateProposalSubmissionSignedPdf(id: string, signedPdfStorageKey: string): Promise<void>;
+
+  // Landing page webhook attempt operations
+  createWebhookAttempt(attempt: InsertLandingPageWebhookAttempt): Promise<LandingPageWebhookAttempt>;
+  getWebhookAttempts(landingPageId: string, limit?: number): Promise<LandingPageWebhookAttempt[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -736,6 +743,20 @@ export class DatabaseStorage implements IStorage {
   async getInternalLandingSubmissionById(id: string): Promise<InternalLandingSubmission | undefined> {
     const [submission] = await db.select().from(internalLandingSubmissions).where(eq(internalLandingSubmissions.id, id));
     return submission || undefined;
+  }
+
+  // Landing page webhook attempt operations
+  async createWebhookAttempt(attempt: InsertLandingPageWebhookAttempt): Promise<LandingPageWebhookAttempt> {
+    const [newAttempt] = await db.insert(landingPageWebhookAttempts).values(attempt).returning();
+    return newAttempt;
+  }
+
+  async getWebhookAttempts(landingPageId: string, limit: number = 10): Promise<LandingPageWebhookAttempt[]> {
+    return await db.select()
+      .from(landingPageWebhookAttempts)
+      .where(eq(landingPageWebhookAttempts.landingPageId, landingPageId))
+      .orderBy(desc(landingPageWebhookAttempts.createdAt))
+      .limit(limit);
   }
 }
 

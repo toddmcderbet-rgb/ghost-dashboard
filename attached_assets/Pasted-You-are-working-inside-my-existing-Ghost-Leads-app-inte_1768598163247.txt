@@ -1,0 +1,79 @@
+You are working inside my existing Ghost Leads app (internal landing pages). DO NOT change any existing features, flows, UI layout, copy, routing, database schema, or business logic except what is strictly required to fix this one bug.
+
+BUG (ONLY THING TO FIX):
+- In the PREVIEW environment, uploading a VSL video and then displaying it works.
+- In the PUBLISHED/PRODUCTION environment, uploading a VSL video “saves”, but:
+  1) the back-end edit page video preview is blank (player shows but no video loads)
+  2) the front-end published landing page also fails to display/play the uploaded video
+- The same video file works in Preview, but not in Published.
+
+GOAL:
+Make uploaded VSL videos reliably preview in the admin editor AND render/play on the published landing page in production, exactly like preview does.
+
+HARD CONSTRAINTS:
+- Do not add new features.
+- Do not change the UI/UX beyond minimal error visibility (see “Diagnostics UI” below).
+- Do not break any existing landing pages that use a URL-based Hero Video (if that exists).
+- Do not alter any other backend features or integrations.
+- Keep mobile-first behavior intact.
+- The only acceptable changes are those required to make production video upload + playback work.
+
+WHAT TO DO (step-by-step):
+1) Reproduce and identify the failure mode in production
+   - In the production build, upload a small MP4 and attempt to play it in:
+     a) the admin edit landing page preview player
+     b) the public landing page
+   - Use DevTools to inspect Network + Console for the video request.
+   - Determine whether the video request is failing due to:
+     - 403/401 (auth / signed URL / permissions)
+     - 404 (wrong path / missing file)
+     - 0 bytes / corrupted upload
+     - wrong Content-Type (not video/mp4)
+     - CORS/CORB blocked
+     - CSP blocked
+     - Mixed content (http video on https site)
+     - Redirect loops or missing Accept-Ranges support
+   - IMPORTANT: Preview vs Production likely use different base URLs, storage buckets, or env vars. Compare.
+
+2) Fix root cause with the smallest safe change
+   Common likely causes to check/fix:
+   A) Environment variable mismatch
+      - Production missing/incorrect storage base URL, CDN URL, or API base URL used to build the stored video URL.
+      - Ensure the URL saved in DB is a fully qualified, publicly reachable HTTPS URL.
+   B) Storage access / permissions
+      - Production bucket/object ACL or signed URL expiration prevents playback.
+      - If using signed URLs, ensure they are generated for playback and not expiring instantly.
+      - If using public URLs, ensure objects are publicly readable (or served through an authenticated proxy endpoint that supports streaming).
+   C) Server headers / streaming support
+      - Ensure the file is served with correct headers:
+        Content-Type: video/mp4 (or correct mime)
+        Accept-Ranges: bytes (so browsers can seek/play efficiently)
+        Content-Length present
+      - If served through our server, ensure range requests (206 Partial Content) are supported.
+   D) CORS/CSP
+      - If video is hosted on a different domain (S3/CDN/other), ensure CORS allows GET/HEAD from the production domain.
+      - Ensure CSP allows media-src for the video host.
+   E) Pathing bug / URL building bug
+      - Make sure production doesn’t store a relative URL that only resolves in preview.
+      - Make sure the front-end reads the same persisted field(s) as preview.
+
+3) Add minimal “Diagnostics UI” (allowed)
+   - Without redesigning anything, add a tiny non-intrusive error state ONLY when the video fails to load:
+     - show a small line of text under the player: “Video failed to load” + the actual error reason if available (e.g., status code)
+   - Also log a single concise console error with the final video URL attempted.
+   - This is ONLY to help verify the fix and doesn’t change the user flow.
+
+4) Verification checklist (must pass)
+   - In production:
+     - Upload MP4 -> save -> admin preview shows video and can play.
+     - Public landing page shows the same uploaded video and plays.
+     - Network request for the video returns 200/206 with correct Content-Type and no CORS/CSP issues.
+   - In preview: nothing regresses.
+   - Existing landing pages that use a “Hero Video URL” continue to work unchanged.
+
+OUTPUT REQUIREMENTS:
+- Tell me exactly what the root cause was (one paragraph).
+- List the exact files changed and what changed in each (bullet list).
+- Keep changes minimal and isolated.
+
+Start by checking production console/network errors and storage URL differences between preview and published.
