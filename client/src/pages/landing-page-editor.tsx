@@ -409,10 +409,20 @@ export default function LandingPageEditor() {
                           playsInline
                           onError={(e) => {
                             const videoEl = e.target as HTMLVideoElement;
-                            console.error("Video failed to load:", videoEl.src);
+                            const error = videoEl.error;
+                            const errorCodes: Record<number, string> = {
+                              1: "MEDIA_ERR_ABORTED",
+                              2: "MEDIA_ERR_NETWORK", 
+                              3: "MEDIA_ERR_DECODE",
+                              4: "MEDIA_ERR_SRC_NOT_SUPPORTED"
+                            };
+                            const errorCode = error?.code || 0;
+                            const errorName = errorCodes[errorCode] || "UNKNOWN";
+                            const errorMsg = error?.message || "No details";
+                            console.error(`Video error [${errorCode}/${errorName}]: ${errorMsg}`, { src: videoEl.src, networkState: videoEl.networkState, readyState: videoEl.readyState });
                             const errorContainer = videoEl.parentElement?.querySelector('.video-error');
                             if (errorContainer) {
-                              errorContainer.textContent = `Video failed to load: ${videoEl.src}`;
+                              errorContainer.textContent = `Error ${errorCode} (${errorName}): ${errorMsg}`;
                               (errorContainer as HTMLElement).style.display = 'block';
                             }
                           }}

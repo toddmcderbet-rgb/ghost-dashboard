@@ -545,8 +545,18 @@ export default function InternalLandingPublic() {
                   preload="auto"
                   onError={(e) => {
                     const video = e.target as HTMLVideoElement;
-                    console.error("Video failed to load:", videoSrc);
-                    setVideoError(`Video failed to load: ${videoSrc}`);
+                    const error = video.error;
+                    const errorCodes: Record<number, string> = {
+                      1: "MEDIA_ERR_ABORTED",
+                      2: "MEDIA_ERR_NETWORK", 
+                      3: "MEDIA_ERR_DECODE",
+                      4: "MEDIA_ERR_SRC_NOT_SUPPORTED"
+                    };
+                    const errorCode = error?.code || 0;
+                    const errorName = errorCodes[errorCode] || "UNKNOWN";
+                    const errorMsg = error?.message || "No details";
+                    console.error(`Video error [${errorCode}/${errorName}]: ${errorMsg}`, { src: videoSrc, networkState: video.networkState, readyState: video.readyState });
+                    setVideoError(`Error ${errorCode} (${errorName}): ${errorMsg}`);
                   }}
                 >
                   <source src={videoSrc} type="video/mp4" />
