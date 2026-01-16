@@ -1,0 +1,122 @@
+This is an existing internal landing page inside the Ghost Leads app under
+Create & Build → Internal Landing Pages.
+Do NOT modify layout, styling, flow logic, animations, routing, analytics, or lead submission behavior beyond what is explicitly listed below.
+
+🎯 REQUIRED CHANGES (ONLY THESE)
+1️⃣ Phone Number Validation (CRITICAL)
+
+Update the Phone Number field on the qualifying form (Step 2) to require a valid phone number before submission.
+
+Accepted formats must include:
+
+4842889061
+
+484-288-9061
+
+14842889061
+
++14842889061
+
+Requirements:
+
+Must contain 10–15 digits total
+
+Allow +, spaces, and -
+
+Strip formatting on submit and store as E.164 format internally
+
+Reject submissions with letters or fewer than 10 digits
+
+Disable submit button until phone is valid
+
+Show subtle inline error text if invalid (no alerts/modals)
+
+Example validation logic:
+
+Regex or library-based validation is acceptable
+
+Do NOT rely on type="tel" alone
+
+2️⃣ Add Supporting Copy Under Qualification Header
+
+Under this header:
+
+“You Qualify! We’d love to help you get leads!”
+
+Add a subline in lighter text:
+
+“One of our representatives will be in contact ASAP.”
+
+Font size: smaller than headline
+
+Color: muted gray or low-opacity white
+
+Spacing: tight but readable (mobile-first)
+
+3️⃣ Trust Message Under Phone Field
+
+Directly under the Phone Number input, add a small inline trust indicator:
+
+Include a lock icon (🔒 or SVG)
+
+Text:
+
+“No spam. Service-related messages only.”
+
+Styling:
+
+Small text
+
+Muted color
+
+Horizontally aligned with lock icon
+
+Mobile-friendly spacing
+
+4️⃣ Button Text Change (ONLY COPY)
+
+Change the primary CTA button text on this step to:
+
+“SEE IF YOU QUALIFY”
+
+Do not change:
+
+Button color
+
+Button size
+
+Button placement
+
+Button action
+
+Form submission logic
+
+🚫 DO NOT CHANGE ANY OF THE FOLLOWING
+
+Lead routing or Internal Leads ingestion
+
+Pixel / tracking behavior
+
+Step logic or qualification rules
+
+Confetti / success state
+
+Page slug or URL
+
+Countdown timer behavior
+
+Video behavior
+
+Styling system or theme tokens
+
+Any other copy not mentioned above
+
+🧠 IMPLEMENTATION NOTES
+
+Must be mobile-first
+
+Validation must work on iOS Safari
+
+No external popups or libraries unless already used
+
+Keep UX friction minimal and conversion-focused

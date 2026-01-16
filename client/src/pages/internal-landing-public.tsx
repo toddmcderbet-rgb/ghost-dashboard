@@ -355,6 +355,14 @@ export default function InternalLandingPublic() {
   }
 
   if (step === "contact") {
+    // Phone validation: 10-15 digits, allow +, spaces, dashes
+    const validatePhone = (phoneValue: string): boolean => {
+      const digits = phoneValue.replace(/\D/g, "");
+      return digits.length >= 10 && digits.length <= 15;
+    };
+    const isPhoneValid = validatePhone(phone);
+    const showPhoneError = phone.length > 0 && !isPhoneValid;
+
     return (
       <div className="min-h-screen bg-[#0B0B0B] text-white">
         <div className="max-w-lg mx-auto px-4 py-8">
@@ -365,9 +373,12 @@ export default function InternalLandingPublic() {
             <p className="text-xs text-[#9CA3AF] mt-2">Step 2 of 2</p>
           </div>
 
-          <div className="flex items-center gap-2 mb-6">
-            <CheckCircle2 className="w-6 h-6 text-[#1ED760]" />
-            <h1 className="text-2xl font-bold">{copy.page2Headline}</h1>
+          <div className="mb-6">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="w-6 h-6 text-[#1ED760]" />
+              <h1 className="text-2xl font-bold">{copy.page2Headline}</h1>
+            </div>
+            <p className="text-sm text-[#9CA3AF] mt-2 ml-8">One of our representatives will be in contact ASAP.</p>
           </div>
 
           <div className="space-y-4">
@@ -388,22 +399,31 @@ export default function InternalLandingPublic() {
               <Input
                 id="phone"
                 type="tel"
-                className="h-14 bg-[#141414] border-[#333] text-white placeholder:text-[#666]"
+                className={`h-14 bg-[#141414] text-white placeholder:text-[#666] ${showPhoneError ? 'border-red-500' : 'border-[#333]'}`}
                 placeholder="(555) 123-4567"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 data-testid="input-phone"
               />
+              {showPhoneError && (
+                <p className="text-red-400 text-xs mt-1">Please enter a valid phone number (10-15 digits)</p>
+              )}
+              <div className="flex items-center gap-1.5 mt-2">
+                <svg className="w-3 h-3 text-[#666]" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                </svg>
+                <span className="text-xs text-[#666]">No spam. Service-related messages only.</span>
+              </div>
             </div>
           </div>
 
           <Button
             className="w-full h-14 mt-8 bg-[#1ED760] hover:bg-[#1DB954] text-black font-semibold text-lg"
             onClick={handleContactSubmit}
-            disabled={!name.trim() || !phone.trim() || submitMutation.isPending}
+            disabled={!name.trim() || !isPhoneValid || submitMutation.isPending}
             data-testid="button-submit"
           >
-            {submitMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "Get My First Lead"}
+            {submitMutation.isPending ? <Loader2 className="w-5 h-5 animate-spin" /> : "SEE IF YOU QUALIFY"}
             {!submitMutation.isPending && <ChevronRight className="w-5 h-5 ml-2" />}
           </Button>
         </div>
