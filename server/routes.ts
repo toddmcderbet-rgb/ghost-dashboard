@@ -2026,6 +2026,29 @@ export async function registerRoutes(
         }
       }
 
+      // Send webhook if enabled (async, non-blocking)
+      if (page.webhookEnabled && page.webhookUrl && qualified) {
+        import("./webhookSender").then(({ sendLandingPageWebhookAsync }) => {
+          sendLandingPageWebhookAsync(
+            page,
+            {
+              id: submission.id,
+              name: name || "",
+              phone: phone ? normalizePhone(phone) : "",
+              phoneRaw: phone || "",
+              services: nicheText,
+              monthlyRevenueRange: revenueRange,
+              qualified,
+              createdAt: submission.createdAt.toISOString(),
+            },
+            async (attempt) => {
+              await storage.createWebhookAttempt(attempt);
+            },
+            submission.id
+          );
+        }).catch(e => console.error("Webhook import error:", e));
+      }
+
       res.status(201).json({
         success: true,
         submissionId: submission.id,
@@ -2075,6 +2098,29 @@ export async function registerRoutes(
         } catch (e) {
           console.error("Tracking beacon error:", e);
         }
+      }
+
+      // Send webhook if enabled (async, non-blocking)
+      if (page.webhookEnabled && page.webhookUrl && qualified) {
+        import("./webhookSender").then(({ sendLandingPageWebhookAsync }) => {
+          sendLandingPageWebhookAsync(
+            page,
+            {
+              id: submission.id,
+              name: name || "",
+              phone: phone ? normalizePhone(phone) : "",
+              phoneRaw: phone || "",
+              services: nicheText,
+              monthlyRevenueRange: revenueRange,
+              qualified,
+              createdAt: submission.createdAt.toISOString(),
+            },
+            async (attempt) => {
+              await storage.createWebhookAttempt(attempt);
+            },
+            submission.id
+          );
+        }).catch(e => console.error("Webhook import error:", e));
       }
 
       res.status(201).json({
