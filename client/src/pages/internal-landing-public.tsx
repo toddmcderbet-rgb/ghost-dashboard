@@ -248,7 +248,8 @@ export default function InternalLandingPublic() {
     if (pageData.heroVideoFilePath) {
       // Normalize the path - remove leading /objects/ if present
       const path = pageData.heroVideoFilePath.replace(/^\/objects\//, "");
-      return `/objects/${path}`;
+      // Add type param to ensure correct Content-Type for video streaming
+      return `/objects/${path}?type=video/mp4`;
     }
     return pageData.heroVideoUrl || null;
   };

@@ -11,6 +11,66 @@ import {
 
 const REPLIT_SIDECAR_ENDPOINT = "http://127.0.0.1:1106";
 
+// MIME type mapping for common file extensions
+const MIME_TYPES: Record<string, string> = {
+  // Video
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mov": "video/quicktime",
+  ".avi": "video/x-msvideo",
+  ".mkv": "video/x-matroska",
+  ".m4v": "video/x-m4v",
+  // Audio
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
+  ".m4a": "audio/mp4",
+  // Images
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+  ".svg": "image/svg+xml",
+  // Documents
+  ".pdf": "application/pdf",
+  ".json": "application/json",
+};
+
+// Allowed MIME types for query param override (whitelist for security)
+const ALLOWED_OVERRIDE_TYPES = new Set([
+  "video/mp4", "video/webm", "video/quicktime", "video/x-m4v",
+  "audio/mpeg", "audio/mp4", "audio/wav", "audio/ogg",
+  "image/jpeg", "image/png", "image/gif", "image/webp",
+  "application/pdf"
+]);
+
+// Get correct MIME type - prioritize extension for media files when metadata is generic
+function getContentType(metadata: { contentType?: string; name?: string }, fileName: string): string {
+  const storedType = metadata.contentType || "application/octet-stream";
+  
+  // If we have a specific content type that's not generic, use it
+  if (storedType !== "application/octet-stream" && !storedType.startsWith("binary/")) {
+    return storedType;
+  }
+  
+  // Try to detect from file name in metadata or provided fileName
+  const nameToCheck = metadata.name || fileName || "";
+  const ext = nameToCheck.includes(".") ? "." + nameToCheck.split(".").pop()?.toLowerCase() : "";
+  
+  if (ext && MIME_TYPES[ext]) {
+    return MIME_TYPES[ext];
+  }
+  
+  return storedType;
+}
+
+// Validate and get override Content-Type from query param
+function getValidatedOverrideType(queryType: string | undefined): string | null {
+  if (!queryType) return null;
+  return ALLOWED_OVERRIDE_TYPES.has(queryType) ? queryType : null;
+}
+
 // The object storage client is used to interact with the object storage service.
 export const objectStorageClient = new Storage({
   credentials: {
@@ -135,7 +195,10 @@ export class ObjectStorageService {
     try {
       const [metadata] = await file.getMetadata();
       const fileSize = parseInt(metadata.size as string, 10);
-      const contentType = metadata.contentType || "application/octet-stream";
+      // Get Content-Type: prefer validated query param override, then use smart detection
+      const queryType = req.query.type as string | undefined;
+      const validatedOverride = getValidatedOverrideType(queryType);
+      const contentType = validatedOverride || getContentType(metadata as any, file.name);
       const aclPolicy = await getObjectAclPolicy(file);
       const isPublic = aclPolicy?.visibility === "public";
       const rangeHeader = req.headers.range;
