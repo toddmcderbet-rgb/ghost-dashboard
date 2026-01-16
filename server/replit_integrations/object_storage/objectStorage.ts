@@ -1,5 +1,5 @@
 import { Storage, File } from "@google-cloud/storage";
-import { Response } from "express";
+import { Request, Response } from "express";
 import { randomUUID } from "crypto";
 import {
   ObjectAclPolicy,
@@ -124,6 +124,88 @@ export class ObjectStorageService {
       stream.pipe(res);
     } catch (error) {
       console.error("Error downloading file:", error);
+      if (!res.headersSent) {
+        res.status(500).json({ error: "Error downloading file" });
+      }
+    }
+  }
+
+  // Downloads an object with Range request support for video streaming.
+  async downloadObjectWithRange(file: File, req: Request, res: Response, cacheTtlSec: number = 3600) {
+    try {
+      const [metadata] = await file.getMetadata();
+      const fileSize = parseInt(metadata.size as string, 10);
+      const contentType = metadata.contentType || "application/octet-stream";
+      const aclPolicy = await getObjectAclPolicy(file);
+      const isPublic = aclPolicy?.visibility === "public";
+      const rangeHeader = req.headers.range;
+
+      // Always indicate Range request support
+      res.set({
+        "Accept-Ranges": "bytes",
+        "Cache-Control": `${isPublic ? "public" : "private"}, max-age=${cacheTtlSec}`,
+      });
+
+      if (rangeHeader) {
+        // Parse Range header (e.g., "bytes=0-1024" or "bytes=-500" for suffix)
+        const parts = rangeHeader.replace(/bytes=/, "").split("-");
+        let start = parts[0] ? parseInt(parts[0], 10) : NaN;
+        let end = parts[1] ? parseInt(parts[1], 10) : fileSize - 1;
+
+        // Handle suffix range (e.g., "bytes=-500" means last 500 bytes)
+        if (isNaN(start) && parts[1]) {
+          const suffixLength = parseInt(parts[1], 10);
+          start = Math.max(0, fileSize - suffixLength);
+          end = fileSize - 1;
+        }
+
+        // Clamp values and validate
+        if (isNaN(start)) start = 0;
+        if (isNaN(end)) end = fileSize - 1;
+        if (end >= fileSize) end = fileSize - 1;
+        
+        // Validate range
+        if (start >= fileSize || start > end || start < 0) {
+          res.status(416).set({
+            "Content-Range": `bytes */${fileSize}`,
+          }).end();
+          return;
+        }
+
+        const chunkSize = end - start + 1;
+
+        res.status(206).set({
+          "Content-Type": contentType,
+          "Content-Length": chunkSize,
+          "Content-Range": `bytes ${start}-${end}/${fileSize}`,
+        });
+
+        const stream = file.createReadStream({ start, end });
+        stream.on("error", (err) => {
+          console.error("Stream error:", err);
+          if (!res.headersSent) {
+            res.status(500).json({ error: "Error streaming file" });
+          }
+        });
+        stream.pipe(res);
+      } else {
+        // No Range header - serve full file
+        res.set({
+          "Content-Type": contentType,
+          "Content-Length": fileSize,
+        });
+
+        const stream = file.createReadStream();
+        stream.on("error", (err) => {
+          console.error("Stream error:", err);
+          if (!res.headersSent) {
+            res.status(500).json({ error: "Error streaming file" });
+          }
+        });
+        stream.pipe(res);
+      }
+    } catch (error) {
+      console.error("Error downloading file with range:", error);
       if (!res.headersSent) {
         res.status(500).json({ error: "Error downloading file" });
       }

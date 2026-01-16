@@ -407,7 +407,17 @@ export default function LandingPageEditor() {
                           controls
                           className="w-full h-full object-contain"
                           playsInline
+                          onError={(e) => {
+                            const videoEl = e.target as HTMLVideoElement;
+                            console.error("Video failed to load:", videoEl.src);
+                            const errorContainer = videoEl.parentElement?.querySelector('.video-error');
+                            if (errorContainer) {
+                              errorContainer.textContent = `Video failed to load: ${videoEl.src}`;
+                              (errorContainer as HTMLElement).style.display = 'block';
+                            }
+                          }}
                         />
+                        <p className="video-error hidden text-xs text-red-400 absolute bottom-2 left-2 right-2 bg-black/80 p-1 rounded"></p>
                       </div>
                       <div className="flex gap-2">
                         <Button

@@ -120,6 +120,7 @@ export default function InternalLandingPublic() {
   const testimonialVideoRef = useRef<HTMLVideoElement>(null);
   const [isMuted, setIsMuted] = useState(true);
   const [showSoundOverlay, setShowSoundOverlay] = useState(true);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [testimonialPlaying, setTestimonialPlaying] = useState(false);
   const [step, setStep] = useState<"landing" | "qualify" | "contact" | "success" | "disqualified">("landing");
   const [revenueRange, setRevenueRange] = useState("");
@@ -253,6 +254,11 @@ export default function InternalLandingPublic() {
   };
   
   const videoSrc = pageData ? getVideoSrc() : null;
+  
+  // Reset video error when source changes
+  useEffect(() => {
+    setVideoError(null);
+  }, [videoSrc]);
   
   // Try to autoplay with sound, fallback to muted
   useEffect(() => {
@@ -537,9 +543,21 @@ export default function InternalLandingPublic() {
                   playsInline
                   loop
                   preload="auto"
+                  onError={(e) => {
+                    const video = e.target as HTMLVideoElement;
+                    console.error("Video failed to load:", videoSrc);
+                    setVideoError(`Video failed to load: ${videoSrc}`);
+                  }}
                 >
                   <source src={videoSrc} type="video/mp4" />
                 </video>
+                
+                {/* Video error message */}
+                {videoError && (
+                  <div className="absolute bottom-0 left-0 right-0 bg-red-900/80 text-white text-xs p-2">
+                    {videoError}
+                  </div>
+                )}
                 
                 {/* Tap for sound overlay */}
                 {isMuted && showSoundOverlay && (
