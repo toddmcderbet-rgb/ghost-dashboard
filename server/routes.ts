@@ -1829,7 +1829,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Landing page not found" });
       }
       const updates: any = {};
-      const allowedFields = ["name", "slug", "status", "heroVideoType", "heroVideoUrl", "heroVideoFilePath", "heroPosterUrl", "copyJson", "configJson", "metaPixelId", "trackingPixelUrl"];
+      const allowedFields = ["name", "slug", "status", "heroVideoType", "heroVideoUrl", "heroVideoFilePath", "heroPosterUrl", "copyJson", "configJson", "metaPixelId", "trackingPixelUrl", "webhookEnabled", "webhookUrl", "webhookSecret", "webhookHeaders"];
       for (const field of allowedFields) {
         if (req.body[field] !== undefined) {
           updates[field] = req.body[field];
@@ -1868,6 +1868,58 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Get internal landing submissions error:", error);
       res.status(500).json({ error: "Failed to fetch submissions" });
+    }
+  });
+
+  // Admin: Get webhook attempts for a landing page
+  app.get("/api/internal-landing/pages/:id/webhook-attempts", async (req, res) => {
+    try {
+      const attempts = await storage.getWebhookAttempts(req.params.id, 10);
+      res.json(attempts);
+    } catch (error) {
+      console.error("Get webhook attempts error:", error);
+      res.status(500).json({ error: "Failed to fetch webhook attempts" });
+    }
+  });
+
+  // Admin: Send test webhook for a landing page
+  app.post("/api/internal-landing/pages/:id/test-webhook", async (req, res) => {
+    try {
+      const page = await storage.getInternalLandingPageById(req.params.id);
+      if (!page) {
+        return res.status(404).json({ error: "Landing page not found" });
+      }
+      if (!page.webhookUrl) {
+        return res.status(400).json({ error: "No webhook URL configured" });
+      }
+
+      const { sendLandingPageWebhook } = await import("./webhookSender");
+      const result = await sendLandingPageWebhook(page, {
+        id: "test",
+        name: "Test User",
+        phone: "+15551234567",
+        phoneRaw: "555-123-4567",
+        services: "Test Service",
+        monthlyRevenueRange: "$50K - $100K/mo",
+        qualified: true,
+        createdAt: new Date().toISOString(),
+      }, true);
+
+      // Log the attempt
+      await storage.createWebhookAttempt({
+        landingPageId: page.id,
+        targetUrl: page.webhookUrl,
+        success: result.success,
+        statusCode: result.statusCode,
+        responseSnippet: result.responseSnippet,
+        errorMessage: result.errorMessage,
+        isTest: true,
+      });
+
+      res.json(result);
+    } catch (error: any) {
+      console.error("Send test webhook error:", error);
+      res.status(500).json({ error: error.message || "Failed to send test webhook" });
     }
   });
 
