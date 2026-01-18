@@ -2415,6 +2415,40 @@ export async function registerRoutes(
     }
   });
 
+  // Test webhook - sends a test payload without affecting leads
+  app.post("/api/internal-pipeline/test-webhook", async (_req, res) => {
+    try {
+      const webhookUrl = await storage.getPipelineSetting("zapier_webhook_url");
+      if (!webhookUrl) {
+        return res.status(400).json({ error: "Webhook URL not configured" });
+      }
+
+      const testPayload = {
+        phone: "+15555555555",
+        body: "Test message from Ghost Leads internal pipeline webhook."
+      };
+
+      const response = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(testPayload),
+      });
+
+      if (response.ok) {
+        res.json({ success: true, statusCode: response.status });
+      } else {
+        res.status(400).json({ 
+          success: false, 
+          error: "Webhook returned error", 
+          statusCode: response.status 
+        });
+      }
+    } catch (error: any) {
+      console.error("Test webhook error:", error);
+      res.status(500).json({ success: false, error: error.message || "Failed to send test webhook" });
+    }
+  });
+
   // Manually fire a lead (send SMS now)
   app.post("/api/internal-pipeline/leads/:id/fire", async (req, res) => {
     try {

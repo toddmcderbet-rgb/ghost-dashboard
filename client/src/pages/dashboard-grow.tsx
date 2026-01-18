@@ -235,6 +235,78 @@ function LeadCard({
   );
 }
 
+function TestWebhookButton({ webhookUrl }: { webhookUrl: string }) {
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleTest = async () => {
+    if (!webhookUrl) {
+      setStatus("error");
+      setErrorMessage("Please enter a webhook URL first.");
+      return;
+    }
+
+    setStatus("loading");
+    setErrorMessage("");
+
+    try {
+      const response = await fetch("/api/internal-pipeline/test-webhook", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (response.ok) {
+        setStatus("success");
+      } else {
+        const data = await response.json();
+        setStatus("error");
+        setErrorMessage(data.error || "Failed to send webhook.");
+      }
+    } catch (err: any) {
+      setStatus("error");
+      setErrorMessage(err.message || "Network error.");
+    }
+
+    setTimeout(() => setStatus("idle"), 5000);
+  };
+
+  return (
+    <div className="mt-4">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={handleTest}
+        disabled={status === "loading" || !webhookUrl}
+        data-testid="test-webhook-button"
+      >
+        {status === "loading" ? (
+          <>
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            Testing...
+          </>
+        ) : (
+          <>
+            <Phone className="w-4 h-4 mr-2" />
+            Test Webhook
+          </>
+        )}
+      </Button>
+      {status === "success" && (
+        <p className="text-xs text-green-500 mt-2 flex items-center gap-1">
+          <CheckCircle2 className="w-3 h-3" />
+          Webhook test sent successfully.
+        </p>
+      )}
+      {status === "error" && (
+        <p className="text-xs text-red-500 mt-2 flex items-center gap-1">
+          <AlertCircle className="w-3 h-3" />
+          {errorMessage || "Failed to send webhook. Check URL."}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function StageColumn({ 
   stage, 
   leads, 
@@ -715,6 +787,7 @@ export default function DashboardGrow() {
                     <p className="text-xs text-neutral-500 mt-2">
                       Create a Zap that receives this webhook and sends SMS. Payload: {"{ phone, body }"}
                     </p>
+                    <TestWebhookButton webhookUrl={webhookUrl} />
                   </CardContent>
                 </Card>
               </div>
