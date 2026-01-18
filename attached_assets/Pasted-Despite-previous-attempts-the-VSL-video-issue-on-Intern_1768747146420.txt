@@ -1,0 +1,185 @@
+Despite previous attempts, the VSL video issue on Internal Landing Pages is still broken in the PUBLISHED application.
+
+🚨 CURRENT STATE (IMPORTANT UPDATE)
+
+Neither MP4 nor MOV files work in the published app
+
+Both formats:
+
+Upload successfully
+
+Work perfectly in the developer preview
+
+FAIL in the published / live application
+
+The error persists:
+
+Error 4 (MEDIA_ERR_SRC_NOT_SUPPORTED): MEDIA_ELEMENT_ERROR: Format error
+
+
+This confirms the issue is not the video format, and not the upload flow.
+
+✅ WHAT WORKS (100% RELIABLE)
+
+Developer Preview
+
+Editor Preview
+
+Local / dev rendering
+
+Same video files
+
+Same upload process
+
+❌ WHAT DOES NOT WORK
+
+Published application
+
+Public landing pages
+
+Admin editor once published
+
+Direct access to /objects/uploads/* in production
+
+If your explanation does not clearly account for why Preview works and Published fails, it is incomplete.
+
+📍 FEATURE SCOPE (DO NOT EXPAND)
+
+Create & Build → Internal Landing Pages → VSL Video
+
+Everything needed already exists:
+
+Upload logic
+
+URL fallback logic
+
+Hero video rendering
+
+Internal state handling
+
+These features are built, they are just not working correctly in production.
+
+🎯 PRIMARY GOAL
+
+I want to be able to:
+
+Upload a VSL video (MP4 or MOV)
+
+Publish the landing page
+
+Have the video populate and play with zero media errors
+
+Exactly as it already does in Preview.
+
+🛠 ACCEPTABLE TEMPORARY FIX (IF NEEDED)
+
+If diagnosing the production issue requires a temporary stabilization step, you MAY:
+
+Force a known-good MP4 into the hero video header for all Internal Landing Pages by default
+
+This forced default should:
+
+Be hardcoded or config-driven
+
+Load reliably in production
+
+Existing behavior must remain:
+
+Users can still upload to override the default
+
+Users can still paste an external URL to override the default
+
+⚠️ This is not a new feature — it is a temporary refinement using existing logic.
+
+🚫 NON-NEGOTIABLE CONSTRAINTS
+
+Do NOT refactor unrelated systems
+
+Do NOT redesign UI
+
+Do NOT change business logic
+
+Do NOT touch:
+
+Qualification flow
+
+Webhooks
+
+Tracking
+
+Copy & Text
+
+Keep changes:
+
+Minimal
+
+Isolated
+
+Backwards-compatible
+
+🧠 WHAT YOU MUST DO
+
+Identify the exact root cause of why:
+
+/objects/uploads/* works in Preview
+
+/objects/uploads/* fails in Published
+
+This likely involves:
+
+Production routing / middleware
+
+Object path normalization
+
+Range request handling
+
+Content-Type headers
+
+Error handling returning HTML/500 instead of bytes
+
+Prove the issue using:
+
+Logs
+
+Headers
+
+Stack traces
+
+Failing responses
+
+✅ DEFINITION OF DONE
+
+MP4 and MOV files:
+
+Upload
+
+Publish
+
+Play correctly in production
+
+/objects/uploads/* returns:
+
+200 or 206
+
+Content-Type: video/mp4 (or correct MOV type)
+
+Accept-Ranges: bytes
+
+No MEDIA_ERR errors
+
+No regressions elsewhere
+
+📦 DELIVERABLES REQUIRED
+
+Root cause explanation (specific + technical)
+
+Exact fix (or temporary forced-default strategy)
+
+Files touched (keep minimal)
+
+Verification steps
+
+⚠️ FINAL NOTE
+
+This issue has already consumed significant time and credits.
+Please stay extremely scoped, avoid repetition, and focus only on making the existing VSL system function in production exactly as it does in Preview.
