@@ -2049,6 +2049,36 @@ export async function registerRoutes(
         }).catch(e => console.error("Webhook import error:", e));
       }
 
+      // Create internal lead for qualified submissions with name and phone
+      if (qualified && name && phone) {
+        try {
+          const normalizedPhone = normalizePhone(phone);
+          const existingLead = await storage.getInternalLeadByPhone(normalizedPhone);
+          if (!existingLead) {
+            const { STAGE_DURATIONS } = await import("@shared/schema");
+            const duration = STAGE_DURATIONS["OPT_IN"];
+            const nextFireAt = duration >= 0 ? new Date(now.getTime() + duration) : null;
+            await storage.createInternalLead({
+              fullName: name,
+              firstName: name.split(" ")[0] || null,
+              lastName: name.split(" ").slice(1).join(" ") || null,
+              phone: normalizedPhone,
+              revenueRange: revenueRange || null,
+              serviceType: nicheText || null,
+              sourcePage: `/takeoff/default`,
+              submissionId: submission.id,
+              stage: "OPT_IN",
+              timerStatus: "running",
+              stageEnteredAt: now,
+              nextFireAt,
+            });
+            console.log(`[InternalPipeline] Created internal lead for ${normalizedPhone}`);
+          }
+        } catch (e) {
+          console.error("Create internal lead error:", e);
+        }
+      }
+
       res.status(201).json({
         success: true,
         submissionId: submission.id,
@@ -2123,6 +2153,36 @@ export async function registerRoutes(
         }).catch(e => console.error("Webhook import error:", e));
       }
 
+      // Create internal lead for qualified submissions with name and phone
+      if (qualified && name && phone) {
+        try {
+          const normalizedPhone = normalizePhone(phone);
+          const existingLead = await storage.getInternalLeadByPhone(normalizedPhone);
+          if (!existingLead) {
+            const { STAGE_DURATIONS } = await import("@shared/schema");
+            const duration = STAGE_DURATIONS["OPT_IN"];
+            const nextFireAt = duration >= 0 ? new Date(now.getTime() + duration) : null;
+            await storage.createInternalLead({
+              fullName: name,
+              firstName: name.split(" ")[0] || null,
+              lastName: name.split(" ").slice(1).join(" ") || null,
+              phone: normalizedPhone,
+              revenueRange: revenueRange || null,
+              serviceType: nicheText || null,
+              sourcePage: `/takeoff/${req.params.slug || page.slug || "default"}`,
+              submissionId: submission.id,
+              stage: "OPT_IN",
+              timerStatus: "running",
+              stageEnteredAt: now,
+              nextFireAt,
+            });
+            console.log(`[InternalPipeline] Created internal lead for ${normalizedPhone}`);
+          }
+        } catch (e) {
+          console.error("Create internal lead error:", e);
+        }
+      }
+
       res.status(201).json({
         success: true,
         submissionId: submission.id,
@@ -2131,6 +2191,243 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Submit internal landing form error:", error);
       res.status(500).json({ error: "Failed to submit form" });
+    }
+  });
+
+  // ============================================
+  // INTERNAL LEADS PIPELINE API ROUTES
+  // ============================================
+
+  // Get all internal leads
+  app.get("/api/internal-pipeline/leads", async (_req, res) => {
+    try {
+      const leads = await storage.getAllInternalLeads();
+      res.json(leads);
+    } catch (error) {
+      console.error("Get internal leads error:", error);
+      res.status(500).json({ error: "Failed to fetch internal leads" });
+    }
+  });
+
+  // Get internal leads by stage
+  app.get("/api/internal-pipeline/leads/stage/:stage", async (req, res) => {
+    try {
+      const leads = await storage.getInternalLeadsByStage(req.params.stage);
+      res.json(leads);
+    } catch (error) {
+      console.error("Get internal leads by stage error:", error);
+      res.status(500).json({ error: "Failed to fetch internal leads by stage" });
+    }
+  });
+
+  // Get a single internal lead
+  app.get("/api/internal-pipeline/leads/:id", async (req, res) => {
+    try {
+      const lead = await storage.getInternalLeadById(req.params.id);
+      if (!lead) {
+        return res.status(404).json({ error: "Internal lead not found" });
+      }
+      res.json(lead);
+    } catch (error) {
+      console.error("Get internal lead error:", error);
+      res.status(500).json({ error: "Failed to fetch internal lead" });
+    }
+  });
+
+  // Create a new internal lead
+  app.post("/api/internal-pipeline/leads", async (req, res) => {
+    try {
+      const { fullName, phone, firstName, lastName, revenueRange, serviceType, timezone, sourcePage, submissionId, stage } = req.body;
+      if (!fullName || !phone) {
+        return res.status(400).json({ error: "fullName and phone are required" });
+      }
+      
+      const normalizedPhone = normalizePhone(phone);
+      const existingLead = await storage.getInternalLeadByPhone(normalizedPhone);
+      if (existingLead) {
+        return res.status(409).json({ error: "Lead with this phone already exists", existingLead });
+      }
+
+      const now = new Date();
+      const { STAGE_DURATIONS, INTERNAL_LEAD_STAGES } = await import("@shared/schema");
+      const validStages = Object.values(INTERNAL_LEAD_STAGES);
+      const initialStage = (stage && validStages.includes(stage)) ? stage : "OPT_IN";
+      const duration = STAGE_DURATIONS[initialStage] ?? 0;
+      const nextFireAt = duration >= 0 ? new Date(now.getTime() + duration) : null;
+
+      const lead = await storage.createInternalLead({
+        fullName,
+        phone: normalizedPhone,
+        firstName: firstName || null,
+        lastName: lastName || null,
+        revenueRange: revenueRange || null,
+        serviceType: serviceType || null,
+        timezone: timezone || null,
+        sourcePage: sourcePage || null,
+        submissionId: submissionId || null,
+        stage: initialStage,
+        timerStatus: "running",
+        stageEnteredAt: now,
+        nextFireAt,
+      });
+      res.status(201).json(lead);
+    } catch (error) {
+      console.error("Create internal lead error:", error);
+      res.status(500).json({ error: "Failed to create internal lead" });
+    }
+  });
+
+  // Update internal lead stage
+  app.patch("/api/internal-pipeline/leads/:id/stage", async (req, res) => {
+    try {
+      const { stage } = req.body;
+      if (!stage) {
+        return res.status(400).json({ error: "stage is required" });
+      }
+      
+      const { STAGE_DURATIONS, PAUSE_STAGES, INTERNAL_LEAD_STAGES } = await import("@shared/schema");
+      const validStages = Object.values(INTERNAL_LEAD_STAGES);
+      if (!validStages.includes(stage)) {
+        return res.status(400).json({ error: "Invalid stage value" });
+      }
+      
+      const now = new Date();
+      const isPauseStage = PAUSE_STAGES.includes(stage);
+      const duration = STAGE_DURATIONS[stage] ?? 0;
+      const nextFireAt = (!isPauseStage && duration >= 0) ? new Date(now.getTime() + duration) : null;
+      
+      const lead = await storage.updateInternalLead(req.params.id, {
+        stage,
+        stageEnteredAt: now,
+        nextFireAt,
+        timerStatus: isPauseStage ? "paused" : "running",
+      });
+      res.json(lead);
+    } catch (error) {
+      console.error("Update internal lead stage error:", error);
+      res.status(500).json({ error: "Failed to update internal lead stage" });
+    }
+  });
+
+  // Update internal lead
+  app.patch("/api/internal-pipeline/leads/:id", async (req, res) => {
+    try {
+      const allowedFields = ["fullName", "firstName", "lastName", "phone", "revenueRange", "serviceType", "timezone", "timerStatus"];
+      const updates: Record<string, any> = {};
+      for (const field of allowedFields) {
+        if (req.body[field] !== undefined) {
+          updates[field] = req.body[field];
+        }
+      }
+      const lead = await storage.updateInternalLead(req.params.id, updates);
+      res.json(lead);
+    } catch (error) {
+      console.error("Update internal lead error:", error);
+      res.status(500).json({ error: "Failed to update internal lead" });
+    }
+  });
+
+  // Delete internal lead
+  app.delete("/api/internal-pipeline/leads/:id", async (req, res) => {
+    try {
+      await storage.deleteInternalLead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Delete internal lead error:", error);
+      res.status(500).json({ error: "Failed to delete internal lead" });
+    }
+  });
+
+  // Get message logs for a lead
+  app.get("/api/internal-pipeline/leads/:id/messages", async (req, res) => {
+    try {
+      const logs = await storage.getMessageLogsByLeadId(req.params.id);
+      res.json(logs);
+    } catch (error) {
+      console.error("Get message logs error:", error);
+      res.status(500).json({ error: "Failed to fetch message logs" });
+    }
+  });
+
+  // Get all SMS templates
+  app.get("/api/internal-pipeline/templates", async (_req, res) => {
+    try {
+      const templates = await storage.getAllSmsTemplates();
+      res.json(templates);
+    } catch (error) {
+      console.error("Get SMS templates error:", error);
+      res.status(500).json({ error: "Failed to fetch SMS templates" });
+    }
+  });
+
+  // Update an SMS template
+  app.put("/api/internal-pipeline/templates/:stage", async (req, res) => {
+    try {
+      const { template, isActive } = req.body;
+      if (template === undefined) {
+        return res.status(400).json({ error: "template is required" });
+      }
+      const updated = await storage.updateSmsTemplate(req.params.stage, template, isActive);
+      res.json(updated);
+    } catch (error) {
+      console.error("Update SMS template error:", error);
+      res.status(500).json({ error: "Failed to update SMS template" });
+    }
+  });
+
+  // Get all pipeline settings
+  app.get("/api/internal-pipeline/settings", async (_req, res) => {
+    try {
+      const settings = await storage.getAllPipelineSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Get pipeline settings error:", error);
+      res.status(500).json({ error: "Failed to fetch pipeline settings" });
+    }
+  });
+
+  // Get a specific pipeline setting
+  app.get("/api/internal-pipeline/settings/:key", async (req, res) => {
+    try {
+      const value = await storage.getPipelineSetting(req.params.key);
+      if (value === null) {
+        return res.status(404).json({ error: "Setting not found" });
+      }
+      res.json({ key: req.params.key, value });
+    } catch (error) {
+      console.error("Get pipeline setting error:", error);
+      res.status(500).json({ error: "Failed to fetch pipeline setting" });
+    }
+  });
+
+  // Set a pipeline setting
+  app.put("/api/internal-pipeline/settings/:key", async (req, res) => {
+    try {
+      const { value, description } = req.body;
+      if (value === undefined) {
+        return res.status(400).json({ error: "value is required" });
+      }
+      await storage.setPipelineSetting(req.params.key, value, description);
+      res.json({ success: true, key: req.params.key, value });
+    } catch (error) {
+      console.error("Set pipeline setting error:", error);
+      res.status(500).json({ error: "Failed to set pipeline setting" });
+    }
+  });
+
+  // Manually fire a lead (send SMS now)
+  app.post("/api/internal-pipeline/leads/:id/fire", async (req, res) => {
+    try {
+      const { manuallyFireLead } = await import("./internalPipelineTimer");
+      const result = await manuallyFireLead(req.params.id);
+      if (result.success) {
+        res.json({ success: true });
+      } else {
+        res.status(400).json({ error: result.error });
+      }
+    } catch (error) {
+      console.error("Manual fire lead error:", error);
+      res.status(500).json({ error: "Failed to fire lead" });
     }
   });
 

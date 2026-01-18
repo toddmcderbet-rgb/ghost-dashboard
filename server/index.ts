@@ -2,6 +2,7 @@ import express, { type Request, Response, NextFunction } from "express";
 import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
+import { startInternalPipelineTimer } from "./internalPipelineTimer";
 import { createServer } from "http";
 import connectPgSimple from "connect-pg-simple";
 import { pool } from "./db";
@@ -321,6 +322,7 @@ app.use((req, res, next) => {
     },
     () => {
       log(`serving on port ${port}`);
+      startInternalPipelineTimer();
     },
   );
 })();

@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight, Search, Calendar, Phone, Mail, Briefcase } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight, Search, Calendar, Phone, Mail, Briefcase, MessageSquare } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -946,6 +946,21 @@ export default function DashboardCreate() {
 
           {/* Internal Landing Pages Tab */}
           <TabsContent value="landing-pages" className="space-y-4">
+            <Card className="bg-gradient-to-r from-purple-500/10 to-blue-500/10 border-purple-500/20">
+              <CardContent className="flex items-center justify-between p-4">
+                <div>
+                  <h3 className="text-lg font-semibold flex items-center gap-2">
+                    <MessageSquare className="w-5 h-5 text-purple-400" />
+                    Internal Leads Pipeline
+                  </h3>
+                  <p className="text-sm text-muted-foreground">CRM-style Kanban with automated SMS follow-up sequences</p>
+                </div>
+                <Button onClick={() => navigate("/dashboard/internal-pipeline")} data-testid="button-open-pipeline">
+                  Open Pipeline
+                </Button>
+              </CardContent>
+            </Card>
+            
             <div className="flex justify-between items-center">
               <div>
                 <h3 className="text-lg font-semibold">Internal Lead Gen Landing Pages</h3>

@@ -18,6 +18,10 @@ import {
   internalLandingPages,
   internalLandingSubmissions,
   landingPageWebhookAttempts,
+  internalLeads,
+  internalLeadMessageLog,
+  internalSmsTemplates,
+  internalPipelineSettings,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -35,6 +39,10 @@ import {
   type InternalLandingPage,
   type InternalLandingSubmission,
   type LandingPageWebhookAttempt,
+  type InternalLead,
+  type InternalLeadMessageLog,
+  type InternalSmsTemplate,
+  type InternalPipelineSetting,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -51,7 +59,11 @@ import {
   type InsertProposalSubmission,
   type InsertInternalLandingPage,
   type InsertInternalLandingSubmission,
-  type InsertLandingPageWebhookAttempt
+  type InsertLandingPageWebhookAttempt,
+  type InsertInternalLead,
+  type InsertInternalLeadMessageLog,
+  type InsertInternalSmsTemplate,
+  type InsertInternalPipelineSetting
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -159,6 +171,33 @@ export interface IStorage {
   // Landing page webhook attempt operations
   createWebhookAttempt(attempt: InsertLandingPageWebhookAttempt): Promise<LandingPageWebhookAttempt>;
   getWebhookAttempts(landingPageId: string, limit?: number): Promise<LandingPageWebhookAttempt[]>;
+
+  // Internal Leads Pipeline operations
+  getAllInternalLeads(): Promise<InternalLead[]>;
+  getInternalLeadsByStage(stage: string): Promise<InternalLead[]>;
+  getInternalLeadById(id: string): Promise<InternalLead | undefined>;
+  getInternalLeadByPhone(phone: string): Promise<InternalLead | undefined>;
+  createInternalLead(lead: InsertInternalLead): Promise<InternalLead>;
+  updateInternalLead(id: string, updates: Partial<InsertInternalLead>): Promise<InternalLead>;
+  updateInternalLeadStage(id: string, stage: string): Promise<InternalLead>;
+  deleteInternalLead(id: string): Promise<void>;
+  getLeadsReadyToFire(): Promise<InternalLead[]>;
+  setLeadSending(id: string, isSending: boolean): Promise<void>;
+
+  // Internal Lead Message Log operations
+  getMessageLogsByLeadId(leadId: string): Promise<InternalLeadMessageLog[]>;
+  createMessageLog(log: InsertInternalLeadMessageLog): Promise<InternalLeadMessageLog>;
+  updateMessageLogStatus(id: string, status: string, webhookStatusCode?: number, webhookResponse?: string, errorMessage?: string): Promise<void>;
+
+  // Internal SMS Template operations
+  getAllSmsTemplates(): Promise<InternalSmsTemplate[]>;
+  getSmsTemplateByStage(stage: string): Promise<InternalSmsTemplate | undefined>;
+  updateSmsTemplate(stage: string, template: string, isActive?: boolean): Promise<InternalSmsTemplate>;
+
+  // Internal Pipeline Settings operations
+  getAllPipelineSettings(): Promise<InternalPipelineSetting[]>;
+  getPipelineSetting(key: string): Promise<string | null>;
+  setPipelineSetting(key: string, value: string, description?: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -757,6 +796,128 @@ export class DatabaseStorage implements IStorage {
       .where(eq(landingPageWebhookAttempts.landingPageId, landingPageId))
       .orderBy(desc(landingPageWebhookAttempts.createdAt))
       .limit(limit);
+  }
+
+  // Internal Leads Pipeline operations
+  async getAllInternalLeads(): Promise<InternalLead[]> {
+    return await db.select().from(internalLeads).orderBy(desc(internalLeads.createdAt));
+  }
+
+  async getInternalLeadsByStage(stage: string): Promise<InternalLead[]> {
+    return await db.select().from(internalLeads).where(eq(internalLeads.stage, stage)).orderBy(desc(internalLeads.createdAt));
+  }
+
+  async getInternalLeadById(id: string): Promise<InternalLead | undefined> {
+    const [lead] = await db.select().from(internalLeads).where(eq(internalLeads.id, id));
+    return lead || undefined;
+  }
+
+  async getInternalLeadByPhone(phone: string): Promise<InternalLead | undefined> {
+    const [lead] = await db.select().from(internalLeads).where(eq(internalLeads.phone, phone));
+    return lead || undefined;
+  }
+
+  async createInternalLead(lead: InsertInternalLead): Promise<InternalLead> {
+    const [newLead] = await db.insert(internalLeads).values(lead).returning();
+    return newLead;
+  }
+
+  async updateInternalLead(id: string, updates: Partial<InsertInternalLead>): Promise<InternalLead> {
+    const [updatedLead] = await db.update(internalLeads).set({ ...updates, updatedAt: new Date() }).where(eq(internalLeads.id, id)).returning();
+    return updatedLead;
+  }
+
+  async updateInternalLeadStage(id: string, stage: string): Promise<InternalLead> {
+    const now = new Date();
+    const [updatedLead] = await db.update(internalLeads).set({ 
+      stage, 
+      stageEnteredAt: now, 
+      updatedAt: now 
+    }).where(eq(internalLeads.id, id)).returning();
+    return updatedLead;
+  }
+
+  async deleteInternalLead(id: string): Promise<void> {
+    await db.delete(internalLeads).where(eq(internalLeads.id, id));
+  }
+
+  async getLeadsReadyToFire(): Promise<InternalLead[]> {
+    const now = new Date();
+    return await db.select()
+      .from(internalLeads)
+      .where(and(
+        eq(internalLeads.timerStatus, "running"),
+        eq(internalLeads.isSending, false),
+        sql`${internalLeads.nextFireAt} IS NOT NULL AND ${internalLeads.nextFireAt} <= ${now}`
+      ))
+      .orderBy(asc(internalLeads.nextFireAt));
+  }
+
+  async setLeadSending(id: string, isSending: boolean): Promise<void> {
+    await db.update(internalLeads).set({ isSending }).where(eq(internalLeads.id, id));
+  }
+
+  // Internal Lead Message Log operations
+  async getMessageLogsByLeadId(leadId: string): Promise<InternalLeadMessageLog[]> {
+    return await db.select().from(internalLeadMessageLog).where(eq(internalLeadMessageLog.leadId, leadId)).orderBy(desc(internalLeadMessageLog.createdAt));
+  }
+
+  async createMessageLog(log: InsertInternalLeadMessageLog): Promise<InternalLeadMessageLog> {
+    const [newLog] = await db.insert(internalLeadMessageLog).values(log).returning();
+    return newLog;
+  }
+
+  async updateMessageLogStatus(id: string, status: string, webhookStatusCode?: number, webhookResponse?: string, errorMessage?: string): Promise<void> {
+    await db.update(internalLeadMessageLog).set({ 
+      status, 
+      webhookStatusCode, 
+      webhookResponse, 
+      errorMessage 
+    }).where(eq(internalLeadMessageLog.id, id));
+  }
+
+  // Internal SMS Template operations
+  async getAllSmsTemplates(): Promise<InternalSmsTemplate[]> {
+    return await db.select().from(internalSmsTemplates).orderBy(asc(internalSmsTemplates.stage));
+  }
+
+  async getSmsTemplateByStage(stage: string): Promise<InternalSmsTemplate | undefined> {
+    const [template] = await db.select().from(internalSmsTemplates).where(eq(internalSmsTemplates.stage, stage));
+    return template || undefined;
+  }
+
+  async updateSmsTemplate(stage: string, template: string, isActive?: boolean): Promise<InternalSmsTemplate> {
+    const updates: { template: string; updatedAt: Date; isActive?: boolean } = { template, updatedAt: new Date() };
+    if (isActive !== undefined) {
+      updates.isActive = isActive;
+    }
+    const existing = await this.getSmsTemplateByStage(stage);
+    if (existing) {
+      const [updated] = await db.update(internalSmsTemplates).set(updates).where(eq(internalSmsTemplates.stage, stage)).returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(internalSmsTemplates).values({ stage, template, isActive: isActive ?? true }).returning();
+      return created;
+    }
+  }
+
+  // Internal Pipeline Settings operations
+  async getAllPipelineSettings(): Promise<InternalPipelineSetting[]> {
+    return await db.select().from(internalPipelineSettings);
+  }
+
+  async getPipelineSetting(key: string): Promise<string | null> {
+    const [setting] = await db.select().from(internalPipelineSettings).where(eq(internalPipelineSettings.key, key));
+    return setting?.value ?? null;
+  }
+
+  async setPipelineSetting(key: string, value: string, description?: string): Promise<void> {
+    const existing = await this.getPipelineSetting(key);
+    if (existing !== null) {
+      await db.update(internalPipelineSettings).set({ value, updatedAt: new Date(), ...(description && { description }) }).where(eq(internalPipelineSettings.key, key));
+    } else {
+      await db.insert(internalPipelineSettings).values({ key, value, description });
+    }
   }
 }
 

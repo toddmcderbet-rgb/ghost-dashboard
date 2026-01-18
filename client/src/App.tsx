@@ -21,6 +21,7 @@ import FormBuilder from "@/pages/form-builder";
 import PublicLanding from "@/pages/public-landing";
 import InternalLandingPublic from "@/pages/internal-landing-public";
 import LandingPageEditor from "@/pages/landing-page-editor";
+import InternalPipeline from "@/pages/internal-pipeline";
 import { Loader2 } from "lucide-react";
 
 function useIsPublicDomain() {
@@ -110,6 +111,9 @@ function AdminRouter() {
       </Route>
       <Route path="/dashboard/proposals">
         {() => <ProtectedRoute component={ProposalsAdmin} />}
+      </Route>
+      <Route path="/dashboard/internal-pipeline">
+        {() => <ProtectedRoute component={InternalPipeline} />}
       </Route>
       
       {/* Gamify Public Route (no auth) */}
