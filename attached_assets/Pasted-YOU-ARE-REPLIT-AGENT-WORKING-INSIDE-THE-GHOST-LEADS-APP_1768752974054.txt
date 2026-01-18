@@ -1,0 +1,215 @@
+YOU ARE REPLIT AGENT WORKING INSIDE THE GHOST LEADS APP (PPL COMMAND CENTER). BUILD A NEW FEATURE THAT IS STRICTLY ISOLATED TO “INTERNAL LEADS” ONLY. DO NOT MODIFY OR BREAK ANY OTHER PART OF THE APP (EXTERNAL/CLIENT LEADS, LANDING PAGE BUILDER, OTHER PIPELINES, EXISTING WEBHOOKS, ETC). THIS FEATURE ONLY APPLIES TO INTERNAL LANDING PAGES USED TO COLLECT BUSINESS OWNERS INTERESTED IN BUYING LEADS FROM US.
+
+GOAL:
+When someone submits their info on an INTERNAL landing page, automatically create an Internal Lead record that appears in the “Internal Leads” section as a DRAG-AND-DROP KANBAN CARD (like a CRM pipeline). Ghost Leads will own all timers + stage transitions. Zapier will be a “dumb sender” only: Ghost Leads sends a webhook containing ONLY THE FINAL TEXT BODY that should be sent; Zapier simply takes that body and sends it via Twilio. No delays, branches, or logic inside Zapier.
+
+------------------------------------------
+1) INTERNAL LEADS PIPELINE (KANBAN)
+------------------------------------------
+In the Ghost Leads app, under “Internal Leads” add a pipeline/kanban view with columns (stages) and draggable lead cards.
+
+SEQUENCE STAGES (automation ON with timers):
+1. OPT_IN
+2. FOLLOW_UP_1
+3. FOLLOW_UP_2
+4. FOLLOW_UP_3
+5. FOLLOW_UP_4
+6. FOLLOW_UP_5
+7. FINAL_FOLLOW_UP
+8. COLD_LEAD (automation OFF)
+
+PAUSE/CONTROL STAGES (automation OFF, timers paused):
+- MANUAL_FOLLOW_UP
+- PRIORITY_LEAD
+- CLOSED
+
+REQUIREMENTS:
+- Cards can be dragged between any columns.
+- Dragging into a SEQUENCE STAGE starts that stage’s standardized countdown timer from NOW.
+- Dragging into MANUAL_FOLLOW_UP / PRIORITY_LEAD / CLOSED pauses the timer (no sends).
+- Dragging back into any SEQUENCE STAGE restarts that stage’s timer from NOW and continues forward from there.
+- No automatic behavior based on replies/calls; ALL CONTROL IS MANUAL via dragging cards.
+
+------------------------------------------
+2) STANDARDIZED TIMER DURATIONS + TRANSITIONS
+------------------------------------------
+Ghost Leads must own the timing engine and stage transitions. Use a server-side scheduler/cron/job that runs every 30–60 seconds to check due timers.
+
+Define standardized delays (from the moment a lead enters that stage):
+- OPT_IN: send immediately upon entering stage (no delay)
+- FOLLOW_UP_1: fire after 30 seconds
+- FOLLOW_UP_2: fire after 25 hours
+- FOLLOW_UP_3: fire after 47 hours
+- FOLLOW_UP_4: fire after 23 hours
+- FOLLOW_UP_5: fire after 24 hours
+- FINAL_FOLLOW_UP: fire after 30 days
+- COLD_LEAD: no automation, no sends
+
+Transition mapping (after a stage fires/sends successfully):
+OPT_IN -> FOLLOW_UP_1
+FOLLOW_UP_1 -> FOLLOW_UP_2
+FOLLOW_UP_2 -> FOLLOW_UP_3
+FOLLOW_UP_3 -> FOLLOW_UP_4
+FOLLOW_UP_4 -> FOLLOW_UP_5
+FOLLOW_UP_5 -> FINAL_FOLLOW_UP
+FINAL_FOLLOW_UP -> COLD_LEAD
+
+IMPORTANT:
+- When a stage fires, Ghost should:
+  1) send the Zapier webhook with the final message body (see section 4)
+  2) move the card to the next stage
+  3) compute the next stage’s next_fire_at timestamp
+- If the lead is dragged to a PAUSE stage at any time, it must:
+  - stop any countdowns immediately
+  - clear next_fire_at (or mark paused)
+- If the lead is dragged to a SEQUENCE stage, it must:
+  - set stage_entered_at = now
+  - compute next_fire_at = now + that stage duration (unless OPT_IN which fires instantly)
+  - set timer_status = running
+
+------------------------------------------
+3) INTERNAL LEAD CARD DATA + UI
+------------------------------------------
+When someone submits the INTERNAL landing page form, create an InternalLead with these fields:
+
+- lead_id (unique)
+- full_name
+- first_name
+- last_name
+- phone (E.164 formatted if possible)
+- revenue_range (e.g. “50-100k”)
+- service_type (landscaping service type / business type)
+- timezone (from IP or submitted)
+- source_page (internal landing page identifier/name)
+- created_at
+- stage (initially OPT_IN)
+- timer_status (running/paused)
+- stage_entered_at
+- next_fire_at
+- last_sent_at (optional)
+- last_sent_stage (optional)
+
+CARD DESIGN:
+- Must look clean like the example CRM cards.
+- Show at minimum: Name, Phone, Revenue Range, Service Type, Current Stage, and a visible countdown timer for next send (if running).
+- Timer should display a countdown (e.g. “24h 13m remaining”).
+- Clicking the timer should allow manually editing the next_fire_at (adjust time) BUT: standardized defaults should apply when stage is first entered. Manual edit is an override for that lead only.
+
+KANBAN COLUMN HEADERS:
+- Show stage name and count of cards.
+
+TABLE VIEW:
+- Keep existing Internal Leads list/table. Add ability to switch between Table and Pipeline view.
+
+------------------------------------------
+4) MESSAGE TEMPLATES + TOKEN REPLACEMENT (GHOST SIDE)
+------------------------------------------
+In Ghost Leads, add a simple “Internal Leads SMS Settings” UI (global settings, NOT per niche, NOT per landing page).
+For each sequence stage above, store a message template:
+
+- template_opt_in
+- template_follow_up_1
+- template_follow_up_2
+- template_follow_up_3
+- template_follow_up_4
+- template_follow_up_5
+- template_final_follow_up
+
+Templates must support tokens:
+- {{first_name}}
+- {{last_name}}
+- {{full_name}}
+- {{phone}}
+- {{revenue_range}}
+- {{service_type}}
+- {{timezone}}
+- {{source_page}}
+
+Add an “Insert Field” dropdown in the editor that inserts these tokens.
+When sending, Ghost must render tokens into a FINAL STRING message.
+
+CRITICAL: The Zapier webhook payload must include ONLY the final message text (word-for-word) that should be sent. Zapier should not need to do any token replacement.
+
+------------------------------------------
+5) ZAPIER WEBHOOK (DUMB SENDER CONTRACT)
+------------------------------------------
+On each send event, Ghost Leads makes a POST request to a configured Zapier Webhook URL.
+
+Payload requirements:
+- Keep it super simple. The payload should be:
+  - phone (to send to)
+  - body (the final message string ONLY)
+That’s it. No extra nested objects required.
+
+Example:
+{
+  "phone": "+14843838282",
+  "body": "Hey Mike it’s Gunther from Ghost Media 👋 Want to hop on a quick call…"
+}
+
+Zapier will be configured as:
+Webhook Catch Hook -> Twilio Send SMS
+Twilio body = {{body}}
+Twilio to = {{phone}}
+No other logic.
+
+Store the Zapier webhook URL in environment/config so it can be changed without code changes.
+
+Also add basic safety:
+- If webhook URL missing, log an error and do not crash the timer job.
+- Log every send attempt with status (success/fail) to a simple InternalLeadMessageLog table.
+
+------------------------------------------
+6) SYSTEM DESIGN NOTES (IMPORTANT)
+------------------------------------------
+- This feature must be isolated to INTERNAL leads only.
+- It should not affect client lead delivery, billing, GHL, external pipelines, or anything else.
+- Add a boolean/enum on landing pages: internal_lead_page = true. Only those submissions create InternalLead cards and enter this pipeline.
+- Ensure idempotency: if the same submission is received twice, do not create duplicates (use a unique submission id or phone+timestamp dedupe window).
+- Scheduler/cron must be reliable and not double-send:
+  - When a message fires, set last_sent_at and last_sent_stage immediately.
+  - Use a transactional lock or “sending” flag to prevent race conditions if the job runs concurrently.
+- Drag/drop changes should immediately update stage and timer fields server-side.
+
+------------------------------------------
+7) ACCEPTANCE TESTS
+------------------------------------------
+A) New internal landing page submission:
+- Creates InternalLead
+- Stage = OPT_IN
+- Immediately fires OPT_IN message webhook
+- Moves to FOLLOW_UP_1 and starts 30s countdown
+
+B) After 30s:
+- Fires FOLLOW_UP_1 message webhook
+- Moves to FOLLOW_UP_2 and starts 25h countdown
+
+C) Drag from FOLLOW_UP_2 -> MANUAL_FOLLOW_UP:
+- Timer pauses, next_fire_at cleared/ignored
+- No messages sent while paused
+
+D) Drag from MANUAL_FOLLOW_UP -> FOLLOW_UP_3:
+- Stage becomes FOLLOW_UP_3
+- Timer starts from now for 47h (because that’s FOLLOW_UP_3’s standard)
+- It continues forward after firing
+
+E) Timer edit:
+- Clicking timer lets me change next_fire_at
+- The lead fires based on the edited time
+
+F) Final Follow-up:
+- After 30 days in FINAL_FOLLOW_UP it fires message
+- Moves to COLD_LEAD with no further automation
+
+------------------------------------------
+8) DO THIS INCREMENTALLY, WITHOUT BREAKING EXISTING FEATURES
+------------------------------------------
+- First: build data model additions and internal lead creation on internal landing page submission
+- Second: build the pipeline UI with drag/drop
+- Third: build the timer engine + transitions
+- Fourth: build the templates/settings UI + token renderer
+- Fifth: connect webhook sender + message logs
+- Sixth: test end-to-end with short durations in dev, then switch to real durations
+
+DELIVERABLE:
+Implement the entire Internal Leads “pipeline + timers + webhook sends” feature in Ghost Leads, isolated from everything else, with clean UI and stable timer-driven stage transitions.

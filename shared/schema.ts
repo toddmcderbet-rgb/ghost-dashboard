@@ -486,3 +486,147 @@ export const landingPageWebhookAttemptsRelations = relations(landingPageWebhookA
 export const insertLandingPageWebhookAttemptSchema = createInsertSchema(landingPageWebhookAttempts).omit({ id: true, createdAt: true });
 export type InsertLandingPageWebhookAttempt = z.infer<typeof insertLandingPageWebhookAttemptSchema>;
 export type LandingPageWebhookAttempt = typeof landingPageWebhookAttempts.$inferSelect;
+
+// ============================================
+// INTERNAL LEADS PIPELINE MODULE (Isolated)
+// ============================================
+
+// Pipeline stages enum
+export const INTERNAL_LEAD_STAGES = {
+  OPT_IN: "OPT_IN",
+  FOLLOW_UP_1: "FOLLOW_UP_1",
+  FOLLOW_UP_2: "FOLLOW_UP_2",
+  FOLLOW_UP_3: "FOLLOW_UP_3",
+  FOLLOW_UP_4: "FOLLOW_UP_4",
+  FOLLOW_UP_5: "FOLLOW_UP_5",
+  FINAL_FOLLOW_UP: "FINAL_FOLLOW_UP",
+  COLD_LEAD: "COLD_LEAD",
+  MANUAL_FOLLOW_UP: "MANUAL_FOLLOW_UP",
+  PRIORITY_LEAD: "PRIORITY_LEAD",
+  CLOSED: "CLOSED",
+} as const;
+
+export type InternalLeadStage = typeof INTERNAL_LEAD_STAGES[keyof typeof INTERNAL_LEAD_STAGES];
+
+// Sequence stages (automation ON with timers)
+export const SEQUENCE_STAGES: InternalLeadStage[] = [
+  "OPT_IN", "FOLLOW_UP_1", "FOLLOW_UP_2", "FOLLOW_UP_3", 
+  "FOLLOW_UP_4", "FOLLOW_UP_5", "FINAL_FOLLOW_UP", "COLD_LEAD"
+];
+
+// Pause/control stages (automation OFF, timers paused)
+export const PAUSE_STAGES: InternalLeadStage[] = [
+  "MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"
+];
+
+// Stage timer durations in milliseconds (from the moment a lead enters that stage)
+export const STAGE_DURATIONS: Record<string, number> = {
+  OPT_IN: 0, // send immediately
+  FOLLOW_UP_1: 30 * 1000, // 30 seconds
+  FOLLOW_UP_2: 25 * 60 * 60 * 1000, // 25 hours
+  FOLLOW_UP_3: 47 * 60 * 60 * 1000, // 47 hours
+  FOLLOW_UP_4: 23 * 60 * 60 * 1000, // 23 hours
+  FOLLOW_UP_5: 24 * 60 * 60 * 1000, // 24 hours
+  FINAL_FOLLOW_UP: 30 * 24 * 60 * 60 * 1000, // 30 days
+  COLD_LEAD: -1, // no automation
+};
+
+// Stage transition mapping (after a stage fires/sends successfully)
+export const STAGE_TRANSITIONS: Record<string, string | null> = {
+  OPT_IN: "FOLLOW_UP_1",
+  FOLLOW_UP_1: "FOLLOW_UP_2",
+  FOLLOW_UP_2: "FOLLOW_UP_3",
+  FOLLOW_UP_3: "FOLLOW_UP_4",
+  FOLLOW_UP_4: "FOLLOW_UP_5",
+  FOLLOW_UP_5: "FINAL_FOLLOW_UP",
+  FINAL_FOLLOW_UP: "COLD_LEAD",
+  COLD_LEAD: null,
+};
+
+// Internal Leads table (Pipeline cards)
+export const internalLeads = pgTable("internal_leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  fullName: text("full_name").notNull(),
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  phone: text("phone").notNull(),
+  revenueRange: text("revenue_range"),
+  serviceType: text("service_type"),
+  timezone: text("timezone"),
+  sourcePage: text("source_page"),
+  submissionId: varchar("submission_id").references(() => internalLandingSubmissions.id, { onDelete: "set null" }),
+  stage: varchar("stage", { length: 30 }).notNull().default("OPT_IN"),
+  timerStatus: varchar("timer_status", { length: 20 }).notNull().default("running"), // running | paused
+  stageEnteredAt: timestamp("stage_entered_at").notNull().defaultNow(),
+  nextFireAt: timestamp("next_fire_at"),
+  lastSentAt: timestamp("last_sent_at"),
+  lastSentStage: varchar("last_sent_stage", { length: 30 }),
+  isSending: boolean("is_sending").notNull().default(false), // Lock flag to prevent double-send
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const internalLeadsRelations = relations(internalLeads, ({ one, many }) => ({
+  submission: one(internalLandingSubmissions, {
+    fields: [internalLeads.submissionId],
+    references: [internalLandingSubmissions.id],
+  }),
+  messageLogs: many(internalLeadMessageLog),
+}));
+
+export const insertInternalLeadSchema = createInsertSchema(internalLeads).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInternalLead = z.infer<typeof insertInternalLeadSchema>;
+export type InternalLead = typeof internalLeads.$inferSelect;
+
+// Internal Lead Message Log table
+export const internalLeadMessageLog = pgTable("internal_lead_message_log", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leadId: varchar("lead_id").notNull().references(() => internalLeads.id, { onDelete: "cascade" }),
+  stage: varchar("stage", { length: 30 }).notNull(),
+  messageBody: text("message_body").notNull(),
+  phone: text("phone").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("pending"), // pending | sent | failed
+  webhookStatusCode: integer("webhook_status_code"),
+  webhookResponse: text("webhook_response"),
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const internalLeadMessageLogRelations = relations(internalLeadMessageLog, ({ one }) => ({
+  lead: one(internalLeads, {
+    fields: [internalLeadMessageLog.leadId],
+    references: [internalLeads.id],
+  }),
+}));
+
+export const insertInternalLeadMessageLogSchema = createInsertSchema(internalLeadMessageLog).omit({ id: true, createdAt: true });
+export type InsertInternalLeadMessageLog = z.infer<typeof insertInternalLeadMessageLogSchema>;
+export type InternalLeadMessageLog = typeof internalLeadMessageLog.$inferSelect;
+
+// Internal SMS Templates table
+export const internalSmsTemplates = pgTable("internal_sms_templates", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  stage: varchar("stage", { length: 30 }).notNull().unique(),
+  template: text("template").notNull().default(""),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertInternalSmsTemplateSchema = createInsertSchema(internalSmsTemplates).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInternalSmsTemplate = z.infer<typeof insertInternalSmsTemplateSchema>;
+export type InternalSmsTemplate = typeof internalSmsTemplates.$inferSelect;
+
+// Internal Pipeline Settings table (global settings)
+export const internalPipelineSettings = pgTable("internal_pipeline_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  key: varchar("key", { length: 100 }).notNull().unique(),
+  value: text("value").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertInternalPipelineSettingSchema = createInsertSchema(internalPipelineSettings).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertInternalPipelineSetting = z.infer<typeof insertInternalPipelineSettingSchema>;
+export type InternalPipelineSetting = typeof internalPipelineSettings.$inferSelect;
