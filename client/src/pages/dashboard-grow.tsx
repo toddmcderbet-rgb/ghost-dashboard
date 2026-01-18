@@ -712,6 +712,12 @@ export default function DashboardGrow() {
                   <div className="flex items-center justify-center py-10">
                     <Loader2 className="w-6 h-6 animate-spin text-primary" />
                   </div>
+                ) : templates.length === 0 ? (
+                  <div className="text-center py-10 text-muted-foreground">
+                    <MessageSquare className="w-10 h-10 mx-auto mb-3 opacity-50" />
+                    <p>No templates found.</p>
+                    <p className="text-sm mt-1">Templates will be created automatically on next server restart.</p>
+                  </div>
                 ) : (
                   templates.map(template => {
                     const config = STAGE_CONFIG[template.stage];

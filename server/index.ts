@@ -259,6 +259,48 @@ async function seedDefaultLandingPage() {
   }
 }
 
+async function seedInternalPipelineDefaults() {
+  try {
+    const { storage } = await import("./storage");
+    
+    // Check if templates already exist
+    const existingTemplates = await storage.getAllSmsTemplates();
+    if (existingTemplates.length === 0) {
+      log("Seeding default SMS templates...");
+      const defaultTemplates = [
+        { stage: "OPT_IN", template: "Hey {{first_name}} it's Gunther from Ghost Media 👋 Saw you're interested in leads for your {{service_type}} business. When's a good time for a quick call?" },
+        { stage: "FOLLOW_UP_1", template: "Hey {{first_name}}, just following up! Ready to chat about getting you exclusive leads?" },
+        { stage: "FOLLOW_UP_2", template: "Hi {{first_name}}, I know you're busy running your {{service_type}} business. Just wanted to check if you had a few minutes to discuss lead generation." },
+        { stage: "FOLLOW_UP_3", template: "Hey {{first_name}}, still interested in growing your {{service_type}} business with exclusive leads? Let me know!" },
+        { stage: "FOLLOW_UP_4", template: "Hi {{first_name}}, I don't want to bug you but wanted to make sure you saw my messages about lead generation for {{service_type}}. Any interest?" },
+        { stage: "FOLLOW_UP_5", template: "Last check-in {{first_name}}! If you're interested in leads for your {{service_type}} business, just reply here. If not, no worries!" },
+        { stage: "FINAL_FOLLOW_UP", template: "Hey {{first_name}}, it's been a while! Just wanted to reach out one more time about leads for your {{service_type}} business. Still interested?" },
+      ];
+      
+      for (const tmpl of defaultTemplates) {
+        await storage.updateSmsTemplate(tmpl.stage, tmpl.template, true);
+      }
+      log("Default SMS templates seeded successfully");
+    } else {
+      log("SMS templates already exist, skipping seed");
+    }
+    
+    // Check if settings already exist
+    const existingWebhook = await storage.getPipelineSetting("zapier_webhook_url");
+    if (!existingWebhook) {
+      log("Seeding default pipeline settings...");
+      await storage.setPipelineSetting("zapier_webhook_url", "", "Zapier webhook URL for sending SMS messages");
+      await storage.setPipelineSetting("sender_name", "Gunther", "Name to use in SMS messages");
+      await storage.setPipelineSetting("company_name", "Ghost Media", "Company name to use in SMS messages");
+      log("Default pipeline settings seeded successfully");
+    } else {
+      log("Pipeline settings already exist, skipping seed");
+    }
+  } catch (error) {
+    console.error("Error seeding internal pipeline defaults:", error);
+  }
+}
+
 app.use((req, res, next) => {
   const start = Date.now();
   const path = req.path;
@@ -290,6 +332,9 @@ app.use((req, res, next) => {
 
   // Seed default /takeoff landing page if it doesn't exist
   await seedDefaultLandingPage();
+
+  // Seed internal pipeline defaults (SMS templates and settings) if they don't exist
+  await seedInternalPipelineDefaults();
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
