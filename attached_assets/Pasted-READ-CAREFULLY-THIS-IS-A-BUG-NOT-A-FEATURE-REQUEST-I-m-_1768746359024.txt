@@ -1,0 +1,158 @@
+READ CAREFULLY — THIS IS A BUG, NOT A FEATURE REQUEST
+
+I’m going to describe a long-standing production bug we have been debugging for a while. Please do not refactor, redesign, or touch unrelated systems.
+
+🚨 CRITICAL CONTEXT (DO NOT IGNORE)
+
+The VSL video works PERFECTLY in PREVIEW
+
+The VSL video FAILS in the PUBLISHED / LIVE application
+
+This discrepancy is the entire problem
+
+If your solution does not explicitly explain why Preview works and Published fails, it is incorrect.
+
+📍 WHERE THE ISSUE LIVES
+
+Path:
+Create & Build → Internal Landing Pages → Individual Landing Page → VSL Video
+
+✅ WHAT WORKS (PREVIEW)
+
+I can drag & drop / upload a video
+
+The video:
+
+Uploads successfully
+
+Populates immediately
+
+Plays correctly
+
+Has no media errors
+
+This is visible in the internal editor preview (see attached image)
+
+❌ WHAT FAILS (PUBLISHED / LIVE)
+
+The same landing page, when published, shows:
+
+Error 4 (MEDIA_ERR_SRC_NOT_SUPPORTED): MEDIA_ELEMENT_ERROR: Format error
+
+
+Direct access to the video URL returns HTTP 500
+
+This happens:
+
+On the public landing page
+
+AND in the admin editor once the page is published
+
+🎯 THE GOAL (VERY SPECIFIC)
+
+I want to be able to:
+
+Drag
+
+Drop
+
+Upload
+
+Publish
+
+And have the VSL video play with zero media errors
+
+Exactly as it already does in Preview.
+
+🚫 NON-NEGOTIABLE CONSTRAINTS
+
+Do NOT change:
+
+Other features
+
+UI styling
+
+Upload flow UX
+
+Qualification logic
+
+Webhooks
+
+Business logic
+
+Do NOT refactor unrelated code
+
+Fix ONLY the VSL upload + playback issue for Internal Landing Pages
+
+Changes must be:
+
+Minimal
+
+Isolated
+
+Backwards-compatible
+
+🧠 WHAT YOU MUST DO
+
+Identify the exact root cause of why:
+
+Preview works
+
+Published fails
+
+This will almost certainly involve:
+
+/objects/* download/streaming
+
+Domain routing / middleware
+
+Object path normalization
+
+Range requests or Content-Type handling
+
+Prove the issue with:
+
+Logs
+
+Headers
+
+Stack trace
+
+Or failing response data
+
+✅ DEFINITION OF DONE
+
+The same uploaded video:
+
+Plays in Preview
+
+Plays in Published
+
+/objects/uploads/<id> returns:
+
+200 or 206
+
+Content-Type: video/mp4
+
+Accept-Ranges: bytes
+
+No “format error”
+
+No server 500s
+
+No regressions elsewhere
+
+📦 DELIVERABLES
+
+Root cause explanation (clear + concrete)
+
+Exact fix
+
+Files touched (keep it minimal)
+
+Quick verification steps
+
+⚠️ IMPORTANT
+
+This issue has already burned significant time and credits.
+Please stay tightly scoped and do not re-implement anything that already works in Preview.
