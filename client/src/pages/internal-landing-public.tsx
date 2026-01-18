@@ -242,9 +242,14 @@ export default function InternalLandingPublic() {
     }
   };
   
-  // Get video source URL (prioritize uploaded file over URL)
+  // Default VSL video - known-good H.264 MP4 that works in all browsers
+  const DEFAULT_VSL_VIDEO = "/attached_assets/Ver_2_-_Idea_2_-_Hook_1_-_AI-esv2-70p-bg-100p_(2)_1768483776940.mp4";
+  
+  // Get video source URL (prioritize uploaded file over URL, fallback to default)
   const getVideoSrc = () => {
+    // Don't show default if page data is missing (404/error case)
     if (!pageData) return null;
+    
     if (pageData.heroVideoFilePath) {
       const path = pageData.heroVideoFilePath;
       // Handle attached_assets paths (served directly with correct MIME type)
@@ -255,7 +260,15 @@ export default function InternalLandingPublic() {
       const normalizedPath = path.replace(/^\/objects\//, "");
       return `/objects/${normalizedPath}?type=video/mp4`;
     }
-    return pageData.heroVideoUrl || null;
+    
+    // Use heroVideoUrl if explicitly set
+    if (pageData.heroVideoUrl) {
+      return pageData.heroVideoUrl;
+    }
+    
+    // Fallback to default VSL when no video is configured
+    // This ensures all internal landing pages have a working video
+    return DEFAULT_VSL_VIDEO;
   };
   
   const videoSrc = pageData ? getVideoSrc() : null;
