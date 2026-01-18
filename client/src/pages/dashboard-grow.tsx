@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { 
   Table, 
@@ -10,23 +11,453 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Filter, RefreshCw, Phone, User, CheckCircle2, XCircle, Globe } from "lucide-react";
-import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { 
+  Search, 
+  Filter, 
+  RefreshCw, 
+  Phone, 
+  User, 
+  CheckCircle2, 
+  XCircle, 
+  Globe, 
+  Clock, 
+  Pause, 
+  Trash2, 
+  MessageSquare, 
+  ChevronRight, 
+  MapPin, 
+  Loader2, 
+  Plus, 
+  AlertCircle,
+  LayoutGrid,
+  List
+} from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllInternalLandingSubmissions } from "@/lib/api";
-import { format, parseISO } from "date-fns";
+import { format, formatDistanceToNow } from "date-fns";
+import { useToast } from "@/hooks/use-toast";
+
+type InternalLead = {
+  id: string;
+  fullName: string;
+  firstName: string | null;
+  lastName: string | null;
+  phone: string;
+  revenueRange: string | null;
+  serviceType: string | null;
+  timezone: string | null;
+  sourcePage: string | null;
+  submissionId: string | null;
+  stage: string;
+  timerStatus: string;
+  stageEnteredAt: string;
+  nextFireAt: string | null;
+  lastSentAt: string | null;
+  lastSentStage: string | null;
+  isSending: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type MessageLog = {
+  id: string;
+  leadId: string;
+  stage: string;
+  messageBody: string;
+  phone: string;
+  status: string;
+  webhookStatusCode: number | null;
+  webhookResponse: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+};
+
+type SmsTemplate = {
+  id: string;
+  stage: string;
+  template: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type PipelineSetting = {
+  id: string;
+  key: string;
+  value: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+const STAGE_CONFIG: Record<string, { label: string; color: string; description: string; isSequence: boolean }> = {
+  OPT_IN: { label: "Opt In", color: "bg-blue-500", description: "Just submitted", isSequence: true },
+  FOLLOW_UP_1: { label: "Follow Up 1", color: "bg-purple-500", description: "30s after opt-in", isSequence: true },
+  FOLLOW_UP_2: { label: "Follow Up 2", color: "bg-purple-400", description: "+25 hours", isSequence: true },
+  FOLLOW_UP_3: { label: "Follow Up 3", color: "bg-purple-300", description: "+47 hours", isSequence: true },
+  FOLLOW_UP_4: { label: "Follow Up 4", color: "bg-orange-400", description: "+23 hours", isSequence: true },
+  FOLLOW_UP_5: { label: "Follow Up 5", color: "bg-orange-500", description: "+24 hours", isSequence: true },
+  FINAL_FOLLOW_UP: { label: "Final Follow Up", color: "bg-red-400", description: "+30 days", isSequence: true },
+  COLD_LEAD: { label: "Cold Lead", color: "bg-gray-500", description: "Sequence complete", isSequence: true },
+  MANUAL_FOLLOW_UP: { label: "Manual Follow Up", color: "bg-yellow-500", description: "Paused - manual action", isSequence: false },
+  PRIORITY_LEAD: { label: "Priority Lead", color: "bg-green-500", description: "Paused - high priority", isSequence: false },
+  CLOSED: { label: "Closed", color: "bg-neutral-600", description: "Deal closed", isSequence: false },
+};
+
+const SEQUENCE_STAGES = ["OPT_IN", "FOLLOW_UP_1", "FOLLOW_UP_2", "FOLLOW_UP_3", "FOLLOW_UP_4", "FOLLOW_UP_5", "FINAL_FOLLOW_UP", "COLD_LEAD"];
+const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"];
+
+function LeadCard({ 
+  lead, 
+  onMoveStage, 
+  onDelete, 
+  onViewMessages 
+}: { 
+  lead: InternalLead; 
+  onMoveStage: (leadId: string, stage: string) => void;
+  onDelete: (leadId: string) => void;
+  onViewMessages: (lead: InternalLead) => void;
+}) {
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const stageConfig = STAGE_CONFIG[lead.stage] || { label: lead.stage, color: "bg-gray-500" };
+
+  const timeUntilFire = lead.nextFireAt ? new Date(lead.nextFireAt).getTime() - Date.now() : null;
+  const isOverdue = timeUntilFire !== null && timeUntilFire < 0;
+
+  return (
+    <Card 
+      className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-pointer"
+      data-testid={`lead-card-${lead.id}`}
+    >
+      <CardContent className="p-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 mb-1">
+              <User className="w-3 h-3 text-neutral-400" />
+              <span className="font-medium text-sm text-white truncate">{lead.fullName}</span>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-neutral-400 mb-1">
+              <Phone className="w-3 h-3" />
+              <span className="font-mono">{lead.phone}</span>
+            </div>
+            {lead.serviceType && (
+              <div className="flex items-center gap-2 text-xs text-neutral-400">
+                <MapPin className="w-3 h-3" />
+                <span className="truncate">{lead.serviceType}</span>
+              </div>
+            )}
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            {lead.timerStatus === "running" && lead.nextFireAt && (
+              <Badge variant="outline" className={`text-[10px] ${isOverdue ? "border-red-500 text-red-400" : "border-blue-500 text-blue-400"}`}>
+                <Clock className="w-2 h-2 mr-1" />
+                {isOverdue ? "Overdue" : formatDistanceToNow(new Date(lead.nextFireAt), { addSuffix: true })}
+              </Badge>
+            )}
+            {lead.timerStatus === "paused" && (
+              <Badge variant="outline" className="text-[10px] border-yellow-500 text-yellow-400">
+                <Pause className="w-2 h-2 mr-1" />
+                Paused
+              </Badge>
+            )}
+            {lead.isSending && (
+              <Badge variant="outline" className="text-[10px] border-green-500 text-green-400">
+                <Loader2 className="w-2 h-2 mr-1 animate-spin" />
+                Sending
+              </Badge>
+            )}
+          </div>
+        </div>
+        
+        <div className="flex items-center justify-between mt-3 pt-2 border-t border-neutral-700">
+          <div className="flex gap-1">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-6 px-2 text-xs"
+              onClick={() => onViewMessages(lead)}
+              data-testid={`view-messages-${lead.id}`}
+            >
+              <MessageSquare className="w-3 h-3 mr-1" />
+              Logs
+            </Button>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="h-6 px-2 text-xs text-red-400 hover:text-red-300"
+              onClick={() => onDelete(lead.id)}
+              data-testid={`delete-lead-${lead.id}`}
+            >
+              <Trash2 className="w-3 h-3" />
+            </Button>
+          </div>
+          <div className="relative">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="h-6 px-2 text-xs"
+              onClick={() => setShowMoveMenu(!showMoveMenu)}
+              data-testid={`move-lead-${lead.id}`}
+            >
+              Move <ChevronRight className="w-3 h-3 ml-1" />
+            </Button>
+            {showMoveMenu && (
+              <div className="absolute right-0 top-full mt-1 z-50 bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]">
+                {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
+                  stage !== lead.stage && (
+                    <button
+                      key={stage}
+                      className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2"
+                      onClick={() => {
+                        onMoveStage(lead.id, stage);
+                        setShowMoveMenu(false);
+                      }}
+                      data-testid={`move-to-${stage}-${lead.id}`}
+                    >
+                      <span className={`w-2 h-2 rounded-full ${config.color}`} />
+                      {config.label}
+                    </button>
+                  )
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function StageColumn({ 
+  stage, 
+  leads, 
+  onMoveStage,
+  onDelete,
+  onViewMessages
+}: { 
+  stage: string; 
+  leads: InternalLead[];
+  onMoveStage: (leadId: string, stage: string) => void;
+  onDelete: (leadId: string) => void;
+  onViewMessages: (lead: InternalLead) => void;
+}) {
+  const config = STAGE_CONFIG[stage] || { label: stage, color: "bg-gray-500", description: "", isSequence: true };
+  const stageLeads = leads.filter(l => l.stage === stage);
+
+  return (
+    <div 
+      className="flex-shrink-0 w-[280px] bg-neutral-900 rounded-lg border border-neutral-800"
+      data-testid={`stage-column-${stage}`}
+    >
+      <div className="p-3 border-b border-neutral-800">
+        <div className="flex items-center gap-2 mb-1">
+          <span className={`w-3 h-3 rounded-full ${config.color}`} />
+          <h3 className="font-semibold text-sm text-white">{config.label}</h3>
+          <Badge variant="secondary" className="text-[10px] h-4 px-1">
+            {stageLeads.length}
+          </Badge>
+        </div>
+        <p className="text-[10px] text-neutral-500">{config.description}</p>
+      </div>
+      <ScrollArea className="h-[calc(100vh-420px)]">
+        <div className="p-2">
+          {stageLeads.map(lead => (
+            <LeadCard 
+              key={lead.id} 
+              lead={lead} 
+              onMoveStage={onMoveStage}
+              onDelete={onDelete}
+              onViewMessages={onViewMessages}
+            />
+          ))}
+          {stageLeads.length === 0 && (
+            <div className="text-center py-8 text-neutral-600 text-xs">
+              No leads
+            </div>
+          )}
+        </div>
+      </ScrollArea>
+    </div>
+  );
+}
 
 export default function DashboardGrow() {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [qualifiedFilter, setQualifiedFilter] = useState("all");
+  const [viewMode, setViewMode] = useState<"pipeline" | "list">("pipeline");
+  const [pipelineTab, setPipelineTab] = useState("pipeline");
+  const [selectedLead, setSelectedLead] = useState<InternalLead | null>(null);
+  const [showMessagesDialog, setShowMessagesDialog] = useState(false);
+  const [showAddLeadDialog, setShowAddLeadDialog] = useState(false);
+  const [newLeadData, setNewLeadData] = useState({ fullName: "", phone: "", serviceType: "" });
 
-  const { data: submissions = [], isLoading } = useQuery({
+  const { data: submissions = [], isLoading: submissionsLoading } = useQuery({
     queryKey: ["internalLandingSubmissions"],
     queryFn: getAllInternalLandingSubmissions,
   });
+
+  const { data: pipelineLeads = [], isLoading: pipelineLoading, refetch: refetchPipelineLeads } = useQuery<InternalLead[]>({
+    queryKey: ["internal-pipeline-leads"],
+    queryFn: async () => {
+      const response = await fetch("/api/internal-pipeline/leads");
+      if (!response.ok) throw new Error("Failed to fetch leads");
+      return response.json();
+    },
+    refetchInterval: 5000,
+  });
+
+  const { data: templates = [], isLoading: templatesLoading } = useQuery<SmsTemplate[]>({
+    queryKey: ["internal-pipeline-templates"],
+    queryFn: async () => {
+      const response = await fetch("/api/internal-pipeline/templates");
+      if (!response.ok) throw new Error("Failed to fetch templates");
+      return response.json();
+    },
+  });
+
+  const { data: settings = [] } = useQuery<PipelineSetting[]>({
+    queryKey: ["internal-pipeline-settings"],
+    queryFn: async () => {
+      const response = await fetch("/api/internal-pipeline/settings");
+      if (!response.ok) throw new Error("Failed to fetch settings");
+      return response.json();
+    },
+  });
+
+  const { data: messageLogs = [] } = useQuery<MessageLog[]>({
+    queryKey: ["internal-pipeline-messages", selectedLead?.id],
+    queryFn: async () => {
+      if (!selectedLead) return [];
+      const response = await fetch(`/api/internal-pipeline/leads/${selectedLead.id}/messages`);
+      if (!response.ok) throw new Error("Failed to fetch messages");
+      return response.json();
+    },
+    enabled: !!selectedLead && showMessagesDialog,
+  });
+
+  const moveStageMutation = useMutation({
+    mutationFn: async ({ leadId, stage }: { leadId: string; stage: string }) => {
+      const response = await fetch(`/api/internal-pipeline/leads/${leadId}/stage`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage }),
+      });
+      if (!response.ok) throw new Error("Failed to update stage");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-leads"] });
+      toast({ title: "Lead moved successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to move lead", variant: "destructive" });
+    },
+  });
+
+  const deleteLeadMutation = useMutation({
+    mutationFn: async (leadId: string) => {
+      const response = await fetch(`/api/internal-pipeline/leads/${leadId}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) throw new Error("Failed to delete lead");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-leads"] });
+      toast({ title: "Lead deleted" });
+    },
+    onError: () => {
+      toast({ title: "Failed to delete lead", variant: "destructive" });
+    },
+  });
+
+  const createLeadMutation = useMutation({
+    mutationFn: async (data: { fullName: string; phone: string; serviceType?: string }) => {
+      const response = await fetch("/api/internal-pipeline/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "Failed to create lead");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-leads"] });
+      toast({ title: "Lead created successfully" });
+      setShowAddLeadDialog(false);
+      setNewLeadData({ fullName: "", phone: "", serviceType: "" });
+    },
+    onError: (error: Error) => {
+      toast({ title: error.message, variant: "destructive" });
+    },
+  });
+
+  const updateTemplateMutation = useMutation({
+    mutationFn: async ({ stage, template, isActive }: { stage: string; template: string; isActive?: boolean }) => {
+      const response = await fetch(`/api/internal-pipeline/templates/${stage}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ template, isActive }),
+      });
+      if (!response.ok) throw new Error("Failed to update template");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-templates"] });
+      toast({ title: "Template updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update template", variant: "destructive" });
+    },
+  });
+
+  const updateSettingMutation = useMutation({
+    mutationFn: async ({ key, value }: { key: string; value: string }) => {
+      const response = await fetch(`/api/internal-pipeline/settings/${key}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      });
+      if (!response.ok) throw new Error("Failed to update setting");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-settings"] });
+      toast({ title: "Setting updated" });
+    },
+    onError: () => {
+      toast({ title: "Failed to update setting", variant: "destructive" });
+    },
+  });
+
+  const handleMoveStage = (leadId: string, stage: string) => {
+    moveStageMutation.mutate({ leadId, stage });
+  };
+
+  const handleDelete = (leadId: string) => {
+    if (confirm("Are you sure you want to delete this lead?")) {
+      deleteLeadMutation.mutate(leadId);
+    }
+  };
+
+  const handleViewMessages = (lead: InternalLead) => {
+    setSelectedLead(lead);
+    setShowMessagesDialog(true);
+  };
+
+  const webhookUrl = settings.find(s => s.key === "zapier_webhook_url")?.value || "";
 
   const filteredSubmissions = submissions.filter((sub: any) => {
     const matchesSearch = 
@@ -49,9 +480,30 @@ export default function DashboardGrow() {
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">Internal Leads</h2>
-          <p className="text-muted-foreground mt-1">Leads from internal landing page campaigns.</p>
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">Internal Leads</h2>
+            <p className="text-muted-foreground mt-1">CRM pipeline for internal lead campaigns with automated SMS follow-ups.</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => refetchPipelineLeads()}
+              data-testid="refresh-pipeline-button"
+            >
+              <RefreshCw className="w-4 h-4 mr-2" />
+              Refresh
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => setShowAddLeadDialog(true)}
+              data-testid="add-lead-button"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Lead
+            </Button>
+          </div>
         </div>
 
         <div className="grid grid-cols-3 gap-4">
@@ -90,120 +542,404 @@ export default function DashboardGrow() {
           </Card>
         </div>
 
-        <div className="bg-card border border-border rounded-lg shadow-sm flex flex-col h-[calc(100vh-350px)]">
-          <div className="p-4 border-b border-border flex flex-col md:flex-row gap-4 justify-between items-center">
-            <div className="flex items-center gap-2 w-full md:w-auto">
-              <div className="relative w-full md:w-64">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input 
-                  placeholder="Search leads..." 
-                  className="pl-8" 
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  data-testid="input-search-internal-leads"
-                />
-              </div>
-              <Select value={qualifiedFilter} onValueChange={setQualifiedFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <Filter className="w-4 h-4 mr-2" />
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Leads</SelectItem>
-                  <SelectItem value="qualified">Qualified Only</SelectItem>
-                  <SelectItem value="disqualified">Disqualified Only</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="gap-2"
-              onClick={() => queryClient.invalidateQueries({ queryKey: ["internalLandingSubmissions"] })}
-            >
-              <RefreshCw className="w-4 h-4" /> Refresh
-            </Button>
-          </div>
+        <div className="flex items-center gap-2 border-b border-border pb-2">
+          <Button
+            variant={viewMode === "pipeline" ? "default" : "ghost"}
+            size="sm"
+            onClick={() => setViewMode("pipeline")}
+            data-testid="view-pipeline-toggle"
+          >
+            <LayoutGrid className="w-4 h-4 mr-2" />
+            Pipeline
+          </Button>
+          <Button
+            variant={viewMode === "list" ? "default" : "ghost"}
+            size="sm"
+            onClick={() => setViewMode("list")}
+            data-testid="view-list-toggle"
+          >
+            <List className="w-4 h-4 mr-2" />
+            List
+          </Button>
+        </div>
 
-          <div className="flex-1 overflow-auto">
-            {isLoading ? (
-              <div className="flex items-center justify-center h-full">
-                <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+        {viewMode === "pipeline" && (
+          <Tabs value={pipelineTab} onValueChange={setPipelineTab}>
+            <TabsList className="mb-4">
+              <TabsTrigger value="pipeline" data-testid="tab-pipeline">Pipeline</TabsTrigger>
+              <TabsTrigger value="templates" data-testid="tab-templates">SMS Templates</TabsTrigger>
+              <TabsTrigger value="settings" data-testid="tab-settings">Settings</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="pipeline" className="mt-0">
+              {!webhookUrl && (
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 mb-4 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-yellow-500" />
+                  <span className="text-sm text-yellow-400">
+                    Zapier webhook URL not configured. Go to Settings to add it.
+                  </span>
+                </div>
+              )}
+              
+              {pipelineLoading ? (
+                <div className="flex items-center justify-center py-20">
+                  <Loader2 className="w-8 h-8 animate-spin text-primary" />
+                </div>
+              ) : (
+                <div className="overflow-x-auto pb-4">
+                  <div className="flex gap-3">
+                    <div className="flex gap-3 pr-4 border-r border-neutral-800">
+                      <div className="text-xs text-neutral-500 writing-mode-vertical transform rotate-180 flex items-center justify-center px-2">
+                        SEQUENCE STAGES
+                      </div>
+                      {SEQUENCE_STAGES.map(stage => (
+                        <StageColumn 
+                          key={stage} 
+                          stage={stage} 
+                          leads={pipelineLeads}
+                          onMoveStage={handleMoveStage}
+                          onDelete={handleDelete}
+                          onViewMessages={handleViewMessages}
+                        />
+                      ))}
+                    </div>
+                    <div className="flex gap-3">
+                      <div className="text-xs text-neutral-500 writing-mode-vertical transform rotate-180 flex items-center justify-center px-2">
+                        PAUSE STAGES
+                      </div>
+                      {PAUSE_STAGES.map(stage => (
+                        <StageColumn 
+                          key={stage} 
+                          stage={stage} 
+                          leads={pipelineLeads}
+                          onMoveStage={handleMoveStage}
+                          onDelete={handleDelete}
+                          onViewMessages={handleViewMessages}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="templates" className="mt-0">
+              <div className="grid gap-4 max-w-3xl">
+                <div className="bg-neutral-900 rounded-lg p-4 border border-neutral-800">
+                  <h3 className="font-semibold mb-2">Available Tokens</h3>
+                  <p className="text-sm text-neutral-400 mb-2">Use these tokens in your templates:</p>
+                  <div className="flex gap-2 flex-wrap">
+                    <Badge variant="secondary">{"{{first_name}}"}</Badge>
+                    <Badge variant="secondary">{"{{full_name}}"}</Badge>
+                    <Badge variant="secondary">{"{{service_type}}"}</Badge>
+                    <Badge variant="secondary">{"{{phone}}"}</Badge>
+                  </div>
+                </div>
+                
+                {templatesLoading ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                  </div>
+                ) : (
+                  templates.map(template => {
+                    const config = STAGE_CONFIG[template.stage];
+                    return (
+                      <Card key={template.id} className="bg-neutral-900 border-neutral-800">
+                        <CardHeader className="pb-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className={`w-3 h-3 rounded-full ${config?.color || "bg-gray-500"}`} />
+                              <CardTitle className="text-base">{config?.label || template.stage}</CardTitle>
+                            </div>
+                            <Button
+                              variant={template.isActive ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => updateTemplateMutation.mutate({ 
+                                stage: template.stage, 
+                                template: template.template, 
+                                isActive: !template.isActive 
+                              })}
+                              data-testid={`toggle-template-${template.stage}`}
+                            >
+                              {template.isActive ? "Active" : "Inactive"}
+                            </Button>
+                          </div>
+                        </CardHeader>
+                        <CardContent>
+                          <Textarea
+                            className="bg-neutral-800 border-neutral-700 min-h-[80px]"
+                            value={template.template}
+                            onChange={(e) => {
+                              const newTemplates = templates.map(t => 
+                                t.stage === template.stage ? { ...t, template: e.target.value } : t
+                              );
+                              queryClient.setQueryData(["internal-pipeline-templates"], newTemplates);
+                            }}
+                            onBlur={() => updateTemplateMutation.mutate({ 
+                              stage: template.stage, 
+                              template: template.template 
+                            })}
+                            data-testid={`template-input-${template.stage}`}
+                          />
+                        </CardContent>
+                      </Card>
+                    );
+                  })
+                )}
               </div>
-            ) : filteredSubmissions.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                <Globe className="w-12 h-12 mb-4" />
-                <p>No submissions yet</p>
-                <p className="text-sm">Leads from landing pages will appear here</p>
+            </TabsContent>
+
+            <TabsContent value="settings" className="mt-0">
+              <div className="max-w-xl space-y-4">
+                <Card className="bg-neutral-900 border-neutral-800">
+                  <CardHeader>
+                    <CardTitle className="text-base">Zapier Webhook URL</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Input
+                      placeholder="https://hooks.zapier.com/hooks/catch/..."
+                      className="bg-neutral-800 border-neutral-700"
+                      value={webhookUrl}
+                      onChange={(e) => {
+                        const newSettings = settings.map(s => 
+                          s.key === "zapier_webhook_url" ? { ...s, value: e.target.value } : s
+                        );
+                        queryClient.setQueryData(["internal-pipeline-settings"], newSettings);
+                      }}
+                      onBlur={(e) => updateSettingMutation.mutate({ 
+                        key: "zapier_webhook_url", 
+                        value: e.target.value 
+                      })}
+                      data-testid="webhook-url-input"
+                    />
+                    <p className="text-xs text-neutral-500 mt-2">
+                      Create a Zap that receives this webhook and sends SMS. Payload: {"{ phone, body }"}
+                    </p>
+                  </CardContent>
+                </Card>
+              </div>
+            </TabsContent>
+          </Tabs>
+        )}
+
+        {viewMode === "list" && (
+          <div className="bg-card border border-border rounded-lg shadow-sm flex flex-col h-[calc(100vh-400px)]">
+            <div className="p-4 border-b border-border flex flex-col md:flex-row gap-4 justify-between items-center">
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                <div className="relative w-full md:w-64">
+                  <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Input 
+                    placeholder="Search leads..." 
+                    className="pl-8" 
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    data-testid="input-search-internal-leads"
+                  />
+                </div>
+                <Select value={qualifiedFilter} onValueChange={setQualifiedFilter}>
+                  <SelectTrigger className="w-[180px]" data-testid="select-filter-status">
+                    <Filter className="w-4 h-4 mr-2" />
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Leads</SelectItem>
+                    <SelectItem value="qualified">Qualified Only</SelectItem>
+                    <SelectItem value="disqualified">Disqualified Only</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="gap-2"
+                onClick={() => queryClient.invalidateQueries({ queryKey: ["internalLandingSubmissions"] })}
+                data-testid="refresh-list-button"
+              >
+                <RefreshCw className="w-4 h-4" /> Refresh
+              </Button>
+            </div>
+
+            <div className="flex-1 overflow-auto">
+              {submissionsLoading ? (
+                <div className="flex items-center justify-center h-full">
+                  <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : filteredSubmissions.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
+                  <Globe className="w-12 h-12 mb-4" />
+                  <p>No submissions yet</p>
+                  <p className="text-sm">Leads from landing pages will appear here</p>
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader className="sticky top-0 bg-card z-10">
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Page</TableHead>
+                      <TableHead>Name</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Revenue Range</TableHead>
+                      <TableHead>Niche</TableHead>
+                      <TableHead>Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredSubmissions.map((sub: any) => (
+                      <TableRow key={sub.id} data-testid={`submission-row-${sub.id}`}>
+                        <TableCell className="text-xs text-muted-foreground">
+                          {sub.createdAt ? format(new Date(sub.createdAt), "MMM d, HH:mm") : "--"}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="text-xs">
+                            {sub.pageName || sub.pageSlug || "Unknown"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {sub.name ? (
+                            <div className="flex items-center gap-2">
+                              <User className="w-3 h-3 text-muted-foreground" />
+                              <span className="font-medium">{sub.name}</span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground text-xs italic">--</span>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          {sub.phone ? (
+                            <div className="flex items-center gap-2">
+                              <Phone className="w-3 h-3 text-muted-foreground" />
+                              <span className="font-mono text-sm">{sub.phone}</span>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground text-xs italic">--</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-sm">{sub.revenueRange || "--"}</TableCell>
+                        <TableCell>
+                          <span className="text-sm line-clamp-1">{sub.nicheText || "--"}</span>
+                        </TableCell>
+                        <TableCell>
+                          {sub.qualified ? (
+                            <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
+                              <CheckCircle2 className="w-3 h-3 mr-1" /> Qualified
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">
+                              <XCircle className="w-3 h-3 mr-1" /> Disqualified
+                            </Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <Dialog open={showMessagesDialog} onOpenChange={setShowMessagesDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Message Logs - {selectedLead?.fullName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {messageLogs.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                No messages sent yet
               </div>
             ) : (
-              <Table>
-                <TableHeader className="sticky top-0 bg-card z-10">
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Page</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Phone</TableHead>
-                    <TableHead>Revenue Range</TableHead>
-                    <TableHead>Niche</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredSubmissions.map((sub: any) => (
-                    <TableRow key={sub.id}>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {sub.createdAt ? format(new Date(sub.createdAt), "MMM d, HH:mm") : "--"}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className="text-xs">
-                          {sub.pageName || sub.pageSlug || "Unknown"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {sub.name ? (
-                          <div className="flex items-center gap-2">
-                            <User className="w-3 h-3 text-muted-foreground" />
-                            <span className="font-medium">{sub.name}</span>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground text-xs italic">--</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {sub.phone ? (
-                          <div className="flex items-center gap-2">
-                            <Phone className="w-3 h-3 text-muted-foreground" />
-                            <span className="font-mono text-sm">{sub.phone}</span>
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground text-xs italic">--</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-sm">{sub.revenueRange || "--"}</TableCell>
-                      <TableCell>
-                        <span className="text-sm line-clamp-1">{sub.nicheText || "--"}</span>
-                      </TableCell>
-                      <TableCell>
-                        {sub.qualified ? (
-                          <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20">
-                            <CheckCircle2 className="w-3 h-3 mr-1" /> Qualified
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-red-500/10 text-red-500 border-red-500/20">
-                            <XCircle className="w-3 h-3 mr-1" /> Disqualified
-                          </Badge>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              messageLogs.map(log => (
+                <Card key={log.id} className="bg-neutral-900 border-neutral-800">
+                  <CardContent className="p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <Badge variant="outline" className="text-xs">
+                        {STAGE_CONFIG[log.stage]?.label || log.stage}
+                      </Badge>
+                      <span className="text-xs text-neutral-500">
+                        {format(new Date(log.createdAt), "MMM d, HH:mm:ss")}
+                      </span>
+                    </div>
+                    <p className="text-sm mb-2">{log.messageBody}</p>
+                    <div className="flex items-center gap-2">
+                      <Badge 
+                        variant={log.status === "sent" ? "default" : log.status === "failed" ? "destructive" : "secondary"}
+                        className="text-xs"
+                      >
+                        {log.status}
+                      </Badge>
+                      {log.webhookStatusCode && (
+                        <span className="text-xs text-neutral-500">
+                          HTTP {log.webhookStatusCode}
+                        </span>
+                      )}
+                      {log.errorMessage && (
+                        <span className="text-xs text-red-400">{log.errorMessage}</span>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
             )}
           </div>
-        </div>
-      </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showAddLeadDialog} onOpenChange={setShowAddLeadDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add New Lead</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label htmlFor="fullName">Full Name *</Label>
+              <Input
+                id="fullName"
+                value={newLeadData.fullName}
+                onChange={(e) => setNewLeadData({ ...newLeadData, fullName: e.target.value })}
+                placeholder="John Smith"
+                data-testid="new-lead-name"
+              />
+            </div>
+            <div>
+              <Label htmlFor="phone">Phone *</Label>
+              <Input
+                id="phone"
+                value={newLeadData.phone}
+                onChange={(e) => setNewLeadData({ ...newLeadData, phone: e.target.value })}
+                placeholder="+1234567890"
+                data-testid="new-lead-phone"
+              />
+            </div>
+            <div>
+              <Label htmlFor="serviceType">Service Type</Label>
+              <Input
+                id="serviceType"
+                value={newLeadData.serviceType}
+                onChange={(e) => setNewLeadData({ ...newLeadData, serviceType: e.target.value })}
+                placeholder="Landscaping, Pool Cleaning, etc."
+                data-testid="new-lead-service"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              onClick={() => createLeadMutation.mutate(newLeadData)}
+              disabled={!newLeadData.fullName || !newLeadData.phone || createLeadMutation.isPending}
+              data-testid="submit-new-lead"
+            >
+              {createLeadMutation.isPending ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Plus className="w-4 h-4 mr-2" />
+              )}
+              Add Lead
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </DashboardLayout>
   );
 }

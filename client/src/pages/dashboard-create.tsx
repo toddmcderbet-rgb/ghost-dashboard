@@ -955,8 +955,8 @@ export default function DashboardCreate() {
                   </h3>
                   <p className="text-sm text-muted-foreground">CRM-style Kanban with automated SMS follow-up sequences</p>
                 </div>
-                <Button onClick={() => navigate("/dashboard/internal-pipeline")} data-testid="button-open-pipeline">
-                  Open Pipeline
+                <Button variant="outline" onClick={() => navigate("/dashboard/grow")} data-testid="button-open-pipeline">
+                  View in Internal Leads
                 </Button>
               </CardContent>
             </Card>
