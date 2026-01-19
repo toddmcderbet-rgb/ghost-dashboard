@@ -1,0 +1,39 @@
+PRODUCTION BUG ONLY — DO NOT CHANGE ANY OTHER FEATURES.
+
+We are still failing in the PUBLISHED / PRODUCTION app for Internal Landing Pages header video playback.
+
+CURRENT STATE:
+- In PREVIEW (developer preview): the header VSL video loads and plays correctly. All pages show the forced global VSL (the one I uploaded).
+- In PUBLISHED / PRODUCTION: the same pages show a blank video area + error overlay:
+  “Error 0 (UNKNOWN): No details”
+  (see screenshot)
+
+NON-NEGOTIABLE SCOPE:
+- ONLY fix the production video playback bug for Internal Landing Pages.
+- Do NOT refactor unrelated code.
+- Do NOT change business logic.
+- Do NOT touch any other landing page sections or UI.
+- Preview and Production must behave identically (except for environment config).
+
+WHAT I NEED:
+Deep-dive the production error and ship a minimal fix so the forced global header video actually plays on the published app.
+
+DIAGNOSIS CHECKLIST (VERIFY, DON’T GUESS):
+1) Confirm the exact video URL used in production for the header video. Print/log it server-side and client-side.
+2) Open the production video URL directly in browser and via curl:
+   - status code
+   - Content-Type (must be video/mp4)
+   - Content-Length
+   - Accept-Ranges: bytes (critical)
+   - Range request behavior (206 Partial Content)
+3) Compare Preview vs Production env variables affecting storage/CDN/base URL.
+4) Verify storage permissions/public access in production (no signed URL expiry issues).
+5) Check CORS/CSP headers in production (video tag blocked?).
+6) If production is proxying the file, ensure proxy supports streaming + Range requests (and does not buffer/transform).
+7) Ensure the video element uses a real absolute URL in production (no relative URL bug).
+
+EXPECTED OUTPUT:
+- Root cause identified (with proof: response headers/status and URL differences).
+- Minimal targeted fix (likely in the production file-serving route or storage/CDN config) so MP4 plays in Chrome + Safari.
+- Files touched listed.
+- Confirmed working in PUBLISHED app after deploy (not just preview).

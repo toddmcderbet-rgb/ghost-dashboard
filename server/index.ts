@@ -35,8 +35,15 @@ app.use(
 
 app.use(express.urlencoded({ extended: false }));
 
-// Serve attached_assets folder for uploaded files
-app.use("/attached_assets", express.static("attached_assets"));
+// Serve attached_assets folder for uploaded files with proper video headers
+app.use("/attached_assets", express.static("attached_assets", {
+  setHeaders: (res, filePath) => {
+    // Ensure proper Content-Type for video files
+    if (filePath.endsWith(".mp4")) {
+      res.setHeader("Content-Type", "video/mp4");
+    }
+  }
+}));
 
 // Session middleware for authentication with PostgreSQL storage
 app.use(

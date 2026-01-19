@@ -244,7 +244,8 @@ export default function InternalLandingPublic() {
   
   // Global VSL video - ALL internal landing pages use this same video
   // Per-page video customization is disabled; this is the forced global header video
-  const GLOBAL_VSL_VIDEO = "/attached_assets/Name_1768820743776.mp4";
+  // Using H.264-encoded MP4 (isom format) for maximum browser compatibility
+  const GLOBAL_VSL_VIDEO = "/attached_assets/global_vsl_h264.mp4";
   
   // Get video source URL - ALWAYS returns the global VSL, ignoring per-page settings
   const getVideoSrc = () => {
