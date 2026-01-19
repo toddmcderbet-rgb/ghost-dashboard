@@ -392,122 +392,15 @@ export default function LandingPageEditor() {
                   </div>
                 </div>
 
-                <div className="space-y-4 p-4 border rounded-lg">
+                <div className="space-y-4 p-4 border rounded-lg bg-muted/50">
                   <div className="flex items-center gap-2">
                     <Video className="w-5 h-5" />
                     <Label className="text-base font-semibold">VSL Video</Label>
                   </div>
-                  
-                  {/* Uploaded video preview */}
-                  {heroVideoFilePath && (
-                    <div className="space-y-3">
-                      <div className="relative rounded-lg overflow-hidden bg-black aspect-video">
-                        <video
-                          src={heroVideoFilePath.startsWith("/attached_assets/") ? heroVideoFilePath : `/objects/${heroVideoFilePath.replace(/^\/objects\//, "")}?type=video/mp4`}
-                          controls
-                          className="w-full h-full object-contain"
-                          playsInline
-                          onError={(e) => {
-                            const videoEl = e.target as HTMLVideoElement;
-                            const error = videoEl.error;
-                            const errorCodes: Record<number, string> = {
-                              1: "MEDIA_ERR_ABORTED",
-                              2: "MEDIA_ERR_NETWORK", 
-                              3: "MEDIA_ERR_DECODE",
-                              4: "MEDIA_ERR_SRC_NOT_SUPPORTED"
-                            };
-                            const errorCode = error?.code || 0;
-                            const errorName = errorCodes[errorCode] || "UNKNOWN";
-                            const errorMsg = error?.message || "No details";
-                            console.error(`Video error [${errorCode}/${errorName}]: ${errorMsg}`, { src: videoEl.src, networkState: videoEl.networkState, readyState: videoEl.readyState });
-                            const errorContainer = videoEl.parentElement?.querySelector('.video-error');
-                            if (errorContainer) {
-                              errorContainer.textContent = `Error ${errorCode} (${errorName}): ${errorMsg}`;
-                              (errorContainer as HTMLElement).style.display = 'block';
-                            }
-                          }}
-                        />
-                        <p className="video-error hidden text-xs text-red-400 absolute bottom-2 left-2 right-2 bg-black/80 p-1 rounded"></p>
-                      </div>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => videoInputRef.current?.click()}
-                          disabled={isUploading}
-                        >
-                          <RefreshCw className="w-4 h-4 mr-2" /> Replace Video
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setHeroVideoFilePath("")}
-                          disabled={isUploading}
-                        >
-                          <Trash2 className="w-4 h-4 mr-2" /> Remove Video
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Upload area */}
-                  {!heroVideoFilePath && (
-                    <div
-                      className={`border-2 border-dashed rounded-lg p-8 text-center transition-colors ${
-                        isDragOver ? "border-primary bg-primary/5" : "border-muted-foreground/25 hover:border-muted-foreground/50"
-                      }`}
-                      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
-                      onDragLeave={() => setIsDragOver(false)}
-                      onDrop={handleDrop}
-                    >
-                      {isUploading ? (
-                        <div className="space-y-3">
-                          <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
-                          <p className="text-sm text-muted-foreground">Uploading... {uploadProgress}%</p>
-                          <Progress value={uploadProgress} className="w-48 mx-auto" />
-                        </div>
-                      ) : (
-                        <div className="space-y-3">
-                          <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
-                          <div>
-                            <p className="font-medium">Drag & drop your video here</p>
-                            <p className="text-sm text-muted-foreground">or click to browse (MP4/MOV, max 200MB)</p>
-                          </div>
-                          <Button variant="outline" size="sm" onClick={() => videoInputRef.current?.click()}>
-                            Choose File
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  <input
-                    ref={videoInputRef}
-                    type="file"
-                    accept="video/mp4,video/quicktime"
-                    className="hidden"
-                    onChange={handleFileSelect}
-                  />
-
-                  {/* Fallback URL field */}
-                  <div className="space-y-2 pt-2 border-t">
-                    <Label htmlFor="heroVideoUrl" className="text-sm">Fallback Video URL (optional)</Label>
-                    <Input 
-                      id="heroVideoUrl" 
-                      placeholder="https://..." 
-                      value={heroVideoUrl} 
-                      onChange={(e) => setHeroVideoUrl(e.target.value)} 
-                      data-testid="input-hero-video"
-                      className="text-sm"
-                    />
-                    <p className="text-xs text-muted-foreground">Used if no uploaded video exists. Uploaded video takes priority.</p>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <CheckCircle2 className="w-4 h-4 text-green-500" />
+                    <span>All internal landing pages use the global VSL video. Per-page customization is disabled.</span>
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="heroPosterUrl">Video Poster URL</Label>
-                  <Input id="heroPosterUrl" placeholder="https://..." value={heroPosterUrl} onChange={(e) => setHeroPosterUrl(e.target.value)} data-testid="input-hero-poster" />
-                  <p className="text-xs text-muted-foreground">Image to show before video plays (optimized WebP/AVIF recommended)</p>
                 </div>
               </CardContent>
             </Card>
