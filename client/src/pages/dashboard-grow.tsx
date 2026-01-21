@@ -133,25 +133,25 @@ function LeadCard({
 
   return (
     <Card 
-      className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-grab active:cursor-grabbing"
+      className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-grab active:cursor-grabbing overflow-hidden w-full max-w-full"
       data-testid={`lead-card-${lead.id}`}
     >
-      <CardContent className="p-3 overflow-hidden">
+      <CardContent className="p-3 overflow-hidden w-full max-w-full">
         {/* Lead info section */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-2 min-w-0 w-full">
           <div className="flex-1 min-w-0 overflow-hidden">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 min-w-0">
               <User className="w-3 h-3 text-neutral-400 flex-shrink-0" />
-              <span className="font-medium text-sm text-white truncate">{lead.fullName}</span>
+              <span className="font-medium text-sm text-white truncate min-w-0">{lead.fullName}</span>
             </div>
-            <div className="flex items-center gap-2 text-xs text-neutral-400 mb-1">
+            <div className="flex items-center gap-2 text-xs text-neutral-400 mb-1 min-w-0">
               <Phone className="w-3 h-3 flex-shrink-0" />
-              <span className="font-mono truncate">{lead.phone}</span>
+              <span className="font-mono truncate min-w-0">{lead.phone}</span>
             </div>
             {lead.serviceType && (
-              <div className="flex items-center gap-2 text-xs text-neutral-400">
+              <div className="flex items-center gap-2 text-xs text-neutral-400 min-w-0">
                 <MapPin className="w-3 h-3 flex-shrink-0" />
-                <span className="truncate max-w-[140px]">{lead.serviceType}</span>
+                <span className="truncate min-w-0 break-all" style={{ wordBreak: 'break-word', overflowWrap: 'anywhere' }}>{lead.serviceType}</span>
               </div>
             )}
           </div>
@@ -178,7 +178,7 @@ function LeadCard({
         </div>
         
         {/* Footer actions - always visible */}
-        <div className="flex items-center justify-between mt-3 pt-2 border-t border-neutral-700 gap-2">
+        <div className="flex items-center justify-between mt-3 pt-2 border-t border-neutral-700 gap-2 min-w-0 w-full">
           <div className="flex gap-1 flex-shrink-0">
             <Button 
               variant="ghost" 
@@ -328,7 +328,7 @@ function StageColumn({
 
   return (
     <div 
-      className="flex-shrink-0 w-[280px] bg-neutral-900 rounded-lg border border-neutral-800"
+      className="flex-shrink-0 w-[280px] max-w-[280px] bg-neutral-900 rounded-lg border border-neutral-800 overflow-hidden"
       data-testid={`stage-column-${stage}`}
     >
       <div className="p-3 border-b border-neutral-800">
@@ -342,7 +342,7 @@ function StageColumn({
         <p className="text-[10px] text-neutral-500">{config.description}</p>
       </div>
       <ScrollArea className="h-[calc(100vh-420px)]">
-        <div className="p-2">
+        <div className="p-2 overflow-hidden">
           {stageLeads.map(lead => (
             <LeadCard 
               key={lead.id} 

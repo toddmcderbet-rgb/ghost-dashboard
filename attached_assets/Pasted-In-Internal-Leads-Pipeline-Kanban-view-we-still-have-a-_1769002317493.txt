@@ -1,0 +1,34 @@
+In Internal Leads → Pipeline (Kanban) view, we still have a production UI bug. Some lead cards expand horizontally (usually when “services” text is long), which breaks interactions with the MOVE button. 
+Despite the last prompt this is NOT fixed. Preview/dev may look fine, but production still has cards that cannot be moved.
+
+❌ Problem (Production)
+On certain cards (not all):
+* The card overflows / expands horizontally beyond its intended width instead of wrapping/clamping.
+* This causes the drag + drop to fail and/or the Move button becomes inaccessible (off-canvas, clipped, or not clickable).
+* In the same column, other cards work normally, so this is content/layout dependent, not pipeline logic.
+
+✅ Expected Behavior
+For every card, regardless of content length:
+1. The card stays within its column width (no horizontal overflow).
+2. Long “services” or other text must wrap, clamp, or truncate (ellipsis) and never expand the card/container.
+3. The Move button must ALWAYS be visible and clickable, matching the reference card design I’m attaching.
+4. Cards must be draggable and/or movable via the Move button consistently.
+
+🎯 Scope (Do NOT Touch Anything Else)
+* ✅ ONLY fix UI/layout/interaction for pipeline cards
+* ❌ No backend changes
+* ❌ No changes to pipeline logic, SMS, settings, or other pages
+* ❌ No refactors outside this component
+
+🔍 Things to Check / Fix
+Please investigate and correct:
+* Any element causing horizontal overflow:
+    * min-width issues in flex children (min-width: auto vs min-width: 0)
+    * white-space: nowrap on services text
+    * missing overflow-wrap: anywhere; / word-break / text-wrap
+    * missing max-width: 100% on text containers
+* Parent containers not clipping correctly:
+    * ensure column/card uses overflow: hidden where appropriate
+* Drag/drop wrapper interaction zones:
+    * confirm no overlay layer or stretched element blocks pointer events
+Strong suspicion: a flex row inside the card (services line or metadata row) needs min-width: 0 and the text needs wrapping/clamping to prevent expanding the card.
