@@ -1,0 +1,51 @@
+I’m going to describe a UI bug in GhostLeads.App → Internal Leads → Pipeline view. Please fix ONLY what I describe below and do NOT change any other features, logic, automations, database behavior, or styling outside of these lead cards.
+
+Issue
+
+In the Pipeline (Kanban) view, some lead cards become not draggable / not movable depending on the services text (sometimes long, sometimes not). The card layout/formatting is preventing me from reliably clicking and moving the lead into another column (Manual Follow Up, Closed, etc.).
+
+I’m providing 2 screenshots:
+
+A screenshot where cards are not movable / layout blocks interaction.
+
+A screenshot of a card where the Move button is displayed correctly (this is the target layout).
+
+Requirements (must all be true)
+
+Every lead card must be draggable reliably across columns in the Pipeline view.
+
+Every lead card must display a visible “Move” button in the card footer area (bottom-right) like the reference screenshot.
+
+The Move button must always be clickable and must not be pushed out of view, hidden, overlapped, or blocked by card content.
+
+The layout must remain stable regardless of how long the services text is (1 word or a long list).
+
+The “Move” button should trigger the existing move logic (manual stage change) — don’t change the logic, just ensure the UI reliably exposes it.
+
+Visual target
+
+Use the provided “Manual Follow Up” card screenshot as the exact reference for:
+
+placement of the Move → button
+
+spacing/padding in the footer action row
+
+ensuring it is always visible and clickable
+
+Scope constraints (IMPORTANT)
+
+✅ ONLY modify lead card layout/formatting/CSS/structure as needed to restore drag + Move button visibility/clickability.
+
+❌ Do NOT change backend logic, lead status logic, pipeline definitions, SMS sequences, database schema, or other UI pages.
+
+❌ Do NOT redesign the feature. This is a formatting/layout fix only.
+
+Expected outcome
+
+After the fix, I should be able to:
+
+drag any lead card to any column without the UI “blocking” the drag
+
+always see and click the Move button on every card, regardless of content length
+
+Please let me know if you need any clarification, but this should be solvable by adjusting the card layout so variable-height content cannot obstruct the footer actions and drag interactions.
