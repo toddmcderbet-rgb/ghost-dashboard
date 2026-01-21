@@ -957,16 +957,23 @@ export async function registerRoutes(
     try {
       const { token } = req.params;
       const isTestMode = req.query.test === "true";
+      
+      console.log(`[External Lead] Webhook received - Token: ${token}, TestMode: ${isTestMode}, Body keys: ${Object.keys(req.body || {}).join(", ")}`);
+      
       const integration = await storage.getExternalIntegrationByToken(token);
       
       if (!integration) {
+        console.log(`[External Lead] Integration not found for token: ${token}`);
         return res.status(404).json({ error: "Integration not found" });
       }
       
+      console.log(`[External Lead] Found integration: ${integration.id} (${integration.name})`);
+      
       // For test mode, we capture the payload regardless of active status
       if (isTestMode) {
+        console.log(`[External Lead] Saving test payload for integration ${integration.id}...`);
         const updated = await storage.saveTestPayload(integration.id, req.body);
-        console.log(`[External Lead] Test webhook captured for integration ${integration.id}`);
+        console.log(`[External Lead] Test webhook captured for integration ${integration.id}, lastTestAt: ${updated.lastTestAt}`);
         return res.status(200).json({ 
           success: true, 
           mode: "test",
