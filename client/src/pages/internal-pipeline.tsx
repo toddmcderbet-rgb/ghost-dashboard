@@ -120,105 +120,126 @@ function LeadCard({
   const isOverdue = timeUntilFire !== null && timeUntilFire < 0;
 
   return (
-    <Card 
-      className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-pointer"
-      data-testid={`lead-card-${lead.id}`}
-    >
-      <CardContent className="p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
-              <User className="w-3 h-3 text-neutral-400" />
-              <span className="font-medium text-sm text-white truncate">{lead.fullName}</span>
-            </div>
-            <div className="flex items-center gap-2 text-xs text-neutral-400 mb-1">
-              <Phone className="w-3 h-3" />
-              <span className="font-mono">{lead.phone}</span>
-            </div>
-            {lead.serviceType && (
-              <div className="flex items-center gap-2 text-xs text-neutral-400">
-                <MapPin className="w-3 h-3" />
-                <span className="truncate">{lead.serviceType}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            {lead.timerStatus === "running" && lead.nextFireAt && (
-              <Badge variant="outline" className={`text-[10px] ${isOverdue ? "border-red-500 text-red-400" : "border-blue-500 text-blue-400"}`}>
-                <Clock className="w-2 h-2 mr-1" />
-                {isOverdue ? "Overdue" : formatDistanceToNow(new Date(lead.nextFireAt), { addSuffix: true })}
-              </Badge>
-            )}
-            {lead.timerStatus === "paused" && (
-              <Badge variant="outline" className="text-[10px] border-yellow-500 text-yellow-400">
-                <Pause className="w-2 h-2 mr-1" />
-                Paused
-              </Badge>
-            )}
-            {lead.isSending && (
-              <Badge variant="outline" className="text-[10px] border-green-500 text-green-400">
-                <Loader2 className="w-2 h-2 mr-1 animate-spin" />
-                Sending
-              </Badge>
-            )}
-          </div>
-        </div>
-        
-        <div className="flex items-center justify-between mt-3 pt-2 border-t border-neutral-700">
-          <div className="flex gap-1">
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="h-6 px-2 text-xs"
-              onClick={() => onViewMessages(lead)}
-              data-testid={`view-messages-${lead.id}`}
-            >
-              <MessageSquare className="w-3 h-3 mr-1" />
-              Logs
-            </Button>
-            <Button 
-              variant="ghost" 
-              size="sm" 
-              className="h-6 px-2 text-xs text-red-400 hover:text-red-300"
-              onClick={() => onDelete(lead.id)}
-              data-testid={`delete-lead-${lead.id}`}
-            >
-              <Trash2 className="w-3 h-3" />
-            </Button>
-          </div>
-          <div className="relative">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              className="h-6 px-2 text-xs"
-              onClick={() => setShowMoveMenu(!showMoveMenu)}
-              data-testid={`move-lead-${lead.id}`}
-            >
-              Move <ChevronRight className="w-3 h-3 ml-1" />
-            </Button>
-            {showMoveMenu && (
-              <div className="absolute right-0 top-full mt-1 z-50 bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]">
-                {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
-                  stage !== lead.stage && (
-                    <button
-                      key={stage}
-                      className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2"
-                      onClick={() => {
-                        onMoveStage(lead.id, stage);
-                        setShowMoveMenu(false);
-                      }}
+    <div style={{ maxWidth: '260px', width: '100%', overflow: 'hidden', boxSizing: 'border-box' }}>
+      <Card 
+        className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-pointer"
+        style={{ width: '100%', overflow: 'hidden' }}
+        data-testid={`lead-card-${lead.id}`}
+      >
+        <CardContent className="p-3" style={{ overflow: 'hidden' }}>
+          {/* Lead info - constrained height */}
+          <div style={{ maxHeight: '80px', overflow: 'hidden' }}>
+            <div className="flex items-start justify-between gap-2">
+              <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}>
+                <div className="flex items-center gap-2 mb-1">
+                  <User className="w-3 h-3 text-neutral-400" style={{ flexShrink: 0 }} />
+                  <span 
+                    className="font-medium text-sm text-white"
+                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}
+                  >
+                    {lead.fullName}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-xs text-neutral-400 mb-1">
+                  <Phone className="w-3 h-3" style={{ flexShrink: 0 }} />
+                  <span 
+                    className="font-mono"
+                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}
+                  >
+                    {lead.phone}
+                  </span>
+                </div>
+                {lead.serviceType && (
+                  <div className="flex items-center gap-2 text-xs text-neutral-400">
+                    <MapPin className="w-3 h-3" style={{ flexShrink: 0 }} />
+                    <span 
+                      style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}
                     >
-                      <span className={`w-2 h-2 rounded-full ${config.color}`} />
-                      {config.label}
-                    </button>
-                  )
-                ))}
+                      {lead.serviceType}
+                    </span>
+                  </div>
+                )}
               </div>
-            )}
+              <div className="flex flex-col items-end gap-1" style={{ flexShrink: 0 }}>
+                {lead.timerStatus === "running" && lead.nextFireAt && (
+                  <Badge variant="outline" className={`text-[10px] whitespace-nowrap ${isOverdue ? "border-red-500 text-red-400" : "border-blue-500 text-blue-400"}`}>
+                    <Clock className="w-2 h-2 mr-1" />
+                    {isOverdue ? "Overdue" : formatDistanceToNow(new Date(lead.nextFireAt), { addSuffix: true })}
+                  </Badge>
+                )}
+                {lead.timerStatus === "paused" && (
+                  <Badge variant="outline" className="text-[10px] border-yellow-500 text-yellow-400 whitespace-nowrap">
+                    <Pause className="w-2 h-2 mr-1" />
+                    Paused
+                  </Badge>
+                )}
+                {lead.isSending && (
+                  <Badge variant="outline" className="text-[10px] border-green-500 text-green-400 whitespace-nowrap">
+                    <Loader2 className="w-2 h-2 mr-1 animate-spin" />
+                    Sending
+                  </Badge>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+          
+          {/* Footer - always visible */}
+          <div className="flex items-center justify-between mt-3 pt-2 border-t border-neutral-700">
+            <div className="flex gap-1">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-6 px-2 text-xs"
+                onClick={() => onViewMessages(lead)}
+                data-testid={`view-messages-${lead.id}`}
+              >
+                <MessageSquare className="w-3 h-3 mr-1" />
+                Logs
+              </Button>
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="h-6 px-2 text-xs text-red-400 hover:text-red-300"
+                onClick={() => onDelete(lead.id)}
+                data-testid={`delete-lead-${lead.id}`}
+              >
+                <Trash2 className="w-3 h-3" />
+              </Button>
+            </div>
+            <div className="relative">
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="h-6 px-2 text-xs"
+                onClick={() => setShowMoveMenu(!showMoveMenu)}
+                data-testid={`move-lead-${lead.id}`}
+              >
+                Move <ChevronRight className="w-3 h-3 ml-1" />
+              </Button>
+              {showMoveMenu && (
+                <div className="absolute right-0 top-full mt-1 z-50 bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]">
+                  {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
+                    stage !== lead.stage && (
+                      <button
+                        key={stage}
+                        className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2"
+                        onClick={() => {
+                          onMoveStage(lead.id, stage);
+                          setShowMoveMenu(false);
+                        }}
+                      >
+                        <span className={`w-2 h-2 rounded-full ${config.color}`} />
+                        {config.label}
+                      </button>
+                    )
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
