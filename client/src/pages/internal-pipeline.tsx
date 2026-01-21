@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { 
@@ -114,7 +114,20 @@ function LeadCard({
   onViewMessages: (lead: InternalLead) => void;
 }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
   const stageConfig = STAGE_CONFIG[lead.stage] || { label: lead.stage, color: "bg-gray-500" };
+
+  const handleMoveClick = () => {
+    if (moveButtonRef.current) {
+      const rect = moveButtonRef.current.getBoundingClientRect();
+      setMenuPosition({
+        top: rect.bottom + 4,
+        left: rect.right - 150
+      });
+    }
+    setShowMoveMenu(!showMoveMenu);
+  };
 
   const timeUntilFire = lead.nextFireAt ? new Date(lead.nextFireAt).getTime() - Date.now() : null;
   const isOverdue = timeUntilFire !== null && timeUntilFire < 0;
@@ -208,16 +221,25 @@ function LeadCard({
             </div>
             <div className="relative">
               <Button 
+                ref={moveButtonRef}
                 variant="outline" 
                 size="sm" 
                 className="h-6 px-2 text-xs"
-                onClick={() => setShowMoveMenu(!showMoveMenu)}
+                onClick={handleMoveClick}
                 data-testid={`move-lead-${lead.id}`}
               >
                 Move <ChevronRight className="w-3 h-3 ml-1" />
               </Button>
               {showMoveMenu && (
-                <div className="absolute right-0 top-full mt-1 z-50 bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]">
+                <div 
+                  className="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]"
+                  style={{ 
+                    position: 'fixed', 
+                    top: menuPosition.top, 
+                    left: menuPosition.left, 
+                    zIndex: 9999 
+                  }}
+                >
                   {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
                     stage !== lead.stage && (
                       <button
