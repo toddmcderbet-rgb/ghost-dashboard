@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { 
   Table, 
@@ -126,26 +126,33 @@ function LeadCard({
   onViewMessages: (lead: InternalLead) => void;
 }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
   const stageConfig = STAGE_CONFIG[lead.stage] || { label: lead.stage, color: "bg-gray-500" };
+
+  const handleMoveClick = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    if (moveButtonRef.current) {
+      const rect = moveButtonRef.current.getBoundingClientRect();
+      setMenuPosition({
+        top: rect.bottom + 4,
+        left: Math.max(10, rect.right - 150)
+      });
+    }
+    setShowMoveMenu(!showMoveMenu);
+  };
 
   const timeUntilFire = lead.nextFireAt ? new Date(lead.nextFireAt).getTime() - Date.now() : null;
   const isOverdue = timeUntilFire !== null && timeUntilFire < 0;
 
   return (
-    <div 
-      style={{ 
-        maxWidth: '260px', 
-        width: '100%', 
-        overflow: 'hidden',
-        boxSizing: 'border-box'
-      }}
-    >
+    <div style={{ maxWidth: '260px', width: '100%', boxSizing: 'border-box' }}>
       <Card 
         className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-grab active:cursor-grabbing"
-        style={{ width: '100%', overflow: 'hidden' }}
+        style={{ width: '100%' }}
         data-testid={`lead-card-${lead.id}`}
       >
-        <CardContent className="p-3" style={{ overflow: 'hidden' }}>
+        <CardContent className="p-3">
           {/* Lead info section - constrained height */}
           <div style={{ maxHeight: '80px', overflow: 'hidden' }}>
             <div className="flex items-start justify-between gap-2">
@@ -227,16 +234,20 @@ function LeadCard({
             </div>
             <div className="relative">
               <Button 
+                ref={moveButtonRef}
                 variant="outline" 
                 size="sm" 
                 className="h-6 px-3 text-xs border-neutral-600 hover:border-neutral-500"
-                onClick={(e) => { e.stopPropagation(); setShowMoveMenu(!showMoveMenu); }}
+                onClick={handleMoveClick}
                 data-testid={`move-lead-${lead.id}`}
               >
                 Move <ChevronRight className="w-3 h-3 ml-1" />
               </Button>
               {showMoveMenu && (
-                <div className="absolute right-0 top-full mt-1 z-50 bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]">
+                <div 
+                  className="bg-neutral-800 border border-neutral-700 rounded-md shadow-lg p-1 min-w-[150px]"
+                  style={{ position: 'fixed', top: menuPosition.top, left: menuPosition.left, zIndex: 9999 }}
+                >
                   {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
                     stage !== lead.stage && (
                       <button
@@ -354,7 +365,7 @@ function StageColumn({
 
   return (
     <div 
-      className="flex-shrink-0 w-[280px] max-w-[280px] bg-neutral-900 rounded-lg border border-neutral-800 overflow-hidden"
+      className="flex-shrink-0 w-[280px] max-w-[280px] bg-neutral-900 rounded-lg border border-neutral-800"
       data-testid={`stage-column-${stage}`}
     >
       <div className="p-3 border-b border-neutral-800">
@@ -368,7 +379,7 @@ function StageColumn({
         <p className="text-[10px] text-neutral-500">{config.description}</p>
       </div>
       <ScrollArea className="h-[calc(100vh-420px)]">
-        <div className="p-2 overflow-hidden">
+        <div className="p-2">
           {stageLeads.map(lead => (
             <LeadCard 
               key={lead.id} 
