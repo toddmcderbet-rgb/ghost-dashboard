@@ -120,14 +120,14 @@ function LeadCard({
   const isOverdue = timeUntilFire !== null && timeUntilFire < 0;
 
   return (
-    <div style={{ maxWidth: '260px', width: '100%', overflow: 'hidden', boxSizing: 'border-box' }}>
+    <div style={{ maxWidth: '260px', width: '100%', boxSizing: 'border-box' }}>
       <Card 
         className="bg-neutral-800 border-neutral-700 mb-2 hover:border-neutral-600 transition-colors cursor-pointer"
-        style={{ width: '100%', overflow: 'hidden' }}
+        style={{ width: '100%' }}
         data-testid={`lead-card-${lead.id}`}
       >
-        <CardContent className="p-3" style={{ overflow: 'hidden' }}>
-          {/* Lead info - constrained height */}
+        <CardContent className="p-3">
+          {/* Lead info - constrained height with overflow hidden */}
           <div style={{ maxHeight: '80px', overflow: 'hidden' }}>
             <div className="flex items-start justify-between gap-2">
               <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}>
