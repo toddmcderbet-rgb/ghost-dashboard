@@ -47,3 +47,6 @@ integrations = ["javascript_database:1.0.0", "javascript_object_storage:2.0.0"]
 [userenv.shared]
 PUBLIC_FORM_DOMAIN = "localhomepros-contactus.com"
 ADMIN_DOMAIN = "ghostleads.app"
+
+[objectStorage]
+defaultBucketID = "replit-objstore-5168fb03-d3e2-4bf9-855a-badd475e9e69"

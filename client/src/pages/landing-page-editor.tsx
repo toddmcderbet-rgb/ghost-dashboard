@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getInternalLandingPageById, updateInternalLandingPage, getVideoUploadUrl, getWebhookAttempts, sendLandingPageTestWebhook, type WebhookAttempt } from "@/lib/api";
+import { getInternalLandingPageById, updateInternalLandingPage, getVideoUploadUrl, getWebhookAttempts, sendLandingPageTestWebhook, getSignedObjectUrl, type WebhookAttempt } from "@/lib/api";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { Progress } from "@/components/ui/progress";
 import { ArrowLeft, Save, Eye, Loader2, CheckCircle2, Upload, Video, Trash2, RefreshCw, Webhook, Plus, X, Send, Clock, AlertCircle } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
+import { cn } from "@/lib/utils";
 
 interface WebhookHeader {
   key: string;
@@ -59,7 +60,7 @@ export default function LandingPageEditor() {
   const [heroPosterUrl, setHeroPosterUrl] = useState("");
   const [metaPixelId, setMetaPixelId] = useState("");
   const [trackingPixelUrl, setTrackingPixelUrl] = useState("");
-  
+
   // Webhook state
   const [webhookEnabled, setWebhookEnabled] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -70,12 +71,16 @@ export default function LandingPageEditor() {
   const [showAttempts, setShowAttempts] = useState(false);
   const [webhookAttempts, setWebhookAttempts] = useState<WebhookAttempt[]>([]);
   const [loadingAttempts, setLoadingAttempts] = useState(false);
-  
+
   // Video upload state
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
   const videoInputRef = useRef<HTMLInputElement>(null);
+
+  // Signed URL for video preview (for object storage videos)
+  const [signedPreviewUrl, setSignedPreviewUrl] = useState<string | null>(null);
+
   const [copy, setCopy] = useState<CopyConfig>({
     page1Headline: "See If You Qualify",
     page2Headline: "You Qualify! We'd love to help you get leads!",
@@ -131,6 +136,31 @@ export default function LandingPageEditor() {
     }
   }, [pageData]);
 
+  // Fetch signed URL for object storage video preview
+  useEffect(() => {
+    if (!heroVideoFilePath) {
+      setSignedPreviewUrl(null);
+      return;
+    }
+
+    // Strip query params for checking path type (but pass full path to API)
+    const pathWithoutQuery = heroVideoFilePath.split("?")[0];
+
+    // Only fetch signed URL for object storage paths
+    if (pathWithoutQuery.startsWith("/objects/")) {
+      getSignedObjectUrl(heroVideoFilePath)
+        .then((url) => setSignedPreviewUrl(url))
+        .catch((err) => {
+          console.error("Failed to get signed preview URL:", err);
+          // Fall back to direct path
+          setSignedPreviewUrl(heroVideoFilePath);
+        });
+    } else {
+      // For non-object-storage URLs, use directly
+      setSignedPreviewUrl(heroVideoFilePath);
+    }
+  }, [heroVideoFilePath]);
+
   // Video upload handler
   const handleVideoUpload = useCallback(async (file: File) => {
     const validTypes = ["video/mp4", "video/quicktime"];
@@ -150,7 +180,7 @@ export default function LandingPageEditor() {
     try {
       // Get upload URL
       const { uploadURL, objectPath } = await getVideoUploadUrl(file.name, file.size, file.type);
-      
+
       // Upload the file with progress
       const xhr = new XMLHttpRequest();
       xhr.upload.addEventListener("progress", (e) => {
@@ -233,7 +263,7 @@ export default function LandingPageEditor() {
         webhookHeaders: webhookHeaders.length > 0 ? JSON.stringify(webhookHeaders) : null,
       });
       queryClient.invalidateQueries({ queryKey: ["internalLandingPage", params.id] });
-      
+
       const result = await sendLandingPageTestWebhook(params.id!);
       setTestResult(result);
       if (result.success) {
@@ -397,9 +427,98 @@ export default function LandingPageEditor() {
                     <Video className="w-5 h-5" />
                     <Label className="text-base font-semibold">VSL Video</Label>
                   </div>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <CheckCircle2 className="w-4 h-4 text-green-500" />
-                    <span>All internal landing pages use the global VSL video. Per-page customization is disabled.</span>
+
+                  {/* Video Preview */}
+                  {(heroVideoFilePath || heroVideoUrl) ? (
+                    <div className="space-y-3">
+                      <div className="relative rounded-lg overflow-hidden bg-black aspect-video">
+                        <video 
+                          src={signedPreviewUrl || heroVideoUrl} 
+                          controls 
+                          className="w-full h-full object-contain"
+                          onError={(e) => {
+                            const target = e.target as HTMLVideoElement;
+                            const error = target.error;
+                            console.error("Video error:", error?.code, error?.message);
+                          }}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => videoInputRef.current?.click()}
+                          disabled={isUploading}
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Replace Video
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setHeroVideoFilePath("");
+                            setHeroVideoUrl("");
+                          }}
+                          disabled={isUploading}
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" />
+                          Remove Video
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className={cn(
+                        "border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors",
+                        isDragOver ? "border-primary bg-primary/10" : "border-muted-foreground/25 hover:border-primary/50",
+                        isUploading && "pointer-events-none opacity-50"
+                      )}
+                      onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
+                      onDragLeave={() => setIsDragOver(false)}
+                      onDrop={handleDrop}
+                      onClick={() => videoInputRef.current?.click()}
+                    >
+                      {isUploading ? (
+                        <div className="space-y-2">
+                          <Loader2 className="w-8 h-8 mx-auto animate-spin text-primary" />
+                          <p className="text-sm text-muted-foreground">Uploading... {uploadProgress}%</p>
+                          <div className="w-full bg-muted rounded-full h-2 max-w-xs mx-auto">
+                            <div 
+                              className="bg-primary h-2 rounded-full transition-all" 
+                              style={{ width: `${uploadProgress}%` }}
+                            />
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="space-y-2">
+                          <Upload className="w-8 h-8 mx-auto text-muted-foreground" />
+                          <p className="text-sm font-medium">Drag & drop your video here</p>
+                          <p className="text-xs text-muted-foreground">or click to browse (MP4/MOV, max 200MB)</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/mp4,video/quicktime,.mp4,.mov"
+                    className="hidden"
+                    onChange={handleFileSelect}
+                  />
+
+                  {/* Fallback URL Input */}
+                  <div className="space-y-2">
+                    <Label className="text-sm text-muted-foreground">Fallback Video URL (optional)</Label>
+                    <Input 
+                      placeholder="https://..." 
+                      value={heroVideoUrl} 
+                      onChange={(e) => setHeroVideoUrl(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">If no uploaded video, this URL will be used</p>
                   </div>
                 </div>
               </CardContent>
@@ -587,7 +706,7 @@ export default function LandingPageEditor() {
                         </Button>
                       </div>
                       <p className="text-sm text-muted-foreground">Add custom headers to webhook requests (e.g., Authorization tokens)</p>
-                      
+
                       {webhookHeaders.length === 0 ? (
                         <p className="text-sm text-muted-foreground italic py-2">No custom headers configured</p>
                       ) : (

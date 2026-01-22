@@ -362,7 +362,7 @@ export async function searchDemoRequests(params: { q?: string; page?: number; pa
   if (params.q) searchParams.set("q", params.q);
   if (params.page) searchParams.set("page", params.page.toString());
   if (params.pageSize) searchParams.set("pageSize", params.pageSize.toString());
-  
+
   const response = await fetch(`${API_BASE}/demo-requests?${searchParams.toString()}`);
   if (!response.ok) throw new Error("Failed to fetch demo requests");
   return response.json();
@@ -500,6 +500,22 @@ export async function getVideoUploadUrl(name: string, size: number, contentType:
     throw new Error(result.error || "Failed to get upload URL");
   }
   return response.json();
+}
+
+// Get a signed URL for reading/streaming an object from GCS.
+// This bypasses the server proxy and works more reliably in production.
+export async function getSignedObjectUrl(objectPath: string): Promise<string> {
+  const response = await fetch(`${API_BASE}/objects/signed-url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ objectPath }),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.error || "Failed to get signed URL");
+  }
+  const data = await response.json();
+  return data.signedUrl;
 }
 
 export interface WebhookAttempt {

@@ -63,22 +63,76 @@ export function registerObjectStorageRoutes(app: Express): void {
   });
 
   /**
+   * Get a signed URL for directly accessing an object from GCS.
+   * 
+   * POST /api/objects/signed-url
+   * Body: { "objectPath": "/objects/uploads/uuid" }
+   * Response: { "signedUrl": "https://storage.googleapis.com/..." }
+   * 
+   * This bypasses the server proxy and allows browsers to stream directly from GCS,
+   * which is more reliable in production deployments.
+   */
+  app.post("/api/objects/signed-url", async (req, res) => {
+    try {
+      const { objectPath } = req.body;
+
+      if (!objectPath || typeof objectPath !== "string") {
+        return res.status(400).json({ error: "Missing required field: objectPath" });
+      }
+
+      // Get a signed URL valid for 1 hour
+      const signedUrl = await objectStorageService.getSignedReadUrl(objectPath, 3600);
+
+      res.json({ signedUrl });
+    } catch (error: any) {
+      console.error("Error generating signed URL:", error?.message || error);
+
+      if (error instanceof ObjectNotFoundError) {
+        return res.status(404).json({ error: "Object not found" });
+      }
+
+      res.status(500).json({ error: "Failed to generate signed URL" });
+    }
+  });
+
+  /**
    * Serve uploaded objects with Range request support for video streaming.
    *
    * GET /objects/:objectPath(*)
    *
    * This serves files from object storage. For public files, no auth needed.
    * For protected files, add authentication middleware and ACL checks.
+   * 
+   * IMPORTANT: Error responses must NOT return HTML to prevent browser video
+   * players from receiving HTML when they expect video bytes, which causes
+   * MEDIA_ERR_SRC_NOT_SUPPORTED errors.
    */
   app.get("/objects/:objectPath(*)", async (req, res) => {
+    // Set headers early to prevent any middleware from returning HTML
+    res.setHeader("X-Content-Type-Options", "nosniff");
+
     try {
       const objectFile = await objectStorageService.getObjectEntityFile(req.path);
       await objectStorageService.downloadObjectWithRange(objectFile, req, res);
-    } catch (error) {
-      console.error("Error serving object:", error);
+    } catch (error: any) {
+      console.error("Error serving object:", error?.message || error);
+
+      // Always return proper error responses, never HTML
+      // This prevents video players from receiving HTML and showing format errors
       if (error instanceof ObjectNotFoundError) {
+        res.setHeader("Content-Type", "application/json");
         return res.status(404).json({ error: "Object not found" });
       }
+
+      // Log detailed error for debugging
+      console.error("Object storage error details:", {
+        path: req.path,
+        errorName: error?.name,
+        errorMessage: error?.message,
+        stack: error?.stack?.split('\n').slice(0, 3).join('\n')
+      });
+
+      res.setHeader("Content-Type", "application/json");
       return res.status(500).json({ error: "Failed to serve object" });
     }
   });

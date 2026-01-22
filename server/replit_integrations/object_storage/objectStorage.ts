@@ -48,20 +48,20 @@ const ALLOWED_OVERRIDE_TYPES = new Set([
 // Get correct MIME type - prioritize extension for media files when metadata is generic
 function getContentType(metadata: { contentType?: string; name?: string }, fileName: string): string {
   const storedType = metadata.contentType || "application/octet-stream";
-  
+
   // If we have a specific content type that's not generic, use it
   if (storedType !== "application/octet-stream" && !storedType.startsWith("binary/")) {
     return storedType;
   }
-  
+
   // Try to detect from file name in metadata or provided fileName
   const nameToCheck = metadata.name || fileName || "";
   const ext = nameToCheck.includes(".") ? "." + nameToCheck.split(".").pop()?.toLowerCase() : "";
-  
+
   if (ext && MIME_TYPES[ext]) {
     return MIME_TYPES[ext];
   }
-  
+
   return storedType;
 }
 
@@ -226,7 +226,7 @@ export class ObjectStorageService {
         if (isNaN(start)) start = 0;
         if (isNaN(end)) end = fileSize - 1;
         if (end >= fileSize) end = fileSize - 1;
-        
+
         // Validate range
         if (start >= fileSize || start > end || start < 0) {
           res.status(416).set({
@@ -332,20 +332,20 @@ export class ObjectStorageService {
     if (!rawPath.startsWith("https://storage.googleapis.com/")) {
       return rawPath;
     }
-  
+
     // Extract the path from the URL by removing query parameters and domain
     const url = new URL(rawPath);
     const rawObjectPath = url.pathname;
-  
+
     let objectEntityDir = this.getPrivateObjectDir();
     if (!objectEntityDir.endsWith("/")) {
       objectEntityDir = `${objectEntityDir}/`;
     }
-  
+
     if (!rawObjectPath.startsWith(objectEntityDir)) {
       return rawObjectPath;
     }
-  
+
     // Extract the entity ID from the path
     const entityId = rawObjectPath.slice(objectEntityDir.length);
     return `/objects/${entityId}`;
@@ -380,6 +380,28 @@ export class ObjectStorageService {
       userId,
       objectFile,
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
+    });
+  }
+
+  // Gets a signed URL for reading/streaming an object.
+  // This allows browsers to directly download from GCS, bypassing the server proxy.
+  async getSignedReadUrl(objectPath: string, ttlSec: number = 3600): Promise<string> {
+    // Strip query params if present (e.g., ?type=video/mp4)
+    const cleanPath = objectPath.split("?")[0];
+
+    // Reuse getObjectEntityFile logic to ensure consistent path handling
+    const objectFile = await this.getObjectEntityFile(cleanPath);
+
+    // Get bucket and object name from the file reference
+    const bucketName = objectFile.bucket.name;
+    const objectName = objectFile.name;
+
+    // Return a signed URL for direct GCS access
+    return signObjectURL({
+      bucketName,
+      objectName,
+      method: "GET",
+      ttlSec,
     });
   }
 }

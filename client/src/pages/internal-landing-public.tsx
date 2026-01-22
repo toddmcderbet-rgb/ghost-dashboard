@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useParams } from "wouter";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { getPublicInternalLandingPage, getDefaultPublicInternalLandingPage, submitInternalLandingForm } from "@/lib/api";
+import { getPublicInternalLandingPage, getDefaultPublicInternalLandingPage, submitInternalLandingForm, getSignedObjectUrl } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -65,7 +65,7 @@ function CountdownTimer({ inline = false }: { inline?: boolean }) {
   useEffect(() => {
     const STORAGE_KEY = "ghost_leads_countdown_start";
     let startTime = localStorage.getItem(STORAGE_KEY);
-    
+
     if (!startTime) {
       startTime = Date.now().toString();
       localStorage.setItem(STORAGE_KEY, startTime);
@@ -241,34 +241,74 @@ export default function InternalLandingPublic() {
       }
     }
   };
-  
-  // Global VSL video - ALL internal landing pages use this same video
-  // Per-page video customization is disabled; this is the forced global header video
-  // Using H.264-encoded MP4 (isom format) for maximum browser compatibility
-  const GLOBAL_VSL_VIDEO = "/attached_assets/global_vsl_h264.mp4";
-  
-  // Get video source URL - ALWAYS returns the global VSL, ignoring per-page settings
-  const getVideoSrc = () => {
-    // Don't show video if page data is missing (404/error case)
+
+  // Default fallback VSL video if no per-page video is set
+  const DEFAULT_VSL_VIDEO = "/attached_assets/global_vsl_h264.mp4";
+
+  // State for signed video URL (used for object storage videos)
+  const [signedVideoUrl, setSignedVideoUrl] = useState<string | null>(null);
+  const [isLoadingSignedUrl, setIsLoadingSignedUrl] = useState(false);
+
+  // Determine base video source - prioritize per-page settings, fallback to global
+  const baseVideoSrc = useMemo(() => {
     if (!pageData) return null;
-    
-    // Force ALL internal landing pages to use the global VSL video
-    return GLOBAL_VSL_VIDEO;
-  };
-  
-  const videoSrc = pageData ? getVideoSrc() : null;
-  
+
+    // Priority: 1. Uploaded video (heroVideoFilePath from object storage)
+    //           2. External URL (heroVideoUrl)
+    //           3. Default global video
+    if (pageData.heroVideoFilePath) {
+      return pageData.heroVideoFilePath;
+    }
+    if (pageData.heroVideoUrl) {
+      return pageData.heroVideoUrl;
+    }
+    return DEFAULT_VSL_VIDEO;
+  }, [pageData]);
+
+  // Fetch signed URL for object storage videos
+  useEffect(() => {
+    if (!baseVideoSrc) {
+      setSignedVideoUrl(null);
+      return;
+    }
+
+    // Strip query params for checking path type (but pass full path to API)
+    const pathWithoutQuery = baseVideoSrc.split("?")[0];
+
+    // Only fetch signed URL for object storage paths
+    if (pathWithoutQuery.startsWith("/objects/")) {
+      setIsLoadingSignedUrl(true);
+      getSignedObjectUrl(baseVideoSrc)
+        .then((url) => {
+          setSignedVideoUrl(url);
+          setIsLoadingSignedUrl(false);
+        })
+        .catch((err) => {
+          console.error("Failed to get signed video URL:", err);
+          setIsLoadingSignedUrl(false);
+          // Fall back to direct path (may not work in production)
+          setSignedVideoUrl(baseVideoSrc);
+        });
+    } else {
+      // For non-object-storage URLs, use directly
+      setSignedVideoUrl(baseVideoSrc);
+    }
+  }, [baseVideoSrc]);
+
+  // Use signed URL if available, otherwise base source
+  const videoSrc = signedVideoUrl;
+
   // Reset video error when source changes
   useEffect(() => {
     setVideoError(null);
   }, [videoSrc]);
-  
+
   // Try to autoplay with sound, fallback to muted
   useEffect(() => {
     if (!videoRef.current || !videoSrc) return;
-    
+
     const video = videoRef.current;
-    
+
     const tryPlayWithSound = async () => {
       try {
         video.muted = false;
@@ -288,7 +328,7 @@ export default function InternalLandingPublic() {
         }
       }
     };
-    
+
     tryPlayWithSound();
   }, [videoSrc]);
 
@@ -533,7 +573,7 @@ export default function InternalLandingPublic() {
           <h1 className="text-2xl md:text-3xl font-bold text-white mb-3 leading-tight">
             FOR A LIMITED TIME <span className="text-[#1ED760]">ORDER 1 LEAD</span> TO GET STARTED!
           </h1>
-          
+
           <CountdownTimer inline />
 
           {videoSrc && (
@@ -564,14 +604,14 @@ export default function InternalLandingPublic() {
                 >
                   <source src={videoSrc} type="video/mp4" />
                 </video>
-                
+
                 {/* Video error message */}
                 {videoError && (
                   <div className="absolute bottom-0 left-0 right-0 bg-red-900/80 text-white text-xs p-2">
                     {videoError}
                   </div>
                 )}
-                
+
                 {/* Tap for sound overlay */}
                 {isMuted && showSoundOverlay && (
                   <button
@@ -585,7 +625,7 @@ export default function InternalLandingPublic() {
                     </div>
                   </button>
                 )}
-                
+
                 {/* Mute/unmute button */}
                 <button
                   onClick={toggleMute}
@@ -676,7 +716,7 @@ export default function InternalLandingPublic() {
         `}</style>
         <div className="max-w-md mx-auto">
           <h2 className="text-white text-center mb-4 font-black text-[24px]">SEE IF YOU QUALIFY 👇</h2>
-          
+
           <div className="space-y-5">
             <div>
               <Label className="text-white mb-3 block text-[16px] text-center">What's your average monthly revenue?</Label>
@@ -809,13 +849,13 @@ export default function InternalLandingPublic() {
           <h2 className="text-2xl font-bold text-white mb-2">Real Leads Sent Instantly To Your Phone</h2>
           <p className="text-[#9CA3AF]">Every lead arrives with name, verified phone number, and service request.</p>
         </div>
-        
+
         <style>{`
           @keyframes scrollLeads { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
           .leads-scroll { animation: scrollLeads 30s linear infinite; }
           .leads-scroll:hover { animation-play-state: paused; }
         `}</style>
-        
+
         <div className="relative">
           <div className="flex leads-scroll" style={{ width: 'max-content' }}>
             {[...Array(2)].map((_, setIndex) => (
@@ -837,7 +877,7 @@ export default function InternalLandingPublic() {
                     <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Looking for a complete redesign with pavers and native plants.</p>
                   </div>
                 </div>
-                
+
                 <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0">
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
@@ -855,7 +895,7 @@ export default function InternalLandingPublic() {
                     <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Looking to replace natural grass with turf in my backyard. Have kids and dogs.</p>
                   </div>
                 </div>
-                
+
                 <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0">
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
@@ -873,7 +913,7 @@ export default function InternalLandingPublic() {
                     <p className="text-white text-xs"><span className="text-[#9CA3AF]">Message:</span> Interested in a paver patio for entertaining. About 400 sq ft, possibly with a fire pit.</p>
                   </div>
                 </div>
-                
+
                 <div className="bg-[#0B0B0B] rounded-xl p-5 border border-[#222] w-[320px] flex-shrink-0 mr-4">
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 rounded-full bg-[#1ED760]/20 flex items-center justify-center">
@@ -910,7 +950,7 @@ export default function InternalLandingPublic() {
       <section className="bg-[#0B0B0B] py-16 px-4">
         <div className="max-w-2xl mx-auto">
           <h2 className="text-2xl font-bold text-white text-center mb-8">What Our Partners Say</h2>
-          
+
           <div className="max-w-sm mx-auto mb-8">
             <div className="relative rounded-xl overflow-hidden bg-[#141414]" style={{ aspectRatio: '9/16' }}>
               <video
@@ -952,7 +992,7 @@ export default function InternalLandingPublic() {
             .reviews-scroll { animation: scrollReviews 40s linear infinite; }
             .reviews-scroll:hover { animation-play-state: paused; }
           `}</style>
-          
+
           <div className="h-[500px] overflow-hidden relative">
             <div className="reviews-scroll">
               {[...Array(2)].map((_, setIndex) => (
@@ -970,7 +1010,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Jarred S.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -984,7 +1024,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Brian M.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -998,7 +1038,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Alex R.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1012,7 +1052,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Kevin D.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1026,7 +1066,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Marco L.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1040,7 +1080,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Steven P.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1054,7 +1094,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Daniel M.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222]">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1068,7 +1108,7 @@ export default function InternalLandingPublic() {
                       <p className="text-white font-medium text-sm">— Ryan T.</p>
                     </CardContent>
                   </Card>
-                  
+
                   <Card className="bg-[#141414] border-[#222] mb-4">
                     <CardContent className="pt-5 pb-5">
                       <div className="flex gap-1 mb-2">
@@ -1088,7 +1128,7 @@ export default function InternalLandingPublic() {
             <div className="absolute top-0 left-0 right-0 h-16 bg-gradient-to-b from-[#0B0B0B] to-transparent pointer-events-none" />
             <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-[#0B0B0B] to-transparent pointer-events-none" />
           </div>
-          
+
           <div className="flex justify-center gap-12 mt-12">
             <div className="text-center">
               <p className="text-3xl font-bold text-white">100+</p>
