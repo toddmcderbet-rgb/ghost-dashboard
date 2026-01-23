@@ -60,32 +60,56 @@ function Marquee({ children, className = "" }: { children: React.ReactNode; clas
 }
 
 function CountdownTimer({ inline = false }: { inline?: boolean }) {
-  const [timeLeft, setTimeLeft] = useState({ days: 6, hours: 0, minutes: 0, seconds: 0 });
+  const [timeLeft, setTimeLeft] = useState({ days: 6, hours: 8, minutes: 13, seconds: 27 });
 
   useEffect(() => {
-    const STORAGE_KEY = "ghost_leads_countdown_start";
-    let startTime = localStorage.getItem(STORAGE_KEY);
+    const STORAGE_KEY = "ghost_leads_countdown_end";
+    const OLD_STORAGE_KEY = "ghost_leads_countdown_start";
+    // Default duration: 6d 8h 13m 27s in milliseconds
+    const DEFAULT_DURATION_MS = 
+      (6 * 24 * 60 * 60 * 1000) +  // 6 days
+      (8 * 60 * 60 * 1000) +       // 8 hours
+      (13 * 60 * 1000) +           // 13 minutes
+      (27 * 1000);                 // 27 seconds
 
-    if (!startTime) {
-      startTime = Date.now().toString();
-      localStorage.setItem(STORAGE_KEY, startTime);
+    let endTimestamp = localStorage.getItem(STORAGE_KEY);
+
+    if (!endTimestamp) {
+      // Migrate from old storage key if it exists (preserve existing users' countdowns)
+      const oldStartTime = localStorage.getItem(OLD_STORAGE_KEY);
+      if (oldStartTime) {
+        // Calculate end time based on old start + old 6 day duration, then adjust
+        const oldStart = parseInt(oldStartTime, 10);
+        const oldEndTime = oldStart + (6 * 24 * 60 * 60 * 1000);
+        const remaining = oldEndTime - Date.now();
+        if (remaining > 0) {
+          // Preserve remaining time from old countdown
+          endTimestamp = oldEndTime.toString();
+        } else {
+          // Old countdown expired, start fresh
+          endTimestamp = (Date.now() + DEFAULT_DURATION_MS).toString();
+        }
+        localStorage.removeItem(OLD_STORAGE_KEY);
+      } else {
+        // New user - start fresh with default duration
+        endTimestamp = (Date.now() + DEFAULT_DURATION_MS).toString();
+      }
+      localStorage.setItem(STORAGE_KEY, endTimestamp);
     }
 
     const calculateTimeLeft = () => {
-      const start = parseInt(startTime!, 10);
-      const endTime = start + (6 * 24 * 60 * 60 * 1000);
-      const now = Date.now();
-      const diff = endTime - now;
+      const end = parseInt(endTimestamp!, 10);
+      const remaining = end - Date.now();
 
-      if (diff <= 0) {
+      if (remaining <= 0) {
         return { days: 0, hours: 0, minutes: 0, seconds: 0 };
       }
 
       return {
-        days: Math.floor(diff / (1000 * 60 * 60 * 24)),
-        hours: Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
-        minutes: Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60)),
-        seconds: Math.floor((diff % (1000 * 60)) / 1000),
+        days: Math.floor(remaining / (1000 * 60 * 60 * 24)),
+        hours: Math.floor((remaining % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)),
+        minutes: Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60)),
+        seconds: Math.floor((remaining % (1000 * 60)) / 1000),
       };
     };
 
