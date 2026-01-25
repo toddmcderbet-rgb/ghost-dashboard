@@ -2839,13 +2839,44 @@ export async function registerRoutes(
         jobs.push(job);
       }
 
+      // Import and start the worker (runs in background)
+      const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
+      
+      // Start processing in background (don't await)
+      startAccountFactoryWorker(textVerifiedApiKey).catch(err => {
+        console.error("[AccountFactory] Worker error:", err);
+      });
+
       res.status(201).json({ 
-        message: `Created ${jobs.length} account creation jobs`,
+        message: `Created ${jobs.length} account creation jobs. Processing started.`,
         jobs 
       });
     } catch (error) {
       console.error("Account factory start error:", error);
       res.status(500).json({ error: "Failed to start account factory" });
+    }
+  });
+
+  // Account Factory: Run pending jobs
+  app.post("/api/account-factory/run", async (req, res) => {
+    try {
+      const { textVerifiedApiKey } = req.body;
+      
+      if (!textVerifiedApiKey) {
+        return res.status(400).json({ error: "Missing textVerifiedApiKey" });
+      }
+
+      const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
+      
+      // Start processing in background
+      startAccountFactoryWorker(textVerifiedApiKey).catch(err => {
+        console.error("[AccountFactory] Worker error:", err);
+      });
+
+      res.json({ message: "Worker started processing pending jobs" });
+    } catch (error) {
+      console.error("Account factory run error:", error);
+      res.status(500).json({ error: "Failed to start worker" });
     }
   });
 
