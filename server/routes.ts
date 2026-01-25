@@ -1,7 +1,20 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertClientSchema, insertLeadSchema, insertLeadMetadataSchema, insertFormSchema, insertFormElementSchema, insertFormSubmissionSchema, insertClientSubmissionSchema, insertExternalIntegrationSchema } from "@shared/schema";
+import { 
+  insertClientSchema, 
+  insertLeadSchema, 
+  insertLeadMetadataSchema, 
+  insertFormSchema, 
+  insertFormElementSchema, 
+  insertFormSubmissionSchema, 
+  insertClientSubmissionSchema, 
+  insertExternalIntegrationSchema,
+  insertScraperBotSchema,
+  insertScraperSourceSchema,
+  insertScraperCampaignSchema,
+  insertScraperCampaignStepSchema
+} from "@shared/schema";
 import { z } from "zod";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { objectStorageClient, ObjectStorageService } from "./replit_integrations/object_storage/objectStorage";
@@ -2469,6 +2482,265 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Manual fire lead error:", error);
       res.status(500).json({ error: "Failed to fire lead" });
+    }
+  });
+
+  // ============================================
+  // GHOST SCRAPER MODULE ROUTES
+  // ============================================
+
+  // Scraper Bots
+  app.get("/api/scraper/bots", async (_req, res) => {
+    try {
+      const bots = await storage.getAllScraperBots();
+      res.json(bots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch bots" });
+    }
+  });
+
+  app.get("/api/scraper/bots/:id", async (req, res) => {
+    try {
+      const bot = await storage.getScraperBotById(req.params.id);
+      if (!bot) {
+        return res.status(404).json({ error: "Bot not found" });
+      }
+      res.json(bot);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch bot" });
+    }
+  });
+
+  app.post("/api/scraper/bots", async (req, res) => {
+    try {
+      const validatedData = insertScraperBotSchema.parse(req.body);
+      const bot = await storage.createScraperBot(validatedData);
+      res.status(201).json(bot);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid bot data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create bot" });
+    }
+  });
+
+  app.patch("/api/scraper/bots/:id", async (req, res) => {
+    try {
+      const bot = await storage.updateScraperBot(req.params.id, req.body);
+      res.json(bot);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update bot" });
+    }
+  });
+
+  app.delete("/api/scraper/bots/:id", async (req, res) => {
+    try {
+      await storage.deleteScraperBot(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete bot" });
+    }
+  });
+
+  // Scraper Sources
+  app.get("/api/scraper/sources", async (_req, res) => {
+    try {
+      const sources = await storage.getAllScraperSources();
+      res.json(sources);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch sources" });
+    }
+  });
+
+  app.get("/api/scraper/sources/:id", async (req, res) => {
+    try {
+      const source = await storage.getScraperSourceById(req.params.id);
+      if (!source) {
+        return res.status(404).json({ error: "Source not found" });
+      }
+      res.json(source);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch source" });
+    }
+  });
+
+  app.post("/api/scraper/sources", async (req, res) => {
+    try {
+      const validatedData = insertScraperSourceSchema.parse(req.body);
+      const source = await storage.createScraperSource(validatedData);
+      res.status(201).json(source);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid source data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create source" });
+    }
+  });
+
+  app.patch("/api/scraper/sources/:id", async (req, res) => {
+    try {
+      const source = await storage.updateScraperSource(req.params.id, req.body);
+      res.json(source);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update source" });
+    }
+  });
+
+  app.delete("/api/scraper/sources/:id", async (req, res) => {
+    try {
+      await storage.deleteScraperSource(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete source" });
+    }
+  });
+
+  // Scraper Leads
+  app.get("/api/scraper/leads", async (_req, res) => {
+    try {
+      const leads = await storage.getAllScraperLeads();
+      res.json(leads);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leads" });
+    }
+  });
+
+  app.get("/api/scraper/leads/:id", async (req, res) => {
+    try {
+      const lead = await storage.getScraperLeadById(req.params.id);
+      if (!lead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+      res.json(lead);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch lead" });
+    }
+  });
+
+  app.patch("/api/scraper/leads/:id/status", async (req, res) => {
+    try {
+      const { status } = req.body;
+      await storage.updateScraperLeadStatus(req.params.id, status);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update lead status" });
+    }
+  });
+
+  app.delete("/api/scraper/leads/:id", async (req, res) => {
+    try {
+      await storage.deleteScraperLead(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete lead" });
+    }
+  });
+
+  // Scraper Campaigns
+  app.get("/api/scraper/campaigns", async (_req, res) => {
+    try {
+      const campaigns = await storage.getAllScraperCampaigns();
+      res.json(campaigns);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaigns" });
+    }
+  });
+
+  app.get("/api/scraper/campaigns/:id", async (req, res) => {
+    try {
+      const campaign = await storage.getScraperCampaignById(req.params.id);
+      if (!campaign) {
+        return res.status(404).json({ error: "Campaign not found" });
+      }
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaign" });
+    }
+  });
+
+  app.post("/api/scraper/campaigns", async (req, res) => {
+    try {
+      const validatedData = insertScraperCampaignSchema.parse(req.body);
+      const campaign = await storage.createScraperCampaign(validatedData);
+      res.status(201).json(campaign);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid campaign data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create campaign" });
+    }
+  });
+
+  app.patch("/api/scraper/campaigns/:id", async (req, res) => {
+    try {
+      const campaign = await storage.updateScraperCampaign(req.params.id, req.body);
+      res.json(campaign);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update campaign" });
+    }
+  });
+
+  app.delete("/api/scraper/campaigns/:id", async (req, res) => {
+    try {
+      await storage.deleteScraperCampaign(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete campaign" });
+    }
+  });
+
+  // Campaign Steps
+  app.get("/api/scraper/campaigns/:campaignId/steps", async (req, res) => {
+    try {
+      const steps = await storage.getScraperCampaignSteps(req.params.campaignId);
+      res.json(steps);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch campaign steps" });
+    }
+  });
+
+  app.post("/api/scraper/campaigns/:campaignId/steps", async (req, res) => {
+    try {
+      const validatedData = insertScraperCampaignStepSchema.parse({
+        ...req.body,
+        campaignId: req.params.campaignId
+      });
+      const step = await storage.createScraperCampaignStep(validatedData);
+      res.status(201).json(step);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid step data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create campaign step" });
+    }
+  });
+
+  app.patch("/api/scraper/steps/:id", async (req, res) => {
+    try {
+      const step = await storage.updateScraperCampaignStep(req.params.id, req.body);
+      res.json(step);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update campaign step" });
+    }
+  });
+
+  app.delete("/api/scraper/steps/:id", async (req, res) => {
+    try {
+      await storage.deleteScraperCampaignStep(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete campaign step" });
+    }
+  });
+
+  // Message Logs
+  app.get("/api/scraper/logs", async (req, res) => {
+    try {
+      const leadId = req.query.leadId as string | undefined;
+      const logs = await storage.getScraperMessageLogs(leadId);
+      res.json(logs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch message logs" });
     }
   });
 
