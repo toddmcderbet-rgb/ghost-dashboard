@@ -1,13 +1,21 @@
 // Account Factory Worker - Puppeteer automation for Nextdoor signup
-import puppeteer from "puppeteer-extra";
-import StealthPlugin from "puppeteer-extra-plugin-stealth";
-import { Browser, Page, ElementHandle } from "puppeteer";
+import type { Browser, Page, ElementHandle } from "puppeteer";
 import { TextVerifiedService } from "./textverified";
 import { storage } from "../storage";
 import type { AccountFactoryJob } from "@shared/schema";
 
-// Add stealth plugin to avoid detection
-puppeteer.use(StealthPlugin());
+// Lazy initialization of puppeteer to avoid blocking server startup
+let puppeteerInstance: any = null;
+
+async function getPuppeteer() {
+  if (!puppeteerInstance) {
+    const puppeteer = (await import("puppeteer-extra")).default;
+    const StealthPlugin = (await import("puppeteer-extra-plugin-stealth")).default;
+    puppeteer.use(StealthPlugin());
+    puppeteerInstance = puppeteer;
+  }
+  return puppeteerInstance;
+}
 
 interface WorkerConfig {
   textVerifiedApiKey: string;
@@ -45,6 +53,7 @@ export class AccountFactoryWorker {
   // Launch browser with proxy
   private async launchBrowser(proxyString: string): Promise<Browser> {
     const proxy = this.parseProxy(proxyString);
+    const puppeteer = await getPuppeteer();
     
     const browser = await puppeteer.launch({
       headless: this.config.headless ?? true,
@@ -236,9 +245,9 @@ export class AccountFactoryWorker {
       await this.humanDelay(1000, 2000);
 
       // Click signup/continue button
-      let signupButton = await page.$('button[type="submit"]');
+      let signupButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
       if (!signupButton) {
-        signupButton = await this.findButtonByText(page, ['sign up', 'continue', 'next', 'join']);
+        signupButton = await this.findButtonByText(page, ['sign up', 'continue', 'next', 'join']) as Awaited<ReturnType<typeof page.$>>;
       }
       
       if (signupButton) {
@@ -284,9 +293,9 @@ export class AccountFactoryWorker {
       await this.humanDelay();
 
       // Click send code button
-      let sendCodeButton = await page.$('button[type="submit"]');
+      let sendCodeButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
       if (!sendCodeButton) {
-        sendCodeButton = await this.findButtonByText(page, ['send', 'verify', 'text me', 'call me', 'continue']);
+        sendCodeButton = await this.findButtonByText(page, ['send', 'verify', 'text me', 'call me', 'continue']) as Awaited<ReturnType<typeof page.$>>;
       }
       
       if (sendCodeButton) {
@@ -322,9 +331,9 @@ export class AccountFactoryWorker {
       await this.humanDelay();
 
       // Submit verification
-      let verifyButton = await page.$('button[type="submit"]');
+      let verifyButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
       if (!verifyButton) {
-        verifyButton = await this.findButtonByText(page, ['verify', 'continue', 'confirm', 'submit']);
+        verifyButton = await this.findButtonByText(page, ['verify', 'continue', 'confirm', 'submit']) as Awaited<ReturnType<typeof page.$>>;
       }
       
       if (verifyButton) {
