@@ -2806,19 +2806,24 @@ export async function registerRoutes(
         return res.status(400).json({ error: "No bot data provided" });
       }
 
-      // Validate each bot has required fields
+      // Validate each bot has required fields including address
       for (const bot of bots) {
         if (!bot.firstName || !bot.lastName || !bot.proxy) {
           return res.status(400).json({ error: "Each bot requires firstName, lastName, and proxy" });
+        }
+        if (!bot.address || !bot.city || !bot.state || !bot.zipCode) {
+          return res.status(400).json({ error: "Each bot requires address, city, state, and zipCode for Nextdoor signup" });
         }
       }
 
       // Create jobs for each bot
       const jobs = [];
-      for (const bot of bots) {
-        // Generate email alias from first name
+      for (let i = 0; i < bots.length; i++) {
+        const bot = bots[i];
+        // Generate unique email alias with random suffix to avoid collisions
         const [emailUser, emailDomain] = baseEmail.split("@");
-        const generatedEmail = `${emailUser}+${bot.firstName.toLowerCase()}@${emailDomain}`;
+        const uniqueSuffix = Math.floor(Math.random() * 1000);
+        const generatedEmail = `${emailUser}+${bot.firstName.toLowerCase()}${uniqueSuffix}@${emailDomain}`;
         
         // Generate password if not provided
         const password = bot.password || `Nd${bot.firstName.charAt(0)}${bot.lastName.charAt(0)}${Math.random().toString(36).slice(-8)}!`;

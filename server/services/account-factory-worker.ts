@@ -50,13 +50,44 @@ export class AccountFactoryWorker {
     }
   }
 
+  // Find Chromium executable in common locations
+  private async findChromium(): Promise<string> {
+    const { execSync } = await import("child_process");
+    try {
+      // Try to find chromium using which command
+      const path = execSync("which chromium", { encoding: "utf-8" }).trim();
+      if (path) return path;
+    } catch {
+      // which failed, try common paths
+    }
+    
+    // Common Nix/Linux paths
+    const commonPaths = [
+      "/usr/bin/chromium",
+      "/usr/bin/chromium-browser",
+      "/usr/bin/google-chrome",
+    ];
+    
+    const { existsSync } = await import("fs");
+    for (const p of commonPaths) {
+      if (existsSync(p)) return p;
+    }
+    
+    throw new Error("Chromium not found. Set PUPPETEER_EXECUTABLE_PATH environment variable.");
+  }
+
   // Launch browser with proxy
   private async launchBrowser(proxyString: string): Promise<Browser> {
     const proxy = this.parseProxy(proxyString);
     const puppeteer = await getPuppeteer();
     
+    // Resolve Chromium path: prefer env var, then try common locations
+    const chromiumPath = process.env.PUPPETEER_EXECUTABLE_PATH || 
+      (await this.findChromium());
+    
     const browser = await puppeteer.launch({
       headless: this.config.headless ?? true,
+      executablePath: chromiumPath,
       args: [
         `--proxy-server=${proxy.server}`,
         "--no-sandbox",
