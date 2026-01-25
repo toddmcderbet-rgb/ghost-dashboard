@@ -814,6 +814,10 @@ export const accountFactoryJobs = pgTable("account_factory_jobs", {
   firstName: text("first_name").notNull(),
   lastName: text("last_name").notNull(),
   password: text("password").notNull(),
+  address: text("address").notNull().default(""), // Street address for Nextdoor signup
+  city: text("city").notNull().default(""), // City for Nextdoor
+  state: text("state").notNull().default(""), // State for Nextdoor
+  zipCode: text("zip_code").notNull().default(""), // ZIP for Nextdoor
   phoneNumber: text("phone_number"), // rented from TextVerified
   verificationId: text("verification_id"), // TextVerified verification ID
   smsCode: text("sms_code"), // received SMS code
