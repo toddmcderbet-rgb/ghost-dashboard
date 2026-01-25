@@ -22,6 +22,12 @@ import {
   internalLeadMessageLog,
   internalSmsTemplates,
   internalPipelineSettings,
+  scraperBots,
+  scraperSources,
+  scraperLeads,
+  scraperCampaigns,
+  scraperCampaignSteps,
+  scraperMessageLogs,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -43,6 +49,12 @@ import {
   type InternalLeadMessageLog,
   type InternalSmsTemplate,
   type InternalPipelineSetting,
+  type ScraperBot,
+  type ScraperSource,
+  type ScraperLead,
+  type ScraperCampaign,
+  type ScraperCampaignStep,
+  type ScraperMessageLog,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -63,7 +75,13 @@ import {
   type InsertInternalLead,
   type InsertInternalLeadMessageLog,
   type InsertInternalSmsTemplate,
-  type InsertInternalPipelineSetting
+  type InsertInternalPipelineSetting,
+  type InsertScraperBot,
+  type InsertScraperSource,
+  type InsertScraperLead,
+  type InsertScraperCampaign,
+  type InsertScraperCampaignStep,
+  type InsertScraperMessageLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -198,6 +216,48 @@ export interface IStorage {
   getAllPipelineSettings(): Promise<InternalPipelineSetting[]>;
   getPipelineSetting(key: string): Promise<string | null>;
   setPipelineSetting(key: string, value: string, description?: string): Promise<void>;
+
+  // Ghost Scraper - Bot operations
+  getAllScraperBots(): Promise<ScraperBot[]>;
+  getScraperBotById(id: string): Promise<ScraperBot | undefined>;
+  createScraperBot(bot: InsertScraperBot): Promise<ScraperBot>;
+  updateScraperBot(id: string, updates: Partial<InsertScraperBot>): Promise<ScraperBot>;
+  deleteScraperBot(id: string): Promise<void>;
+  updateScraperBotStatus(id: string, status: string, errorMessage?: string): Promise<void>;
+
+  // Ghost Scraper - Source operations
+  getAllScraperSources(): Promise<ScraperSource[]>;
+  getScraperSourceById(id: string): Promise<ScraperSource | undefined>;
+  getScraperSourcesByBotId(botId: string): Promise<ScraperSource[]>;
+  createScraperSource(source: InsertScraperSource): Promise<ScraperSource>;
+  updateScraperSource(id: string, updates: Partial<InsertScraperSource>): Promise<ScraperSource>;
+  deleteScraperSource(id: string): Promise<void>;
+  updateSourceLastScraped(id: string): Promise<void>;
+
+  // Ghost Scraper - Lead operations
+  getAllScraperLeads(): Promise<ScraperLead[]>;
+  getScraperLeadById(id: string): Promise<ScraperLead | undefined>;
+  getScraperLeadsBySourceId(sourceId: string): Promise<ScraperLead[]>;
+  createScraperLead(lead: InsertScraperLead): Promise<ScraperLead>;
+  updateScraperLeadStatus(id: string, status: string): Promise<void>;
+  deleteScraperLead(id: string): Promise<void>;
+
+  // Ghost Scraper - Campaign operations
+  getAllScraperCampaigns(): Promise<ScraperCampaign[]>;
+  getScraperCampaignById(id: string): Promise<ScraperCampaign | undefined>;
+  createScraperCampaign(campaign: InsertScraperCampaign): Promise<ScraperCampaign>;
+  updateScraperCampaign(id: string, updates: Partial<InsertScraperCampaign>): Promise<ScraperCampaign>;
+  deleteScraperCampaign(id: string): Promise<void>;
+
+  // Ghost Scraper - Campaign Step operations
+  getScraperCampaignSteps(campaignId: string): Promise<ScraperCampaignStep[]>;
+  createScraperCampaignStep(step: InsertScraperCampaignStep): Promise<ScraperCampaignStep>;
+  updateScraperCampaignStep(id: string, updates: Partial<InsertScraperCampaignStep>): Promise<ScraperCampaignStep>;
+  deleteScraperCampaignStep(id: string): Promise<void>;
+
+  // Ghost Scraper - Message Log operations
+  getScraperMessageLogs(leadId?: string): Promise<ScraperMessageLog[]>;
+  createScraperMessageLog(log: InsertScraperMessageLog): Promise<ScraperMessageLog>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -918,6 +978,173 @@ export class DatabaseStorage implements IStorage {
     } else {
       await db.insert(internalPipelineSettings).values({ key, value, description });
     }
+  }
+
+  // ============================================
+  // GHOST SCRAPER MODULE OPERATIONS
+  // ============================================
+
+  // Bot operations
+  async getAllScraperBots(): Promise<ScraperBot[]> {
+    return await db.select().from(scraperBots).orderBy(desc(scraperBots.createdAt));
+  }
+
+  async getScraperBotById(id: string): Promise<ScraperBot | undefined> {
+    const [bot] = await db.select().from(scraperBots).where(eq(scraperBots.id, id));
+    return bot || undefined;
+  }
+
+  async createScraperBot(bot: InsertScraperBot): Promise<ScraperBot> {
+    const [created] = await db.insert(scraperBots).values(bot).returning();
+    return created;
+  }
+
+  async updateScraperBot(id: string, updates: Partial<InsertScraperBot>): Promise<ScraperBot> {
+    const [updated] = await db.update(scraperBots)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(scraperBots.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScraperBot(id: string): Promise<void> {
+    await db.delete(scraperBots).where(eq(scraperBots.id, id));
+  }
+
+  async updateScraperBotStatus(id: string, status: string, errorMessage?: string): Promise<void> {
+    await db.update(scraperBots)
+      .set({ status, errorMessage: errorMessage || null, updatedAt: new Date() })
+      .where(eq(scraperBots.id, id));
+  }
+
+  // Source operations
+  async getAllScraperSources(): Promise<ScraperSource[]> {
+    return await db.select().from(scraperSources).orderBy(desc(scraperSources.createdAt));
+  }
+
+  async getScraperSourceById(id: string): Promise<ScraperSource | undefined> {
+    const [source] = await db.select().from(scraperSources).where(eq(scraperSources.id, id));
+    return source || undefined;
+  }
+
+  async getScraperSourcesByBotId(botId: string): Promise<ScraperSource[]> {
+    return await db.select().from(scraperSources).where(eq(scraperSources.botId, botId));
+  }
+
+  async createScraperSource(source: InsertScraperSource): Promise<ScraperSource> {
+    const [created] = await db.insert(scraperSources).values(source).returning();
+    return created;
+  }
+
+  async updateScraperSource(id: string, updates: Partial<InsertScraperSource>): Promise<ScraperSource> {
+    const [updated] = await db.update(scraperSources)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(scraperSources.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScraperSource(id: string): Promise<void> {
+    await db.delete(scraperSources).where(eq(scraperSources.id, id));
+  }
+
+  async updateSourceLastScraped(id: string): Promise<void> {
+    await db.update(scraperSources)
+      .set({ lastScrapedAt: new Date(), updatedAt: new Date() })
+      .where(eq(scraperSources.id, id));
+  }
+
+  // Scraper Lead operations
+  async getAllScraperLeads(): Promise<ScraperLead[]> {
+    return await db.select().from(scraperLeads).orderBy(desc(scraperLeads.capturedAt));
+  }
+
+  async getScraperLeadById(id: string): Promise<ScraperLead | undefined> {
+    const [lead] = await db.select().from(scraperLeads).where(eq(scraperLeads.id, id));
+    return lead || undefined;
+  }
+
+  async getScraperLeadsBySourceId(sourceId: string): Promise<ScraperLead[]> {
+    return await db.select().from(scraperLeads).where(eq(scraperLeads.sourceId, sourceId));
+  }
+
+  async createScraperLead(lead: InsertScraperLead): Promise<ScraperLead> {
+    const [created] = await db.insert(scraperLeads).values(lead).returning();
+    return created;
+  }
+
+  async updateScraperLeadStatus(id: string, status: string): Promise<void> {
+    await db.update(scraperLeads).set({ status }).where(eq(scraperLeads.id, id));
+  }
+
+  async deleteScraperLead(id: string): Promise<void> {
+    await db.delete(scraperLeads).where(eq(scraperLeads.id, id));
+  }
+
+  // Campaign operations
+  async getAllScraperCampaigns(): Promise<ScraperCampaign[]> {
+    return await db.select().from(scraperCampaigns).orderBy(desc(scraperCampaigns.createdAt));
+  }
+
+  async getScraperCampaignById(id: string): Promise<ScraperCampaign | undefined> {
+    const [campaign] = await db.select().from(scraperCampaigns).where(eq(scraperCampaigns.id, id));
+    return campaign || undefined;
+  }
+
+  async createScraperCampaign(campaign: InsertScraperCampaign): Promise<ScraperCampaign> {
+    const [created] = await db.insert(scraperCampaigns).values(campaign).returning();
+    return created;
+  }
+
+  async updateScraperCampaign(id: string, updates: Partial<InsertScraperCampaign>): Promise<ScraperCampaign> {
+    const [updated] = await db.update(scraperCampaigns)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(scraperCampaigns.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScraperCampaign(id: string): Promise<void> {
+    await db.delete(scraperCampaigns).where(eq(scraperCampaigns.id, id));
+  }
+
+  // Campaign Step operations
+  async getScraperCampaignSteps(campaignId: string): Promise<ScraperCampaignStep[]> {
+    return await db.select().from(scraperCampaignSteps)
+      .where(eq(scraperCampaignSteps.campaignId, campaignId))
+      .orderBy(asc(scraperCampaignSteps.stepOrder));
+  }
+
+  async createScraperCampaignStep(step: InsertScraperCampaignStep): Promise<ScraperCampaignStep> {
+    const [created] = await db.insert(scraperCampaignSteps).values(step).returning();
+    return created;
+  }
+
+  async updateScraperCampaignStep(id: string, updates: Partial<InsertScraperCampaignStep>): Promise<ScraperCampaignStep> {
+    const [updated] = await db.update(scraperCampaignSteps)
+      .set(updates)
+      .where(eq(scraperCampaignSteps.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteScraperCampaignStep(id: string): Promise<void> {
+    await db.delete(scraperCampaignSteps).where(eq(scraperCampaignSteps.id, id));
+  }
+
+  // Message Log operations
+  async getScraperMessageLogs(leadId?: string): Promise<ScraperMessageLog[]> {
+    if (leadId) {
+      return await db.select().from(scraperMessageLogs)
+        .where(eq(scraperMessageLogs.leadId, leadId))
+        .orderBy(desc(scraperMessageLogs.sentAt));
+    }
+    return await db.select().from(scraperMessageLogs).orderBy(desc(scraperMessageLogs.sentAt));
+  }
+
+  async createScraperMessageLog(log: InsertScraperMessageLog): Promise<ScraperMessageLog> {
+    const [created] = await db.insert(scraperMessageLogs).values(log).returning();
+    return created;
   }
 }
 
