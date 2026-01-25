@@ -1,4 +1,22 @@
-import type { Client, Lead, LeadMetadata, Form, FormElement, ExternalIntegration, InsertExternalIntegration } from "@shared/schema";
+import type { 
+  Client, 
+  Lead, 
+  LeadMetadata, 
+  Form, 
+  FormElement, 
+  ExternalIntegration, 
+  InsertExternalIntegration,
+  ScraperBot,
+  ScraperSource,
+  ScraperLead,
+  ScraperCampaign,
+  ScraperCampaignStep,
+  ScraperMessageLog,
+  InsertScraperBot,
+  InsertScraperSource,
+  InsertScraperCampaign,
+  InsertScraperCampaignStep
+} from "@shared/schema";
 
 const API_BASE = "/api";
 
@@ -551,5 +569,200 @@ export async function sendLandingPageTestWebhook(landingPageId: string): Promise
     const result = await response.json().catch(() => ({}));
     throw new Error(result.error || "Failed to send test webhook");
   }
+  return response.json();
+}
+
+// ============================================
+// GHOST SCRAPER MODULE
+// ============================================
+
+// Scraper Bots
+export async function getAllScraperBots(): Promise<ScraperBot[]> {
+  const response = await fetch(`${API_BASE}/scraper/bots`);
+  if (!response.ok) throw new Error("Failed to fetch bots");
+  return response.json();
+}
+
+export async function getScraperBotById(id: string): Promise<ScraperBot> {
+  const response = await fetch(`${API_BASE}/scraper/bots/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch bot");
+  return response.json();
+}
+
+export async function createScraperBot(bot: InsertScraperBot): Promise<ScraperBot> {
+  const response = await fetch(`${API_BASE}/scraper/bots`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(bot),
+  });
+  if (!response.ok) throw new Error("Failed to create bot");
+  return response.json();
+}
+
+export async function updateScraperBot(id: string, updates: Partial<InsertScraperBot>): Promise<ScraperBot> {
+  const response = await fetch(`${API_BASE}/scraper/bots/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error("Failed to update bot");
+  return response.json();
+}
+
+export async function deleteScraperBot(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/bots/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete bot");
+}
+
+// Scraper Sources
+export async function getAllScraperSources(): Promise<ScraperSource[]> {
+  const response = await fetch(`${API_BASE}/scraper/sources`);
+  if (!response.ok) throw new Error("Failed to fetch sources");
+  return response.json();
+}
+
+export async function getScraperSourceById(id: string): Promise<ScraperSource> {
+  const response = await fetch(`${API_BASE}/scraper/sources/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch source");
+  return response.json();
+}
+
+export async function createScraperSource(source: InsertScraperSource): Promise<ScraperSource> {
+  const response = await fetch(`${API_BASE}/scraper/sources`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(source),
+  });
+  if (!response.ok) throw new Error("Failed to create source");
+  return response.json();
+}
+
+export async function updateScraperSource(id: string, updates: Partial<InsertScraperSource>): Promise<ScraperSource> {
+  const response = await fetch(`${API_BASE}/scraper/sources/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error("Failed to update source");
+  return response.json();
+}
+
+export async function deleteScraperSource(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/sources/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete source");
+}
+
+// Scraper Leads
+export async function getAllScraperLeads(): Promise<ScraperLead[]> {
+  const response = await fetch(`${API_BASE}/scraper/leads`);
+  if (!response.ok) throw new Error("Failed to fetch scraper leads");
+  return response.json();
+}
+
+export async function getScraperLeadById(id: string): Promise<ScraperLead> {
+  const response = await fetch(`${API_BASE}/scraper/leads/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch scraper lead");
+  return response.json();
+}
+
+export async function updateScraperLeadStatus(id: string, status: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/leads/${id}/status`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  if (!response.ok) throw new Error("Failed to update lead status");
+}
+
+export async function deleteScraperLead(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/leads/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete scraper lead");
+}
+
+// Scraper Campaigns
+export async function getAllScraperCampaigns(): Promise<ScraperCampaign[]> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns`);
+  if (!response.ok) throw new Error("Failed to fetch campaigns");
+  return response.json();
+}
+
+export async function getScraperCampaignById(id: string): Promise<ScraperCampaign> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns/${id}`);
+  if (!response.ok) throw new Error("Failed to fetch campaign");
+  return response.json();
+}
+
+export async function createScraperCampaign(campaign: InsertScraperCampaign): Promise<ScraperCampaign> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(campaign),
+  });
+  if (!response.ok) throw new Error("Failed to create campaign");
+  return response.json();
+}
+
+export async function updateScraperCampaign(id: string, updates: Partial<InsertScraperCampaign>): Promise<ScraperCampaign> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error("Failed to update campaign");
+  return response.json();
+}
+
+export async function deleteScraperCampaign(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete campaign");
+}
+
+// Campaign Steps
+export async function getScraperCampaignSteps(campaignId: string): Promise<ScraperCampaignStep[]> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns/${campaignId}/steps`);
+  if (!response.ok) throw new Error("Failed to fetch campaign steps");
+  return response.json();
+}
+
+export async function createScraperCampaignStep(campaignId: string, step: Omit<InsertScraperCampaignStep, 'campaignId'>): Promise<ScraperCampaignStep> {
+  const response = await fetch(`${API_BASE}/scraper/campaigns/${campaignId}/steps`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(step),
+  });
+  if (!response.ok) throw new Error("Failed to create campaign step");
+  return response.json();
+}
+
+export async function updateScraperCampaignStep(id: string, updates: Partial<InsertScraperCampaignStep>): Promise<ScraperCampaignStep> {
+  const response = await fetch(`${API_BASE}/scraper/steps/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(updates),
+  });
+  if (!response.ok) throw new Error("Failed to update campaign step");
+  return response.json();
+}
+
+export async function deleteScraperCampaignStep(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/scraper/steps/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete campaign step");
+}
+
+// Message Logs
+export async function getScraperMessageLogs(leadId?: string): Promise<ScraperMessageLog[]> {
+  const url = leadId ? `${API_BASE}/scraper/logs?leadId=${leadId}` : `${API_BASE}/scraper/logs`;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error("Failed to fetch message logs");
   return response.json();
 }
