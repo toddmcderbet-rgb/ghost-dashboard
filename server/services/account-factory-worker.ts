@@ -1,7 +1,7 @@
 // Account Factory Worker - Puppeteer automation for Nextdoor signup
 import puppeteer from "puppeteer-extra";
 import StealthPlugin from "puppeteer-extra-plugin-stealth";
-import { Browser, Page } from "puppeteer";
+import { Browser, Page, ElementHandle } from "puppeteer";
 import { TextVerifiedService } from "./textverified";
 import { storage } from "../storage";
 import type { AccountFactoryJob } from "@shared/schema";
@@ -14,10 +14,12 @@ interface WorkerConfig {
   headless?: boolean;
 }
 
+// Module-level flag to prevent concurrent runs
+let isWorkerRunning = false;
+
 export class AccountFactoryWorker {
   private config: WorkerConfig;
   private textVerified: TextVerifiedService;
-  private isRunning = false;
 
   constructor(config: WorkerConfig) {
     this.config = config;
@@ -89,7 +91,7 @@ export class AccountFactoryWorker {
 
   // Type with human-like speed
   private async humanType(page: Page, selector: string, text: string): Promise<void> {
-    await page.waitForSelector(selector, { visible: true });
+    await page.waitForSelector(selector, { visible: true, timeout: 15000 });
     await page.click(selector);
     await this.humanDelay(100, 300);
     
@@ -98,9 +100,86 @@ export class AccountFactoryWorker {
     }
   }
 
+  // Find button by text content (Puppeteer-compatible)
+  private async findButtonByText(page: Page, textPatterns: string[]): Promise<ElementHandle<Element> | null> {
+    const buttons = await page.$$('button');
+    
+    for (const button of buttons) {
+      const text = await page.evaluate(el => el.textContent?.toLowerCase() || '', button);
+      for (const pattern of textPatterns) {
+        if (text.includes(pattern.toLowerCase())) {
+          return button;
+        }
+      }
+    }
+    return null;
+  }
+
+  // Check if we're on a success/dashboard page
+  private async isOnDashboard(page: Page): Promise<boolean> {
+    const url = page.url();
+    // Success indicators: moved past signup/verify pages
+    const successIndicators = ['/feed', '/news_feed', '/neighborhood', '/home', '/discover', '/get_started'];
+    const urlSuccess = successIndicators.some(indicator => url.includes(indicator));
+    
+    // Also check for auth cookies as confirmation
+    const cookies = await page.cookies();
+    const hasAuthCookie = cookies.some(c => 
+      c.name.includes('session') || 
+      c.name.includes('auth') || 
+      c.name.includes('csrf') ||
+      c.name.includes('user')
+    );
+    
+    return urlSuccess || hasAuthCookie;
+  }
+  
+  // Verify authentication by checking for logged-in UI elements
+  private async verifyLoggedIn(page: Page): Promise<boolean> {
+    try {
+      // Common logged-in indicators for Nextdoor
+      const loggedInSelectors = [
+        '[data-testid="user-menu"]',
+        '[class*="avatar"]',
+        '[class*="profile"]',
+        'nav [href*="profile"]',
+        '[class*="newsfeed"]',
+        '[class*="feed"]',
+      ];
+      
+      for (const selector of loggedInSelectors) {
+        const element = await page.$(selector);
+        if (element) {
+          console.log(`[AccountFactory] Found logged-in indicator: ${selector}`);
+          return true;
+        }
+      }
+      
+      // Fallback: check URL
+      return await this.isOnDashboard(page);
+    } catch {
+      return false;
+    }
+  }
+
+  // Check for error messages on page
+  private async getPageError(page: Page): Promise<string | null> {
+    try {
+      const errorElement = await page.$('[class*="error"], [class*="Error"], [role="alert"]');
+      if (errorElement) {
+        const errorText = await page.evaluate(el => el.textContent || '', errorElement);
+        if (errorText.trim()) {
+          return errorText.trim();
+        }
+      }
+    } catch {}
+    return null;
+  }
+
   // Process a single job
   async processJob(job: AccountFactoryJob): Promise<void> {
     let browser: Browser | null = null;
+    let rentalId: string | null = null;  // Track for cleanup
     
     try {
       console.log(`[AccountFactory] Processing job ${job.id} for ${job.firstName} ${job.lastName}`);
@@ -118,35 +197,70 @@ export class AccountFactoryWorker {
       await page.goto("https://nextdoor.com/join/", { waitUntil: "networkidle2", timeout: 60000 });
       await this.humanDelay(2000, 4000);
 
+      // Check for initial page error
+      const initialError = await this.getPageError(page);
+      if (initialError) {
+        throw new Error(`Page load error: ${initialError}`);
+      }
+
       // Fill signup form
       console.log("[AccountFactory] Filling signup form...");
       
-      // First name
-      await this.humanType(page, 'input[name="firstName"], input[data-testid="first-name"]', job.firstName);
+      // Try different selector patterns for each field
+      try {
+        await this.humanType(page, 'input[name="firstName"]', job.firstName);
+      } catch {
+        await this.humanType(page, 'input[data-testid="first-name"]', job.firstName);
+      }
       await this.humanDelay();
       
-      // Last name
-      await this.humanType(page, 'input[name="lastName"], input[data-testid="last-name"]', job.lastName);
+      try {
+        await this.humanType(page, 'input[name="lastName"]', job.lastName);
+      } catch {
+        await this.humanType(page, 'input[data-testid="last-name"]', job.lastName);
+      }
       await this.humanDelay();
       
-      // Email
-      await this.humanType(page, 'input[name="email"], input[type="email"]', job.generatedEmail);
+      try {
+        await this.humanType(page, 'input[name="email"]', job.generatedEmail);
+      } catch {
+        await this.humanType(page, 'input[type="email"]', job.generatedEmail);
+      }
       await this.humanDelay();
       
-      // Password
-      await this.humanType(page, 'input[name="password"], input[type="password"]', job.password);
+      try {
+        await this.humanType(page, 'input[name="password"]', job.password);
+      } catch {
+        await this.humanType(page, 'input[type="password"]', job.password);
+      }
       await this.humanDelay(1000, 2000);
 
       // Click signup/continue button
-      const signupButton = await page.$('button[type="submit"], button[data-testid="signup-button"]');
+      let signupButton = await page.$('button[type="submit"]');
+      if (!signupButton) {
+        signupButton = await this.findButtonByText(page, ['sign up', 'continue', 'next', 'join']);
+      }
+      
       if (signupButton) {
         await signupButton.click();
         await this.humanDelay(3000, 5000);
+      } else {
+        throw new Error("Could not find signup button");
+      }
+
+      // Check for post-signup errors
+      const postSignupError = await this.getPageError(page);
+      if (postSignupError) {
+        throw new Error(`Signup error: ${postSignupError}`);
       }
 
       // Wait for phone verification screen
       console.log("[AccountFactory] Waiting for phone verification screen...");
-      await page.waitForSelector('input[type="tel"], input[name="phone"]', { timeout: 30000 });
+      try {
+        await page.waitForSelector('input[type="tel"]', { timeout: 30000 });
+      } catch {
+        await page.waitForSelector('input[name="phone"]', { timeout: 10000 });
+      }
 
       // Update status to verifying
       await storage.updateAccountFactoryJob(job.id, { status: "verifying" });
@@ -154,6 +268,7 @@ export class AccountFactoryWorker {
       // Rent a phone number from TextVerified
       console.log("[AccountFactory] Renting phone number from TextVerified...");
       const rental = await this.textVerified.rentNumber();
+      rentalId = rental.id;  // Track for cleanup on failure
       
       await storage.updateAccountFactoryJob(job.id, {
         phoneNumber: rental.number,
@@ -161,14 +276,22 @@ export class AccountFactoryWorker {
       });
 
       // Enter phone number
-      await this.humanType(page, 'input[type="tel"], input[name="phone"]', rental.number);
+      try {
+        await this.humanType(page, 'input[type="tel"]', rental.number);
+      } catch {
+        await this.humanType(page, 'input[name="phone"]', rental.number);
+      }
       await this.humanDelay();
 
       // Click send code button
-      const sendCodeButton = await page.$('button[type="submit"], button:has-text("Send"), button:has-text("Verify")');
+      let sendCodeButton = await page.$('button[type="submit"]');
+      if (!sendCodeButton) {
+        sendCodeButton = await this.findButtonByText(page, ['send', 'verify', 'text me', 'call me', 'continue']);
+      }
+      
       if (sendCodeButton) {
         await sendCodeButton.click();
-        console.log("[AccountFactory] Code sent, polling for SMS...");
+        console.log("[AccountFactory] Code request sent, polling for SMS...");
         await this.humanDelay(2000, 3000);
       }
 
@@ -176,29 +299,92 @@ export class AccountFactoryWorker {
       const smsCode = await this.textVerified.pollForCode(rental.id);
       
       if (!smsCode) {
-        throw new Error("Failed to receive SMS verification code");
+        throw new Error("Failed to receive SMS verification code after multiple attempts");
       }
 
       console.log(`[AccountFactory] Received SMS code: ${smsCode}`);
       await storage.updateAccountFactoryJob(job.id, { smsCode });
 
-      // Enter verification code
-      await this.humanType(page, 'input[name="code"], input[data-testid="verification-code"]', smsCode);
+      // Wait for code input field
+      await this.humanDelay(1000, 2000);
+      
+      // Enter verification code - try different selectors
+      try {
+        await this.humanType(page, 'input[name="code"]', smsCode);
+      } catch {
+        try {
+          await this.humanType(page, 'input[data-testid="verification-code"]', smsCode);
+        } catch {
+          // Try any visible text input that appeared after phone step
+          await this.humanType(page, 'input[type="text"]', smsCode);
+        }
+      }
       await this.humanDelay();
 
       // Submit verification
-      const verifyButton = await page.$('button[type="submit"], button:has-text("Verify"), button:has-text("Continue")');
+      let verifyButton = await page.$('button[type="submit"]');
+      if (!verifyButton) {
+        verifyButton = await this.findButtonByText(page, ['verify', 'continue', 'confirm', 'submit']);
+      }
+      
       if (verifyButton) {
         await verifyButton.click();
-        await this.humanDelay(3000, 5000);
+        await this.humanDelay(5000, 8000);
       }
 
-      // Check if verification was successful
-      console.log("[AccountFactory] Checking verification status...");
-      await this.humanDelay(5000, 6000);
+      // Verify we reached success state
+      console.log("[AccountFactory] Checking for success state...");
+      
+      // Wait for navigation or success indicators
+      await this.humanDelay(3000, 5000);
+      
+      // Check for errors
+      const verificationError = await this.getPageError(page);
+      if (verificationError && verificationError.toLowerCase().includes('error')) {
+        throw new Error(`Verification failed: ${verificationError}`);
+      }
+
+      // Check if we reached a logged-in state using multiple methods
+      const currentUrl = page.url();
+      console.log(`[AccountFactory] Current URL: ${currentUrl}`);
+      
+      const isLoggedIn = await this.verifyLoggedIn(page);
+      const isOnDash = await this.isOnDashboard(page);
+      
+      if (!isLoggedIn && !isOnDash) {
+        // Nextdoor may require additional steps
+        if (currentUrl.includes('address')) {
+          throw new Error("Account requires address verification - manually complete setup");
+        }
+        if (currentUrl.includes('verify') || currentUrl.includes('phone')) {
+          throw new Error("Phone verification incomplete - SMS code may have been invalid");
+        }
+        if (currentUrl.includes('join') || currentUrl.includes('signup')) {
+          throw new Error("Still on signup page - form submission may have failed");
+        }
+        // Allow continuing if we're past phone verification but on an unknown page
+        console.log("[AccountFactory] Warning: Unknown post-verification page, proceeding with cookie export");
+      }
 
       // Export cookies
       const cookies = await page.cookies();
+      
+      // Require at least some cookies as basic validation
+      if (cookies.length < 3) {
+        throw new Error(`Insufficient cookies (${cookies.length}) - account may not be authenticated`);
+      }
+      
+      // Check for specific auth-related cookies
+      const hasSessionCookie = cookies.some(c => 
+        c.name.toLowerCase().includes('session') || 
+        c.name.toLowerCase().includes('auth') ||
+        c.name.toLowerCase().includes('user')
+      );
+      
+      if (!hasSessionCookie && !isLoggedIn) {
+        console.log("[AccountFactory] Warning: No obvious auth cookie found, but proceeding");
+      }
+      
       const cookiesJson = JSON.stringify(cookies);
 
       // Create bot record
@@ -224,6 +410,12 @@ export class AccountFactoryWorker {
     } catch (error) {
       console.error(`[AccountFactory] Job ${job.id} failed:`, error);
       
+      // Cancel TextVerified rental to avoid wasting credits
+      if (rentalId) {
+        console.log(`[AccountFactory] Cancelling TextVerified rental ${rentalId}`);
+        await this.textVerified.cancelVerification(rentalId).catch(() => {});
+      }
+      
       await storage.updateAccountFactoryJob(job.id, {
         status: "failed",
         errorMessage: error instanceof Error ? error.message : "Unknown error",
@@ -237,12 +429,12 @@ export class AccountFactoryWorker {
 
   // Process all pending jobs
   async processPendingJobs(): Promise<void> {
-    if (this.isRunning) {
-      console.log("[AccountFactory] Worker already running");
+    if (isWorkerRunning) {
+      console.log("[AccountFactory] Worker already running, skipping");
       return;
     }
 
-    this.isRunning = true;
+    isWorkerRunning = true;
     
     try {
       const jobs = await storage.getAllAccountFactoryJobs();
@@ -257,23 +449,26 @@ export class AccountFactoryWorker {
         await this.humanDelay(5000, 10000);
       }
     } finally {
-      this.isRunning = false;
+      isWorkerRunning = false;
     }
   }
 }
 
-// Singleton instance for running the worker
-let workerInstance: AccountFactoryWorker | null = null;
-
+// Export function to start worker
 export async function startAccountFactoryWorker(apiKey: string): Promise<void> {
-  workerInstance = new AccountFactoryWorker({
+  if (isWorkerRunning) {
+    console.log("[AccountFactory] Worker already running, request ignored");
+    return;
+  }
+  
+  const worker = new AccountFactoryWorker({
     textVerifiedApiKey: apiKey,
     headless: true,
   });
   
-  await workerInstance.processPendingJobs();
+  await worker.processPendingJobs();
 }
 
-export function getAccountFactoryWorker(): AccountFactoryWorker | null {
-  return workerInstance;
+export function isFactoryWorkerRunning(): boolean {
+  return isWorkerRunning;
 }
