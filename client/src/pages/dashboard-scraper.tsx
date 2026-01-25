@@ -32,7 +32,10 @@ import {
   X,
   Eye,
   Clock,
-  Target
+  Target,
+  Factory,
+  Play,
+  Loader2
 } from "lucide-react";
 import {
   AlertDialog,
@@ -57,9 +60,13 @@ import {
   getAllScraperLeads,
   updateScraperLeadStatus,
   getAllScraperCampaigns,
-  getScraperMessageLogs
+  getScraperMessageLogs,
+  getAllAccountFactoryJobs,
+  startAccountFactory,
+  deleteAccountFactoryJob
 } from "@/lib/api";
-import type { ScraperBot, ScraperSource, ScraperLead, ScraperCampaign, ScraperMessageLog, InsertScraperBot, InsertScraperSource } from "@shared/schema";
+import type { ScraperBot, ScraperSource, ScraperLead, ScraperCampaign, ScraperMessageLog, AccountFactoryJob, InsertScraperBot, InsertScraperSource } from "@shared/schema";
+import { Textarea } from "@/components/ui/textarea";
 import { format } from "date-fns";
 import { toast } from "@/hooks/use-toast";
 
@@ -94,6 +101,13 @@ export default function DashboardScraper() {
   const [keywordInput, setKeywordInput] = useState("");
   const [sourceToDelete, setSourceToDelete] = useState<ScraperSource | null>(null);
 
+  // Account Factory form state
+  const [factoryForm, setFactoryForm] = useState({
+    textVerifiedApiKey: "",
+    proxyList: "",
+    baseEmail: ""
+  });
+
   // Data queries
   const { data: bots = [] } = useQuery({
     queryKey: ["scraperBots"],
@@ -119,6 +133,33 @@ export default function DashboardScraper() {
   const { data: logs = [] } = useQuery({
     queryKey: ["scraperLogs"],
     queryFn: () => getScraperMessageLogs(),
+  });
+
+  const { data: factoryJobs = [] } = useQuery({
+    queryKey: ["factoryJobs"],
+    queryFn: getAllAccountFactoryJobs,
+    refetchInterval: 5000,
+  });
+
+  // Factory mutations
+  const startFactoryMutation = useMutation({
+    mutationFn: startAccountFactory,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
+      setFactoryForm({ textVerifiedApiKey: "", proxyList: "", baseEmail: "" });
+      toast({ title: "Factory Started", description: data.message });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to start account factory", variant: "destructive" });
+    },
+  });
+
+  const deleteFactoryJobMutation = useMutation({
+    mutationFn: deleteAccountFactoryJob,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
+      toast({ title: "Job deleted" });
+    },
   });
 
   // Bot mutations
@@ -301,6 +342,9 @@ export default function DashboardScraper() {
               </TabsTrigger>
               <TabsTrigger value="logs" className="data-[state=active]:bg-neutral-800" data-testid="tab-logs">
                 <Clock className="w-4 h-4 mr-2" /> Logs
+              </TabsTrigger>
+              <TabsTrigger value="factory" className="data-[state=active]:bg-neutral-800" data-testid="tab-factory">
+                <Factory className="w-4 h-4 mr-2" /> Account Creator
               </TabsTrigger>
             </TabsList>
 
@@ -806,6 +850,147 @@ export default function DashboardScraper() {
                   )}
                 </CardContent>
               </Card>
+            </TabsContent>
+
+            {/* Account Creator Tab */}
+            <TabsContent value="factory" className="space-y-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* Factory Form */}
+                <Card className="bg-neutral-900 border-neutral-800">
+                  <CardHeader>
+                    <CardTitle className="text-white flex items-center gap-2">
+                      <Factory className="w-5 h-5 text-purple-400" />
+                      Account Factory
+                    </CardTitle>
+                    <CardDescription>
+                      Mass-create verified Nextdoor accounts using TextVerified SMS verification
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2">
+                      <Label className="text-neutral-300">TextVerified API Key</Label>
+                      <Input
+                        type="password"
+                        placeholder="Bearer your_api_key_here"
+                        value={factoryForm.textVerifiedApiKey}
+                        onChange={(e) => setFactoryForm({ ...factoryForm, textVerifiedApiKey: e.target.value })}
+                        className="bg-neutral-800 border-neutral-700"
+                        data-testid="input-textverified-key"
+                      />
+                      <p className="text-xs text-neutral-500">Your TextVerified API bearer token</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-neutral-300">Proxy List</Label>
+                      <Textarea
+                        placeholder="http://user:pass@host:port&#10;http://user:pass@host:port&#10;..."
+                        value={factoryForm.proxyList}
+                        onChange={(e) => setFactoryForm({ ...factoryForm, proxyList: e.target.value })}
+                        className="bg-neutral-800 border-neutral-700 min-h-[120px] font-mono text-sm"
+                        data-testid="textarea-proxy-list"
+                      />
+                      <p className="text-xs text-neutral-500">One proxy per line (Webshare format)</p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className="text-neutral-300">Base Email (Gmail)</Label>
+                      <Input
+                        type="email"
+                        placeholder="nextdoormember@gmail.com"
+                        value={factoryForm.baseEmail}
+                        onChange={(e) => setFactoryForm({ ...factoryForm, baseEmail: e.target.value })}
+                        className="bg-neutral-800 border-neutral-700"
+                        data-testid="input-base-email"
+                      />
+                      <p className="text-xs text-neutral-500">Gmail aliases will be generated (e.g., email+peter92@gmail.com)</p>
+                    </div>
+
+                    <Button
+                      onClick={() => startFactoryMutation.mutate(factoryForm)}
+                      disabled={!factoryForm.textVerifiedApiKey || !factoryForm.proxyList || !factoryForm.baseEmail || startFactoryMutation.isPending}
+                      className="w-full bg-purple-600 hover:bg-purple-700"
+                      data-testid="button-start-factory"
+                    >
+                      {startFactoryMutation.isPending ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Starting...
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-4 h-4 mr-2" />
+                          Start Factory
+                        </>
+                      )}
+                    </Button>
+                  </CardContent>
+                </Card>
+
+                {/* Factory Jobs */}
+                <Card className="bg-neutral-900 border-neutral-800">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-white">Job Queue</CardTitle>
+                      <Badge variant="outline" className="text-purple-400 border-purple-500/50">
+                        {factoryJobs.length} jobs
+                      </Badge>
+                    </div>
+                    <CardDescription>Account creation status and progress</CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {factoryJobs.length === 0 ? (
+                      <div className="text-center py-8 text-neutral-500">
+                        <Factory className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                        <p>No jobs in queue</p>
+                        <p className="text-sm">Start the factory to create accounts</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                        {factoryJobs.map((job) => (
+                          <div
+                            key={job.id}
+                            className="p-3 bg-neutral-800 rounded-lg border border-neutral-700"
+                          >
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium text-white">
+                                  {job.firstName} {job.lastName}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className={
+                                    job.status === "completed" ? "text-green-400 border-green-500/50" :
+                                    job.status === "failed" ? "text-red-400 border-red-500/50" :
+                                    job.status === "in_progress" ? "text-blue-400 border-blue-500/50" :
+                                    job.status === "verifying" ? "text-yellow-400 border-yellow-500/50" :
+                                    "text-neutral-400 border-neutral-500/50"
+                                  }
+                                >
+                                  {job.status}
+                                </Badge>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => deleteFactoryJobMutation.mutate(job.id)}
+                                className="text-neutral-400 hover:text-red-400"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                            <div className="text-xs text-neutral-500 space-y-1">
+                              <div><span className="text-neutral-400">Email:</span> {job.generatedEmail}</div>
+                              <div><span className="text-neutral-400">Proxy:</span> {job.proxyString.substring(0, 40)}...</div>
+                              {job.phoneNumber && <div><span className="text-neutral-400">Phone:</span> {job.phoneNumber}</div>}
+                              {job.errorMessage && <div className="text-red-400">{job.errorMessage}</div>}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
             </TabsContent>
           </Tabs>
         </div>
