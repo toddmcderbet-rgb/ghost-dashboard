@@ -102,10 +102,21 @@ export default function DashboardScraper() {
   const [sourceToDelete, setSourceToDelete] = useState<ScraperSource | null>(null);
 
   // Account Factory form state
+  const [factoryMode, setFactoryMode] = useState<"single" | "bulk">("single");
   const [factoryForm, setFactoryForm] = useState({
     textVerifiedApiKey: "",
-    proxyList: "",
-    baseEmail: ""
+    baseEmail: "nextdoormember@gmail.com",
+    // Single bot fields
+    firstName: "",
+    lastName: "",
+    proxy: "",
+    password: "",
+    address: "",
+    city: "",
+    state: "",
+    zipCode: "",
+    // Bulk import
+    bulkData: ""
   });
 
   // Data queries
@@ -146,7 +157,19 @@ export default function DashboardScraper() {
     mutationFn: startAccountFactory,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
-      setFactoryForm({ textVerifiedApiKey: "", proxyList: "", baseEmail: "" });
+      // Reset form fields but keep API key and base email
+      setFactoryForm(prev => ({
+        ...prev,
+        firstName: "",
+        lastName: "",
+        proxy: "",
+        password: "",
+        address: "",
+        city: "",
+        state: "",
+        zipCode: "",
+        bulkData: ""
+      }));
       toast({ title: "Factory Started", description: data.message });
     },
     onError: () => {
@@ -863,66 +886,247 @@ export default function DashboardScraper() {
                       Account Factory
                     </CardTitle>
                     <CardDescription>
-                      Mass-create verified Nextdoor accounts using TextVerified SMS verification
+                      Create verified Nextdoor accounts with TextVerified SMS verification
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="space-y-2">
-                      <Label className="text-neutral-300">TextVerified API Key</Label>
-                      <Input
-                        type="password"
-                        placeholder="Bearer your_api_key_here"
-                        value={factoryForm.textVerifiedApiKey}
-                        onChange={(e) => setFactoryForm({ ...factoryForm, textVerifiedApiKey: e.target.value })}
-                        className="bg-neutral-800 border-neutral-700"
-                        data-testid="input-textverified-key"
-                      />
-                      <p className="text-xs text-neutral-500">Your TextVerified API bearer token</p>
+                    {/* API Key and Base Email - Always visible */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-2">
+                        <Label className="text-neutral-300">TextVerified API Key</Label>
+                        <Input
+                          type="password"
+                          placeholder="Bearer your_api_key"
+                          value={factoryForm.textVerifiedApiKey}
+                          onChange={(e) => setFactoryForm({ ...factoryForm, textVerifiedApiKey: e.target.value })}
+                          className="bg-neutral-800 border-neutral-700"
+                          data-testid="input-textverified-key"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-neutral-300">Base Email (Gmail)</Label>
+                        <Input
+                          type="email"
+                          placeholder="nextdoormember@gmail.com"
+                          value={factoryForm.baseEmail}
+                          onChange={(e) => setFactoryForm({ ...factoryForm, baseEmail: e.target.value })}
+                          className="bg-neutral-800 border-neutral-700"
+                          data-testid="input-base-email"
+                        />
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
-                      <Label className="text-neutral-300">Proxy List</Label>
-                      <Textarea
-                        placeholder="http://user:pass@host:port&#10;http://user:pass@host:port&#10;..."
-                        value={factoryForm.proxyList}
-                        onChange={(e) => setFactoryForm({ ...factoryForm, proxyList: e.target.value })}
-                        className="bg-neutral-800 border-neutral-700 min-h-[120px] font-mono text-sm"
-                        data-testid="textarea-proxy-list"
-                      />
-                      <p className="text-xs text-neutral-500">One proxy per line (Webshare format)</p>
+                    {/* Mode Toggle */}
+                    <div className="flex gap-2 border-b border-neutral-700 pb-2">
+                      <Button
+                        variant={factoryMode === "single" ? "default" : "ghost"}
+                        size="sm"
+                        onClick={() => setFactoryMode("single")}
+                        className={factoryMode === "single" ? "bg-purple-600" : "text-neutral-400"}
+                      >
+                        Single Bot
+                      </Button>
+                      <Button
+                        variant={factoryMode === "bulk" ? "default" : "ghost"}
+                        size="sm"
+                        onClick={() => setFactoryMode("bulk")}
+                        className={factoryMode === "bulk" ? "bg-purple-600" : "text-neutral-400"}
+                      >
+                        Bulk Import
+                      </Button>
                     </div>
 
-                    <div className="space-y-2">
-                      <Label className="text-neutral-300">Base Email (Gmail)</Label>
-                      <Input
-                        type="email"
-                        placeholder="nextdoormember@gmail.com"
-                        value={factoryForm.baseEmail}
-                        onChange={(e) => setFactoryForm({ ...factoryForm, baseEmail: e.target.value })}
-                        className="bg-neutral-800 border-neutral-700"
-                        data-testid="input-base-email"
-                      />
-                      <p className="text-xs text-neutral-500">Gmail aliases will be generated (e.g., email+peter92@gmail.com)</p>
-                    </div>
+                    {factoryMode === "single" ? (
+                      <>
+                        {/* Single Bot Creation */}
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-2">
+                            <Label className="text-neutral-300">First Name</Label>
+                            <Input
+                              placeholder="Jason"
+                              value={factoryForm.firstName}
+                              onChange={(e) => setFactoryForm({ ...factoryForm, firstName: e.target.value })}
+                              className="bg-neutral-800 border-neutral-700"
+                              data-testid="input-first-name"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-neutral-300">Last Name</Label>
+                            <Input
+                              placeholder="Smith"
+                              value={factoryForm.lastName}
+                              onChange={(e) => setFactoryForm({ ...factoryForm, lastName: e.target.value })}
+                              className="bg-neutral-800 border-neutral-700"
+                              data-testid="input-last-name"
+                            />
+                          </div>
+                        </div>
 
-                    <Button
-                      onClick={() => startFactoryMutation.mutate(factoryForm)}
-                      disabled={!factoryForm.textVerifiedApiKey || !factoryForm.proxyList || !factoryForm.baseEmail || startFactoryMutation.isPending}
-                      className="w-full bg-purple-600 hover:bg-purple-700"
-                      data-testid="button-start-factory"
-                    >
-                      {startFactoryMutation.isPending ? (
-                        <>
-                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          Starting...
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-4 h-4 mr-2" />
-                          Start Factory
-                        </>
-                      )}
-                    </Button>
+                        {/* Auto-generated email preview */}
+                        {factoryForm.firstName && factoryForm.baseEmail && (
+                          <div className="p-2 bg-neutral-800 rounded border border-neutral-700">
+                            <p className="text-xs text-neutral-400">Generated Email:</p>
+                            <p className="text-sm text-purple-400 font-mono">
+                              {factoryForm.baseEmail.replace("@", `+${factoryForm.firstName.toLowerCase()}@`)}
+                            </p>
+                          </div>
+                        )}
+
+                        <div className="space-y-2">
+                          <Label className="text-neutral-300">Address</Label>
+                          <Input
+                            placeholder="123 Main St"
+                            value={factoryForm.address}
+                            onChange={(e) => setFactoryForm({ ...factoryForm, address: e.target.value })}
+                            className="bg-neutral-800 border-neutral-700"
+                            data-testid="input-address"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-3">
+                          <div className="space-y-2">
+                            <Label className="text-neutral-300">City</Label>
+                            <Input
+                              placeholder="Los Angeles"
+                              value={factoryForm.city}
+                              onChange={(e) => setFactoryForm({ ...factoryForm, city: e.target.value })}
+                              className="bg-neutral-800 border-neutral-700"
+                              data-testid="input-city"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-neutral-300">State</Label>
+                            <Input
+                              placeholder="CA"
+                              value={factoryForm.state}
+                              onChange={(e) => setFactoryForm({ ...factoryForm, state: e.target.value })}
+                              className="bg-neutral-800 border-neutral-700"
+                              data-testid="input-state"
+                            />
+                          </div>
+                          <div className="space-y-2">
+                            <Label className="text-neutral-300">ZIP</Label>
+                            <Input
+                              placeholder="90001"
+                              value={factoryForm.zipCode}
+                              onChange={(e) => setFactoryForm({ ...factoryForm, zipCode: e.target.value })}
+                              className="bg-neutral-800 border-neutral-700"
+                              data-testid="input-zip"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-neutral-300">Proxy (Webshare format)</Label>
+                          <Input
+                            placeholder="http://user:pass@host:port"
+                            value={factoryForm.proxy}
+                            onChange={(e) => setFactoryForm({ ...factoryForm, proxy: e.target.value })}
+                            className="bg-neutral-800 border-neutral-700 font-mono text-sm"
+                            data-testid="input-proxy"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <Label className="text-neutral-300">Password (optional - auto-generated if empty)</Label>
+                          <Input
+                            type="text"
+                            placeholder="Leave empty for auto-generate"
+                            value={factoryForm.password}
+                            onChange={(e) => setFactoryForm({ ...factoryForm, password: e.target.value })}
+                            className="bg-neutral-800 border-neutral-700"
+                            data-testid="input-password"
+                          />
+                        </div>
+
+                        <Button
+                          onClick={() => startFactoryMutation.mutate({
+                            mode: "single",
+                            textVerifiedApiKey: factoryForm.textVerifiedApiKey,
+                            baseEmail: factoryForm.baseEmail,
+                            bots: [{
+                              firstName: factoryForm.firstName,
+                              lastName: factoryForm.lastName,
+                              proxy: factoryForm.proxy,
+                              password: factoryForm.password,
+                              address: factoryForm.address,
+                              city: factoryForm.city,
+                              state: factoryForm.state,
+                              zipCode: factoryForm.zipCode
+                            }]
+                          })}
+                          disabled={!factoryForm.textVerifiedApiKey || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
+                          className="w-full bg-purple-600 hover:bg-purple-700"
+                          data-testid="button-create-bot"
+                        >
+                          {startFactoryMutation.isPending ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Creating...
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-4 h-4 mr-2" />
+                              Create Bot
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        {/* Bulk Import */}
+                        <div className="space-y-2">
+                          <Label className="text-neutral-300">Bulk Bot Data (CSV format)</Label>
+                          <Textarea
+                            placeholder="firstName,lastName,address,city,state,zip,proxy,password&#10;Jason,Smith,123 Main St,Los Angeles,CA,90001,http://user:pass@host:port,&#10;Sarah,Johnson,456 Oak Ave,San Diego,CA,92101,http://user:pass@host:port,"
+                            value={factoryForm.bulkData}
+                            onChange={(e) => setFactoryForm({ ...factoryForm, bulkData: e.target.value })}
+                            className="bg-neutral-800 border-neutral-700 min-h-[200px] font-mono text-sm"
+                            data-testid="textarea-bulk-data"
+                          />
+                          <p className="text-xs text-neutral-500">
+                            Format: firstName,lastName,address,city,state,zip,proxy,password (password optional)
+                          </p>
+                        </div>
+
+                        <Button
+                          onClick={() => {
+                            const lines = factoryForm.bulkData.split("\n").filter(l => l.trim() && !l.startsWith("firstName"));
+                            const bots = lines.map(line => {
+                              const [firstName, lastName, address, city, state, zipCode, proxy, password] = line.split(",").map(s => s.trim());
+                              return { firstName, lastName, address, city, state, zipCode, proxy, password: password || "" };
+                            }).filter(b => b.firstName && b.lastName && b.proxy);
+                            
+                            if (bots.length === 0) {
+                              toast({ title: "Error", description: "No valid bot data found", variant: "destructive" });
+                              return;
+                            }
+                            
+                            startFactoryMutation.mutate({
+                              mode: "bulk",
+                              textVerifiedApiKey: factoryForm.textVerifiedApiKey,
+                              baseEmail: factoryForm.baseEmail,
+                              bots
+                            });
+                          }}
+                          disabled={!factoryForm.textVerifiedApiKey || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}
+                          className="w-full bg-purple-600 hover:bg-purple-700"
+                          data-testid="button-bulk-import"
+                        >
+                          {startFactoryMutation.isPending ? (
+                            <>
+                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                              Importing...
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-4 h-4 mr-2" />
+                              Import & Start Factory
+                            </>
+                          )}
+                        </Button>
+                      </>
+                    )}
                   </CardContent>
                 </Card>
 

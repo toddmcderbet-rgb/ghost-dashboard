@@ -775,7 +775,23 @@ export async function getAllAccountFactoryJobs(): Promise<AccountFactoryJob[]> {
   return response.json();
 }
 
-export async function startAccountFactory(data: { textVerifiedApiKey: string; proxyList: string; baseEmail: string }): Promise<{ message: string; jobs: AccountFactoryJob[] }> {
+interface BotData {
+  firstName: string;
+  lastName: string;
+  proxy: string;
+  password?: string;
+  address: string;
+  city: string;
+  state: string;
+  zipCode: string;
+}
+
+export async function startAccountFactory(data: { 
+  mode: "single" | "bulk";
+  textVerifiedApiKey: string; 
+  baseEmail: string;
+  bots: BotData[];
+}): Promise<{ message: string; jobs: AccountFactoryJob[] }> {
   const response = await fetch(`${API_BASE}/account-factory/start`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
