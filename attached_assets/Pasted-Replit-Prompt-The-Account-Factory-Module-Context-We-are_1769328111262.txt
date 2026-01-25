@@ -1,0 +1,54 @@
+Replit Prompt: The "Account Factory" Module
+Context: We are building the "Ghost Scraper". I need you to implement a specific sub-module called the "Account Creator Wizard".
+
+Goal: A Dashboard UI that allows me to mass-create verified Nextdoor accounts using my Proxy list and a single Gmail alias, with a "Human-in-the-Loop" step for SMS verification.
+
+1. The UI (Dashboard > Account Creator)
+Create a new page/tab with the following inputs:
+
+TextVerified API Key: Secure Input for the User's Bearer Token (Basic ... or Bearer ...).
+Proxy List (Text Area): Accepts a list of proxies (one per line).
+Base Email: Input field (e.g., nextdoormember@gmail.com).
+Start Button: "Start Factory".
+2. The Logic (Puppeteer Worker)
+When "Start Factory" is clicked, the backend should:
+
+Parse Proxies: Read the list.
+Generate Smart Identity:
+Name Generation: Randomly generate a realistic American First Name (e.g., "Peter") and Last Name (e.g., "Michelson").
+Smart Email Alias: Construct the email using the Base Email input + the generated First Name.
+Logic: base_email_username + "+" + first_name + random_digits + @gmail.com
+Example: nextdoormember+peter92@gmail.com.
+Password: Generate a secure password.
+Launch Browser: Start Puppeteer matching the proxy for that bot.
+Automate Signup: Navigate to Nextdoor, fill the form, and reach the "Verify Phone" screen.
+3. API Integration: Automated SMS Verification
+Instead of pausing for manual input, the system MUST use the TextVerified API to handle verification automatically.
+
+Step A: Rent Number
+
+Call: POST https://www.textverified.com/api/pub/v2/verifications
+Headers: Authorization: Bearer <API_KEY>
+Body: { "id": 16 } (Check API for 'Nextdoor' service ID, typically around 16 or search via /api/pub/v2/services).
+Action: Extract the number from the JSON response and enter it into the Nextdoor form via Puppeteer.
+Step B: Submit Phone to Nextdoor
+
+Click "Send Code" in the Puppeteer browser.
+Step C: Poll for Code
+
+Loop: Poll the verification status every 3 seconds.
+Call: GET https://www.textverified.com/api/pub/v2/verifications/{id} (Use ID from Step A).
+Logic:
+If state == "verificationPending": Continue polling.
+If state == "verificationCompleted" AND sms field has content: Extract the Code.
+If state == "verificationTimedOut": Abort and retry.
+Step D: Verify
+
+Enter the extracted SMS code into Nextdoor via Puppeteer.
+Submit form.
+4. Final Output
+Once verified, Export the Cookies from the browser.
+Create a new record in the 
+
+BotAccount
+ database table.

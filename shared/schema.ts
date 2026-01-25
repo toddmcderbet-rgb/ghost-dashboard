@@ -803,3 +803,35 @@ export const scraperMessageLogsRelations = relations(scraperMessageLogs, ({ one 
 export const insertScraperMessageLogSchema = createInsertSchema(scraperMessageLogs).omit({ id: true, sentAt: true });
 export type InsertScraperMessageLog = z.infer<typeof insertScraperMessageLogSchema>;
 export type ScraperMessageLog = typeof scraperMessageLogs.$inferSelect;
+
+// Account Factory Jobs - Track automated account creation
+export const accountFactoryJobs = pgTable("account_factory_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  status: varchar("status", { length: 30 }).notNull().default("pending"), // pending, in_progress, verifying, completed, failed
+  proxyString: text("proxy_string").notNull(),
+  baseEmail: text("base_email").notNull(),
+  generatedEmail: text("generated_email").notNull(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  password: text("password").notNull(),
+  phoneNumber: text("phone_number"), // rented from TextVerified
+  verificationId: text("verification_id"), // TextVerified verification ID
+  smsCode: text("sms_code"), // received SMS code
+  cookies: text("cookies"), // exported session cookies (JSON)
+  botId: varchar("bot_id").references(() => scraperBots.id, { onDelete: "set null" }), // created bot record
+  errorMessage: text("error_message"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const accountFactoryJobsRelations = relations(accountFactoryJobs, ({ one }) => ({
+  bot: one(scraperBots, {
+    fields: [accountFactoryJobs.botId],
+    references: [scraperBots.id],
+  }),
+}));
+
+export const insertAccountFactoryJobSchema = createInsertSchema(accountFactoryJobs).omit({ id: true, createdAt: true, updatedAt: true, completedAt: true });
+export type InsertAccountFactoryJob = z.infer<typeof insertAccountFactoryJobSchema>;
+export type AccountFactoryJob = typeof accountFactoryJobs.$inferSelect;

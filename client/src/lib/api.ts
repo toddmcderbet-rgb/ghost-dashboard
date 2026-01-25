@@ -12,6 +12,7 @@ import type {
   ScraperCampaign,
   ScraperCampaignStep,
   ScraperMessageLog,
+  AccountFactoryJob,
   InsertScraperBot,
   InsertScraperSource,
   InsertScraperCampaign,
@@ -765,4 +766,28 @@ export async function getScraperMessageLogs(leadId?: string): Promise<ScraperMes
   const response = await fetch(url);
   if (!response.ok) throw new Error("Failed to fetch message logs");
   return response.json();
+}
+
+// Account Factory operations
+export async function getAllAccountFactoryJobs(): Promise<AccountFactoryJob[]> {
+  const response = await fetch(`${API_BASE}/account-factory/jobs`);
+  if (!response.ok) throw new Error("Failed to fetch account factory jobs");
+  return response.json();
+}
+
+export async function startAccountFactory(data: { textVerifiedApiKey: string; proxyList: string; baseEmail: string }): Promise<{ message: string; jobs: AccountFactoryJob[] }> {
+  const response = await fetch(`${API_BASE}/account-factory/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to start account factory");
+  return response.json();
+}
+
+export async function deleteAccountFactoryJob(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE}/account-factory/jobs/${id}`, {
+    method: "DELETE",
+  });
+  if (!response.ok) throw new Error("Failed to delete job");
 }

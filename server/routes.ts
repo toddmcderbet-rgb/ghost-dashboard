@@ -2744,6 +2744,111 @@ export async function registerRoutes(
     }
   });
 
+  // Account Factory endpoints
+  app.get("/api/account-factory/jobs", async (req, res) => {
+    try {
+      const jobs = await storage.getAllAccountFactoryJobs();
+      res.json(jobs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch account factory jobs" });
+    }
+  });
+
+  app.get("/api/account-factory/jobs/:id", async (req, res) => {
+    try {
+      const job = await storage.getAccountFactoryJobById(req.params.id);
+      if (!job) {
+        return res.status(404).json({ error: "Job not found" });
+      }
+      res.json(job);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch job" });
+    }
+  });
+
+  app.post("/api/account-factory/jobs", async (req, res) => {
+    try {
+      const job = await storage.createAccountFactoryJob(req.body);
+      res.status(201).json(job);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create job" });
+    }
+  });
+
+  app.patch("/api/account-factory/jobs/:id", async (req, res) => {
+    try {
+      const job = await storage.updateAccountFactoryJob(req.params.id, req.body);
+      res.json(job);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update job" });
+    }
+  });
+
+  app.delete("/api/account-factory/jobs/:id", async (req, res) => {
+    try {
+      await storage.deleteAccountFactoryJob(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete job" });
+    }
+  });
+
+  // Account Factory: Start factory process
+  app.post("/api/account-factory/start", async (req, res) => {
+    try {
+      const { textVerifiedApiKey, proxyList, baseEmail } = req.body;
+      
+      if (!textVerifiedApiKey || !proxyList || !baseEmail) {
+        return res.status(400).json({ error: "Missing required fields: textVerifiedApiKey, proxyList, baseEmail" });
+      }
+
+      // Parse proxy list
+      const proxies = proxyList.split("\n").map((p: string) => p.trim()).filter((p: string) => p);
+      
+      if (proxies.length === 0) {
+        return res.status(400).json({ error: "No valid proxies provided" });
+      }
+
+      // American first names
+      const firstNames = ["James", "John", "Robert", "Michael", "David", "William", "Richard", "Joseph", "Thomas", "Charles", "Christopher", "Daniel", "Matthew", "Anthony", "Mark", "Donald", "Steven", "Paul", "Andrew", "Joshua", "Kenneth", "Kevin", "Brian", "George", "Timothy", "Ronald", "Edward", "Jason", "Jeffrey", "Ryan", "Jacob", "Gary", "Nicholas", "Eric", "Jonathan", "Stephen", "Larry", "Justin", "Scott", "Brandon", "Benjamin", "Samuel", "Raymond", "Gregory", "Frank", "Alexander", "Patrick", "Jack", "Dennis", "Jerry", "Tyler", "Aaron", "Jose", "Adam", "Nathan", "Henry", "Peter", "Zachary", "Douglas", "Kyle", "Noah", "Mary", "Patricia", "Jennifer", "Linda", "Barbara", "Elizabeth", "Susan", "Jessica", "Sarah", "Karen", "Lisa", "Nancy", "Betty", "Margaret", "Sandra", "Ashley", "Kimberly", "Emily", "Donna", "Michelle", "Dorothy", "Carol", "Amanda", "Melissa", "Deborah", "Stephanie", "Rebecca", "Sharon", "Laura", "Cynthia", "Kathleen", "Amy", "Angela", "Shirley", "Anna", "Brenda", "Pamela", "Emma", "Nicole", "Helen", "Samantha", "Katherine", "Christine", "Debra", "Rachel", "Carolyn", "Janet", "Catherine", "Maria", "Heather", "Diane", "Ruth", "Julie", "Olivia", "Joyce", "Virginia", "Victoria", "Kelly", "Lauren", "Christina", "Joan", "Evelyn", "Judith", "Megan", "Andrea", "Cheryl", "Hannah", "Jacqueline", "Martha", "Gloria", "Teresa", "Ann", "Sara", "Madison", "Frances", "Kathryn", "Janice", "Jean", "Abigail", "Alice", "Judy", "Sophia", "Grace"];
+      const lastNames = ["Smith", "Johnson", "Williams", "Brown", "Jones", "Garcia", "Miller", "Davis", "Rodriguez", "Martinez", "Hernandez", "Lopez", "Gonzalez", "Wilson", "Anderson", "Thomas", "Taylor", "Moore", "Jackson", "Martin", "Lee", "Perez", "Thompson", "White", "Harris", "Sanchez", "Clark", "Ramirez", "Lewis", "Robinson", "Walker", "Young", "Allen", "King", "Wright", "Scott", "Torres", "Nguyen", "Hill", "Flores", "Green", "Adams", "Nelson", "Baker", "Hall", "Rivera", "Campbell", "Mitchell", "Carter", "Roberts", "Gomez", "Phillips", "Evans", "Turner", "Diaz", "Parker", "Cruz", "Edwards", "Collins", "Reyes", "Stewart", "Morris", "Morales", "Murphy", "Cook", "Rogers", "Gutierrez", "Ortiz", "Morgan", "Cooper", "Peterson", "Bailey", "Reed", "Kelly", "Howard", "Ramos", "Kim", "Cox", "Ward", "Richardson", "Watson", "Brooks", "Chavez", "Wood", "James", "Bennett", "Gray", "Mendoza", "Ruiz", "Hughes", "Price", "Alvarez", "Castillo", "Sanders", "Patel", "Myers", "Long", "Ross", "Foster", "Jimenez"];
+
+      // Create jobs for each proxy
+      const jobs = [];
+      for (const proxy of proxies) {
+        const firstName = firstNames[Math.floor(Math.random() * firstNames.length)];
+        const lastName = lastNames[Math.floor(Math.random() * lastNames.length)];
+        const randomDigits = Math.floor(Math.random() * 100);
+        
+        // Extract base email parts
+        const [emailUser, emailDomain] = baseEmail.split("@");
+        const generatedEmail = `${emailUser}+${firstName.toLowerCase()}${randomDigits}@${emailDomain}`;
+        
+        // Generate secure password
+        const password = `Nd${firstName.charAt(0)}${lastName.charAt(0)}${Math.random().toString(36).slice(-8)}!`;
+        
+        const job = await storage.createAccountFactoryJob({
+          status: "pending",
+          proxyString: proxy,
+          baseEmail,
+          generatedEmail,
+          firstName,
+          lastName,
+          password
+        });
+        jobs.push(job);
+      }
+
+      res.status(201).json({ 
+        message: `Created ${jobs.length} account creation jobs`,
+        jobs 
+      });
+    } catch (error) {
+      console.error("Account factory start error:", error);
+      res.status(500).json({ error: "Failed to start account factory" });
+    }
+  });
+
   return httpServer;
 }
 

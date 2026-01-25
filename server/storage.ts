@@ -28,6 +28,7 @@ import {
   scraperCampaigns,
   scraperCampaignSteps,
   scraperMessageLogs,
+  accountFactoryJobs,
   type Client, 
   type Lead, 
   type LeadMetadata, 
@@ -55,6 +56,7 @@ import {
   type ScraperCampaign,
   type ScraperCampaignStep,
   type ScraperMessageLog,
+  type AccountFactoryJob,
   type InsertClient, 
   type InsertLead, 
   type InsertLeadMetadata, 
@@ -81,7 +83,8 @@ import {
   type InsertScraperLead,
   type InsertScraperCampaign,
   type InsertScraperCampaignStep,
-  type InsertScraperMessageLog
+  type InsertScraperMessageLog,
+  type InsertAccountFactoryJob
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -258,6 +261,13 @@ export interface IStorage {
   // Ghost Scraper - Message Log operations
   getScraperMessageLogs(leadId?: string): Promise<ScraperMessageLog[]>;
   createScraperMessageLog(log: InsertScraperMessageLog): Promise<ScraperMessageLog>;
+
+  // Account Factory operations
+  getAllAccountFactoryJobs(): Promise<AccountFactoryJob[]>;
+  getAccountFactoryJobById(id: string): Promise<AccountFactoryJob | undefined>;
+  createAccountFactoryJob(job: InsertAccountFactoryJob): Promise<AccountFactoryJob>;
+  updateAccountFactoryJob(id: string, updates: Partial<InsertAccountFactoryJob>): Promise<AccountFactoryJob>;
+  deleteAccountFactoryJob(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1145,6 +1155,33 @@ export class DatabaseStorage implements IStorage {
   async createScraperMessageLog(log: InsertScraperMessageLog): Promise<ScraperMessageLog> {
     const [created] = await db.insert(scraperMessageLogs).values(log).returning();
     return created;
+  }
+
+  // Account Factory operations
+  async getAllAccountFactoryJobs(): Promise<AccountFactoryJob[]> {
+    return await db.select().from(accountFactoryJobs).orderBy(desc(accountFactoryJobs.createdAt));
+  }
+
+  async getAccountFactoryJobById(id: string): Promise<AccountFactoryJob | undefined> {
+    const [job] = await db.select().from(accountFactoryJobs).where(eq(accountFactoryJobs.id, id));
+    return job || undefined;
+  }
+
+  async createAccountFactoryJob(job: InsertAccountFactoryJob): Promise<AccountFactoryJob> {
+    const [created] = await db.insert(accountFactoryJobs).values(job).returning();
+    return created;
+  }
+
+  async updateAccountFactoryJob(id: string, updates: Partial<InsertAccountFactoryJob>): Promise<AccountFactoryJob> {
+    const [updated] = await db.update(accountFactoryJobs)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(accountFactoryJobs.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteAccountFactoryJob(id: string): Promise<void> {
+    await db.delete(accountFactoryJobs).where(eq(accountFactoryJobs.id, id));
   }
 }
 
