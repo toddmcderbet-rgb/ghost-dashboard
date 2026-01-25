@@ -46,16 +46,18 @@ app.use("/attached_assets", express.static("attached_assets", {
 }));
 
 // Session middleware for authentication with PostgreSQL storage
+const sessionStore = new PgStore({
+  pool: pool,
+  tableName: "session",
+  createTableIfMissing: true,
+});
+
 app.use(
   session({
     secret: process.env.SESSION_SECRET || "ghost-leads-fallback-secret",
     resave: false,
     saveUninitialized: false,
-    store: new PgStore({
-      pool: pool,
-      tableName: "session",
-      createTableIfMissing: true,
-    }),
+    store: sessionStore,
     cookie: {
       secure: false, // Set to true only with HTTPS
       httpOnly: true,
@@ -337,11 +339,15 @@ app.use((req, res, next) => {
 (async () => {
   await registerRoutes(httpServer, app);
 
-  // Seed default /takeoff landing page if it doesn't exist
-  await seedDefaultLandingPage();
-
-  // Seed internal pipeline defaults (SMS templates and settings) if they don't exist
-  await seedInternalPipelineDefaults();
+  // Seed operations run in background to avoid blocking server startup
+  setTimeout(async () => {
+    try {
+      await seedDefaultLandingPage();
+      await seedInternalPipelineDefaults();
+    } catch (error) {
+      console.error("Background seeding error:", error);
+    }
+  }, 5000);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     const status = err.status || err.statusCode || 500;
