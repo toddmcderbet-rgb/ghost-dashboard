@@ -153,6 +153,8 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Jan 25, 2026**: Added Account Factory module to Ghost Scraper - automated Nextdoor account creation with TextVerified SMS verification, identity generator (American names, Gmail aliases, secure passwords), job queue with status tracking, database table `account_factory_jobs`
+- **Jan 25, 2026**: Added Ghost Scraper module Phase 1 - database schema (6 tables: scraper_bots, scraper_sources, scraper_leads, scraper_campaigns, scraper_campaign_steps, scraper_message_logs), full CRUD operations, dashboard with 5 tabs (Live Feed, Bot Army, Sources, Campaigns, Logs)
 - **Jan 18, 2026**: Moved Internal Leads Pipeline to Internal Leads page as the PRIMARY view with Pipeline/List toggle; Pipeline shows Kanban with SMS templates and settings tabs, List shows submission table; updated Create & Build to link to Internal Leads page
 - **Jan 18, 2026**: Added Internal Leads Pipeline - CRM-style Kanban with automated SMS follow-up sequences, 11 stages (8 sequence + 3 pause), server-side timer engine (10s polling), Zapier webhook integration for SMS, message logging, and configurable templates with token replacement
 - **Jan 12, 2026**: Enhanced Send a Proposal module - dark theme public page with Ghost branding, fixed proposal link copying using PUBLIC_APP_URL env var, updated post-sign redirect message, added comprehensive signature audit modal in admin with PDF preview, signature image, signer details, timestamps, IP, user agent, redirect URL, and referrer
