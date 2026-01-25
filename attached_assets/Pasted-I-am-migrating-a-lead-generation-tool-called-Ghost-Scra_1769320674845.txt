@@ -1,0 +1,39 @@
+I am migrating a lead-generation tool called "Ghost Scraper" to this Replit project. It is currently a standalone app, but I want to integrate it as a new "Module" or "Tab" in your existing application.
+**Your Goal:**
+Build a completely new section called "Ghost Scraper" that matches your **existing design system and database architecture**. I will describe the *features* we need, and you will decide the best way to build them using the tools available in this Repl.
+**Detailed Use Case Specifications:**
+1.  **The "Bot Army" (Account & Proxy Management)**:
+    - We need to manage multiple social identities (primarily for **Nextdoor** and **Reddit**).
+    - **CRITICAL**: Each bot account MUST be paired with a unique **Residential Proxy** (e.g., from Webshare).
+    - **Why?** Nextdoor requires users to be in a specific physical neighborhood. We assign a bot to a proxy in "Tampa", and that bot can now access the "Tampa Nearby Feed".
+    - **UI Feature**: A "Deploy New Identity" form where I input Username, Password, Proxy String, and Platform.
+    - **UI Feature**: **Multi-Source Assignment**: In the Bot settings, I must be able to select/assign multiple Sources (up to 4) for a single bot to monitor sequentially.
+2.  **Source Monitoring (The "Ears")**:
+    - A single bot can monitor multiple "Sources" in its territory.
+    - **Source Types**:
+        - **Nextdoor Nearby Feed**: The general feed for a specific neighborhood.
+        - **Nextdoor Groups**: Specific community groups (e.g., "Tampa Home Repairs").
+    - **UI Feature**: A "Sources" management tab where I can add a URL (e.g., `nextdoor.com/news_feed/`) and link it to an active Bot or leave it unassigned.
+3.  **Lead Detection & Live Feed**:
+    - Bots scrape their assigned sources periodically.
+    - They filter posts based on **Keywords** (e.g., "plumber needed", "recommendation").
+    - **UI Feature**: A **"Live Feed" Dashboard** that streams incoming leads in real-time (like a ticker). It should show the post content, the bot that found it, and the detected intent score.
+4.  **Campaign Strategy (The "Voice")**:
+    - When a relevant post (Lead) is found, we automatically trigger a "Message Flow".
+    - **UI Feature**: A "Campaign Builder" to define these flows:
+        - *Step 1*: Reply to proper post.
+        - *Step 2*: **Wait** (e.g., 10 minutes) - jittered to look human.
+        - *Step 3*: Follow-up (e.g., "Here is their number...").
+    - **Feature**: **Persona/Tone Selector**: I need to be able to set the "Tone" for each campaign (e.g., "Helpful Neighbor" vs "Professional Business").
+**Technical Hints & Constraints:**
+-   **Anti-Detection**: You MUST implement randomized "jitter" (e.g., wait 234s instead of exactly 200s) for all polling actions.
+-   **Resource Management**: We might have 20+ bots. If this Repl has RAM limits, please design the scraper to process them in **batches** or sequentially, rather than launching 20 headless browsers simultaneously.
+-   **Error Resilience**: If a Bot's proxy fails (connection error), do NOT crash the system. Flag that bot as "Connection Error" and move to the next one.
+**Process (IMPORTANT):**
+1.  **Do NOT start coding yet.**
+2.  Analyze these requirements. Consider how to integrate a background scraper (taking into account proxies and cookies) into your current environment.
+3.  **Output a detailed "Building Plan"** covering:
+    - **Data Structure**: How you'll store Bots, Proxies, and Campaigns.
+    - **Background Jobs**: How you'll handle the periodic scraping (Worker? Cron?).
+    - **UI Layout**: Where this "Ghost Scraper" tab fits in the navigation.
+4.  Wait for my approval on the plan.

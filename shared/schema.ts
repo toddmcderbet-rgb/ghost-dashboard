@@ -630,3 +630,176 @@ export const internalPipelineSettings = pgTable("internal_pipeline_settings", {
 export const insertInternalPipelineSettingSchema = createInsertSchema(internalPipelineSettings).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertInternalPipelineSetting = z.infer<typeof insertInternalPipelineSettingSchema>;
 export type InternalPipelineSetting = typeof internalPipelineSettings.$inferSelect;
+
+// ============================================
+// GHOST SCRAPER MODULE
+// ============================================
+
+// Scraper Bots - Bot identities with proxy pairing
+export const scraperBots = pgTable("scraper_bots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  platform: varchar("platform", { length: 30 }).notNull(), // nextdoor, reddit
+  username: text("username").notNull(),
+  password: text("password").notNull(), // encrypted in production
+  proxyString: text("proxy_string").notNull(), // http://user:pass@host:port
+  status: varchar("status", { length: 20 }).notNull().default("active"), // active, paused, error
+  errorMessage: text("error_message"),
+  cookies: text("cookies"), // JSON for session persistence
+  lastActiveAt: timestamp("last_active_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const scraperBotsRelations = relations(scraperBots, ({ many }) => ({
+  sources: many(scraperSources),
+  leads: many(scraperLeads),
+  messageLogs: many(scraperMessageLogs),
+}));
+
+export const insertScraperBotSchema = createInsertSchema(scraperBots).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertScraperBot = z.infer<typeof insertScraperBotSchema>;
+export type ScraperBot = typeof scraperBots.$inferSelect;
+
+// Scraper Sources - Monitored URLs
+export const scraperSources = pgTable("scraper_sources", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  botId: varchar("bot_id").references(() => scraperBots.id, { onDelete: "set null" }),
+  platform: varchar("platform", { length: 30 }).notNull(), // nextdoor, reddit
+  sourceType: varchar("source_type", { length: 30 }).notNull(), // feed, group, subreddit
+  name: text("name").notNull(),
+  url: text("url").notNull(),
+  keywords: text("keywords").array(), // trigger keywords
+  isActive: boolean("is_active").notNull().default(true),
+  lastScrapedAt: timestamp("last_scraped_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const scraperSourcesRelations = relations(scraperSources, ({ one, many }) => ({
+  bot: one(scraperBots, {
+    fields: [scraperSources.botId],
+    references: [scraperBots.id],
+  }),
+  leads: many(scraperLeads),
+}));
+
+export const insertScraperSourceSchema = createInsertSchema(scraperSources).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertScraperSource = z.infer<typeof insertScraperSourceSchema>;
+export type ScraperSource = typeof scraperSources.$inferSelect;
+
+// Scraper Leads - Captured leads from scraping
+export const scraperLeads = pgTable("scraper_leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sourceId: varchar("source_id").references(() => scraperSources.id, { onDelete: "set null" }),
+  botId: varchar("bot_id").references(() => scraperBots.id, { onDelete: "set null" }),
+  postUrl: text("post_url").notNull(),
+  postContent: text("post_content").notNull(),
+  authorName: text("author_name"),
+  authorProfileUrl: text("author_profile_url"),
+  detectedKeywords: text("detected_keywords").array(),
+  intentScore: integer("intent_score").notNull().default(0), // 0-100
+  status: varchar("status", { length: 20 }).notNull().default("new"), // new, replied, ignored, converted
+  campaignId: varchar("campaign_id").references(() => scraperCampaigns.id, { onDelete: "set null" }),
+  capturedAt: timestamp("captured_at").notNull().defaultNow(),
+  repliedAt: timestamp("replied_at"),
+});
+
+export const scraperLeadsRelations = relations(scraperLeads, ({ one, many }) => ({
+  source: one(scraperSources, {
+    fields: [scraperLeads.sourceId],
+    references: [scraperSources.id],
+  }),
+  bot: one(scraperBots, {
+    fields: [scraperLeads.botId],
+    references: [scraperBots.id],
+  }),
+  campaign: one(scraperCampaigns, {
+    fields: [scraperLeads.campaignId],
+    references: [scraperCampaigns.id],
+  }),
+  messageLogs: many(scraperMessageLogs),
+}));
+
+export const insertScraperLeadSchema = createInsertSchema(scraperLeads).omit({ id: true, capturedAt: true });
+export type InsertScraperLead = z.infer<typeof insertScraperLeadSchema>;
+export type ScraperLead = typeof scraperLeads.$inferSelect;
+
+// Scraper Campaigns - Message flow definitions
+export const scraperCampaigns = pgTable("scraper_campaigns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  tone: varchar("tone", { length: 30 }).notNull().default("helpful_neighbor"), // helpful_neighbor, professional, casual
+  triggerKeywords: text("trigger_keywords").array(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const scraperCampaignsRelations = relations(scraperCampaigns, ({ many }) => ({
+  steps: many(scraperCampaignSteps),
+  leads: many(scraperLeads),
+}));
+
+export const insertScraperCampaignSchema = createInsertSchema(scraperCampaigns).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertScraperCampaign = z.infer<typeof insertScraperCampaignSchema>;
+export type ScraperCampaign = typeof scraperCampaigns.$inferSelect;
+
+// Scraper Campaign Steps - Individual steps in a flow
+export const scraperCampaignSteps = pgTable("scraper_campaign_steps", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  campaignId: varchar("campaign_id").notNull().references(() => scraperCampaigns.id, { onDelete: "cascade" }),
+  stepOrder: integer("step_order").notNull(),
+  actionType: varchar("action_type", { length: 20 }).notNull(), // reply, wait, followup
+  messageTemplate: text("message_template"),
+  delayMinutes: integer("delay_minutes").notNull().default(0),
+  jitterPercent: integer("jitter_percent").notNull().default(15), // ±15% randomization
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const scraperCampaignStepsRelations = relations(scraperCampaignSteps, ({ one }) => ({
+  campaign: one(scraperCampaigns, {
+    fields: [scraperCampaignSteps.campaignId],
+    references: [scraperCampaigns.id],
+  }),
+}));
+
+export const insertScraperCampaignStepSchema = createInsertSchema(scraperCampaignSteps).omit({ id: true, createdAt: true });
+export type InsertScraperCampaignStep = z.infer<typeof insertScraperCampaignStepSchema>;
+export type ScraperCampaignStep = typeof scraperCampaignSteps.$inferSelect;
+
+// Scraper Message Logs - Audit trail of sent messages
+export const scraperMessageLogs = pgTable("scraper_message_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leadId: varchar("lead_id").references(() => scraperLeads.id, { onDelete: "cascade" }),
+  campaignId: varchar("campaign_id").references(() => scraperCampaigns.id, { onDelete: "set null" }),
+  stepId: varchar("step_id").references(() => scraperCampaignSteps.id, { onDelete: "set null" }),
+  botId: varchar("bot_id").references(() => scraperBots.id, { onDelete: "set null" }),
+  messageSent: text("message_sent").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("sent"), // sent, failed, pending
+  errorMessage: text("error_message"),
+  sentAt: timestamp("sent_at").notNull().defaultNow(),
+});
+
+export const scraperMessageLogsRelations = relations(scraperMessageLogs, ({ one }) => ({
+  lead: one(scraperLeads, {
+    fields: [scraperMessageLogs.leadId],
+    references: [scraperLeads.id],
+  }),
+  campaign: one(scraperCampaigns, {
+    fields: [scraperMessageLogs.campaignId],
+    references: [scraperCampaigns.id],
+  }),
+  step: one(scraperCampaignSteps, {
+    fields: [scraperMessageLogs.stepId],
+    references: [scraperCampaignSteps.id],
+  }),
+  bot: one(scraperBots, {
+    fields: [scraperMessageLogs.botId],
+    references: [scraperBots.id],
+  }),
+}));
+
+export const insertScraperMessageLogSchema = createInsertSchema(scraperMessageLogs).omit({ id: true, sentAt: true });
+export type InsertScraperMessageLog = z.infer<typeof insertScraperMessageLogSchema>;
+export type ScraperMessageLog = typeof scraperMessageLogs.$inferSelect;
