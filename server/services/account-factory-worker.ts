@@ -258,9 +258,9 @@ export class AccountFactoryWorker {
       const page = await browser.newPage();
       await this.configurePage(page, job.proxyString);
 
-      // Navigate to Nextdoor signup
+      // Navigate to Nextdoor signup (choose_address is the correct entry point)
       console.log("[AccountFactory] Navigating to Nextdoor signup...");
-      await page.goto("https://nextdoor.com/join/", { waitUntil: "networkidle2", timeout: 60000 });
+      await page.goto("https://nextdoor.com/choose_address/", { waitUntil: "networkidle2", timeout: 60000 });
       await this.humanDelay(3000, 5000);
 
       // Log current URL and page title for debugging
