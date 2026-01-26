@@ -243,42 +243,90 @@ export class AccountFactoryWorker {
         throw new Error(`Page load error: ${initialError}`);
       }
 
-      // Fill signup form
-      console.log("[AccountFactory] Filling signup form...");
+      // STEP 1: Email and Address (Nextdoor multi-step flow)
+      console.log("[AccountFactory] Step 1: Filling email and address...");
       
-      // Try different selector patterns for each field
-      try {
-        await this.humanType(page, 'input[name="firstName"]', job.firstName);
-      } catch {
-        await this.humanType(page, 'input[data-testid="first-name"]', job.firstName);
+      // Try multiple selector patterns for email field
+      const emailSelectors = ['input[name="email"]', 'input[type="email"]', 'input[placeholder*="email" i]'];
+      for (const selector of emailSelectors) {
+        try {
+          await this.humanType(page, selector, job.generatedEmail);
+          break;
+        } catch {
+          continue;
+        }
       }
       await this.humanDelay();
       
-      try {
-        await this.humanType(page, 'input[name="lastName"]', job.lastName);
-      } catch {
-        await this.humanType(page, 'input[data-testid="last-name"]', job.lastName);
+      // Fill address - Nextdoor uses street_address field
+      const addressSelectors = ['input[name="street_address"]', 'input[name="address"]', 'input[placeholder*="address" i]', 'input[placeholder*="street" i]'];
+      for (const selector of addressSelectors) {
+        try {
+          await this.humanType(page, selector, job.address || "");
+          break;
+        } catch {
+          continue;
+        }
       }
       await this.humanDelay();
       
-      try {
-        await this.humanType(page, 'input[name="email"]', job.generatedEmail);
-      } catch {
-        await this.humanType(page, 'input[type="email"]', job.generatedEmail);
+      // Click continue to next step
+      let continueButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
+      if (!continueButton) {
+        continueButton = await this.findButtonByText(page, ['continue', 'next', 'get started', 'join']) as Awaited<ReturnType<typeof page.$>>;
+      }
+      
+      if (continueButton) {
+        await continueButton.click();
+        await this.humanDelay(3000, 5000);
+      }
+
+      // STEP 2: Name, Gender, Password (second page)
+      console.log("[AccountFactory] Step 2: Filling name and password...");
+      
+      // Wait for name fields to appear
+      await page.waitForSelector('input[name="first_name"], input[name="firstName"], input[placeholder*="first" i]', { timeout: 15000 });
+      
+      // Fill first name
+      const firstNameSelectors = ['input[name="first_name"]', 'input[name="firstName"]', 'input[placeholder*="first" i]'];
+      for (const selector of firstNameSelectors) {
+        try {
+          await this.humanType(page, selector, job.firstName);
+          break;
+        } catch {
+          continue;
+        }
       }
       await this.humanDelay();
       
-      try {
-        await this.humanType(page, 'input[name="password"]', job.password);
-      } catch {
-        await this.humanType(page, 'input[type="password"]', job.password);
+      // Fill last name
+      const lastNameSelectors = ['input[name="last_name"]', 'input[name="lastName"]', 'input[placeholder*="last" i]'];
+      for (const selector of lastNameSelectors) {
+        try {
+          await this.humanType(page, selector, job.lastName);
+          break;
+        } catch {
+          continue;
+        }
+      }
+      await this.humanDelay();
+      
+      // Fill password
+      const passwordSelectors = ['input[name="password"]', 'input[type="password"]'];
+      for (const selector of passwordSelectors) {
+        try {
+          await this.humanType(page, selector, job.password);
+          break;
+        } catch {
+          continue;
+        }
       }
       await this.humanDelay(1000, 2000);
 
-      // Click signup/continue button
+      // Click signup button
       let signupButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
       if (!signupButton) {
-        signupButton = await this.findButtonByText(page, ['sign up', 'continue', 'next', 'join']) as Awaited<ReturnType<typeof page.$>>;
+        signupButton = await this.findButtonByText(page, ['sign up', 'create account', 'get started', 'join']) as Awaited<ReturnType<typeof page.$>>;
       }
       
       if (signupButton) {
