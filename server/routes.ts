@@ -2793,13 +2793,22 @@ export async function registerRoutes(
     }
   });
 
+  // Account Factory: Get saved API key status
+  app.get("/api/account-factory/config", (req, res) => {
+    const hasApiKey = !!process.env.TEXTVERIFIED_API_KEY;
+    res.json({ hasApiKey });
+  });
+
   // Account Factory: Start factory process (supports single bot or bulk import)
   app.post("/api/account-factory/start", async (req, res) => {
     try {
       const { textVerifiedApiKey, baseEmail, bots } = req.body;
       
-      if (!textVerifiedApiKey || !baseEmail) {
-        return res.status(400).json({ error: "Missing required fields: textVerifiedApiKey, baseEmail" });
+      // Use provided API key or fall back to environment variable
+      const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
+      
+      if (!apiKey || !baseEmail) {
+        return res.status(400).json({ error: "Missing required fields: textVerifiedApiKey (or saved secret), baseEmail" });
       }
 
       if (!bots || !Array.isArray(bots) || bots.length === 0) {
@@ -2848,7 +2857,7 @@ export async function registerRoutes(
       const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
       
       // Start processing in background (don't await)
-      startAccountFactoryWorker(textVerifiedApiKey).catch(err => {
+      startAccountFactoryWorker(apiKey).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 
@@ -2867,14 +2876,17 @@ export async function registerRoutes(
     try {
       const { textVerifiedApiKey } = req.body;
       
-      if (!textVerifiedApiKey) {
-        return res.status(400).json({ error: "Missing textVerifiedApiKey" });
+      // Use provided API key or fall back to environment variable
+      const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
+      
+      if (!apiKey) {
+        return res.status(400).json({ error: "Missing textVerifiedApiKey (provide in request or save as secret)" });
       }
 
       const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
       
       // Start processing in background
-      startAccountFactoryWorker(textVerifiedApiKey).catch(err => {
+      startAccountFactoryWorker(apiKey).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 

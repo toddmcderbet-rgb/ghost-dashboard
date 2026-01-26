@@ -152,6 +152,16 @@ export default function DashboardScraper() {
     refetchInterval: 5000,
   });
 
+  // Check if saved API key exists
+  const { data: factoryConfig } = useQuery({
+    queryKey: ["factoryConfig"],
+    queryFn: async () => {
+      const res = await fetch("/api/account-factory/config");
+      if (!res.ok) throw new Error("Failed to fetch config");
+      return res.json() as Promise<{ hasApiKey: boolean }>;
+    },
+  });
+
   // Factory mutations
   const startFactoryMutation = useMutation({
     mutationFn: startAccountFactory,
@@ -893,10 +903,17 @@ export default function DashboardScraper() {
                     {/* API Key and Base Email - Always visible */}
                     <div className="grid grid-cols-2 gap-3">
                       <div className="space-y-2">
-                        <Label className="text-neutral-300">TextVerified API Key</Label>
+                        <Label className="text-neutral-300">
+                          TextVerified API Key
+                          {factoryConfig?.hasApiKey && (
+                            <Badge variant="outline" className="ml-2 text-xs text-green-400 border-green-600">
+                              Saved
+                            </Badge>
+                          )}
+                        </Label>
                         <Input
                           type="password"
-                          placeholder="Bearer your_api_key"
+                          placeholder={factoryConfig?.hasApiKey ? "Using saved key (leave blank)" : "Bearer your_api_key"}
                           value={factoryForm.textVerifiedApiKey}
                           onChange={(e) => setFactoryForm({ ...factoryForm, textVerifiedApiKey: e.target.value })}
                           className="bg-neutral-800 border-neutral-700"
