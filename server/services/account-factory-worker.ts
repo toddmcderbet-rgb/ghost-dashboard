@@ -261,7 +261,12 @@ export class AccountFactoryWorker {
       // Navigate to Nextdoor signup
       console.log("[AccountFactory] Navigating to Nextdoor signup...");
       await page.goto("https://nextdoor.com/join/", { waitUntil: "networkidle2", timeout: 60000 });
-      await this.humanDelay(2000, 4000);
+      await this.humanDelay(3000, 5000);
+
+      // Log current URL and page title for debugging
+      const currentUrl = page.url();
+      const pageTitle = await page.title();
+      console.log(`[AccountFactory] Page loaded: ${currentUrl} - ${pageTitle}`);
 
       // Check for initial page error
       const initialError = await this.getPageError(page);
@@ -272,12 +277,69 @@ export class AccountFactoryWorker {
       // STEP 1: Email and Password
       console.log("[AccountFactory] Step 1: Filling email and password...");
       
-      // Email input using verified aria-label selector
-      await this.humanType(page, 'input[aria-label="Email address"]', job.generatedEmail);
+      // Try multiple email input selectors for robustness
+      const emailSelectors = [
+        'input[aria-label="Email address"]',
+        'input[type="email"]',
+        'input[name="email"]',
+        'input[placeholder*="email" i]',
+        'input[id*="email" i]'
+      ];
+      
+      let emailFilled = false;
+      for (const selector of emailSelectors) {
+        try {
+          await this.humanType(page, selector, job.generatedEmail);
+          console.log(`[AccountFactory] Email filled using selector: ${selector}`);
+          emailFilled = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!emailFilled) {
+        // Log what inputs we can see on the page
+        const visibleInputs = await page.evaluate(() => {
+          const inputs = Array.from(document.querySelectorAll('input'));
+          return inputs.map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            id: i.id
+          }));
+        });
+        console.log(`[AccountFactory] Available inputs on page: ${JSON.stringify(visibleInputs)}`);
+        throw new Error(`Could not find email input. Page URL: ${currentUrl}`);
+      }
+      
       await this.humanDelay();
       
-      // Password input using verified aria-label selector
-      await this.humanType(page, 'input[aria-label="Create a password"]', job.password);
+      // Password input - try multiple selectors
+      const passwordSelectors = [
+        'input[aria-label="Create a password"]',
+        'input[type="password"]',
+        'input[name="password"]',
+        'input[placeholder*="password" i]'
+      ];
+      
+      let passwordFilled = false;
+      for (const selector of passwordSelectors) {
+        try {
+          await this.humanType(page, selector, job.password);
+          console.log(`[AccountFactory] Password filled using selector: ${selector}`);
+          passwordFilled = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!passwordFilled) {
+        throw new Error("Could not find password input");
+      }
+      
       await this.humanDelay(1000, 2000);
       
       // Click Continue button
