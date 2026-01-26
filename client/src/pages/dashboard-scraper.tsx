@@ -1189,6 +1189,16 @@ export default function DashboardScraper() {
                                 >
                                   {job.status}
                                 </Badge>
+                                {(job.status === "in_progress" || job.status === "verifying") && job.currentStep && (
+                                  <Badge variant="outline" className="text-purple-400 border-purple-500/50">
+                                    {job.currentStep === "launching" ? "🚀 Launching browser" :
+                                     job.currentStep === "step1_email" ? "📧 Step 1: Email & Password" :
+                                     job.currentStep === "step2_name" ? "👤 Step 2: Name" :
+                                     job.currentStep === "step3_address" ? "🏠 Step 3: Address" :
+                                     job.currentStep === "step4_phone" ? "📱 Step 4: Phone Verify" :
+                                     job.currentStep}
+                                  </Badge>
+                                )}
                               </div>
                               <Button
                                 variant="ghost"

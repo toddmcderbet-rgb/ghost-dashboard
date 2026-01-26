@@ -808,6 +808,7 @@ export type ScraperMessageLog = typeof scraperMessageLogs.$inferSelect;
 export const accountFactoryJobs = pgTable("account_factory_jobs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   status: varchar("status", { length: 30 }).notNull().default("pending"), // pending, in_progress, verifying, completed, failed
+  currentStep: varchar("current_step", { length: 50 }).default("waiting"), // waiting, step1_email, step2_name, step3_address, step4_phone, done
   proxyString: text("proxy_string").notNull(),
   baseEmail: text("base_email").notNull(),
   generatedEmail: text("generated_email").notNull(),

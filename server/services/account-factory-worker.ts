@@ -251,7 +251,7 @@ export class AccountFactoryWorker {
       console.log(`[AccountFactory] Processing job ${job.id} for ${job.firstName} ${job.lastName}`);
       
       // Update job status to in_progress
-      await storage.updateAccountFactoryJob(job.id, { status: "in_progress" });
+      await storage.updateAccountFactoryJob(job.id, { status: "in_progress", currentStep: "launching" });
 
       // Launch browser with proxy
       browser = await this.launchBrowser(job.proxyString);
@@ -276,6 +276,7 @@ export class AccountFactoryWorker {
 
       // STEP 1: Email and Password
       console.log("[AccountFactory] Step 1: Filling email and password...");
+      await storage.updateAccountFactoryJob(job.id, { currentStep: "step1_email" });
       
       // Try multiple email input selectors for robustness
       const emailSelectors = [
@@ -348,6 +349,7 @@ export class AccountFactoryWorker {
 
       // STEP 2: First and Last Name
       console.log("[AccountFactory] Step 2: Filling name...");
+      await storage.updateAccountFactoryJob(job.id, { currentStep: "step2_name" });
       
       // Wait for page to settle after email step
       await this.humanDelay(2000, 3000);
@@ -433,6 +435,7 @@ export class AccountFactoryWorker {
 
       // STEP 3: Address Entry
       console.log("[AccountFactory] Step 3: Entering address...");
+      await storage.updateAccountFactoryJob(job.id, { currentStep: "step3_address" });
       
       // Click "Type address instead" to bypass geolocation
       try {
@@ -516,6 +519,7 @@ export class AccountFactoryWorker {
 
       // STEP 4: Phone verification screen
       console.log("[AccountFactory] Waiting for phone verification screen...");
+      await storage.updateAccountFactoryJob(job.id, { currentStep: "step4_phone" });
       
       // Phone input - try multiple selectors
       const phoneSelectors = [
