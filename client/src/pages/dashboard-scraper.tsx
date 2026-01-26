@@ -1072,7 +1072,7 @@ export default function DashboardScraper() {
                               zipCode: factoryForm.zipCode
                             }]
                           })}
-                          disabled={!factoryForm.textVerifiedApiKey || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
+                          disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
                           className="w-full bg-purple-600 hover:bg-purple-700"
                           data-testid="button-create-bot"
                         >
@@ -1126,7 +1126,7 @@ export default function DashboardScraper() {
                               bots
                             });
                           }}
-                          disabled={!factoryForm.textVerifiedApiKey || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}
+                          disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}
                           className="w-full bg-purple-600 hover:bg-purple-700"
                           data-testid="button-bulk-import"
                         >
