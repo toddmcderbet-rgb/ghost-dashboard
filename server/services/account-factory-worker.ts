@@ -155,6 +155,32 @@ export class AccountFactoryWorker {
     return null;
   }
 
+  // Click button by exact text (for Nextdoor buttons with div:contains pattern)
+  private async clickButtonByText(page: Page, buttonText: string): Promise<void> {
+    const clicked = await page.evaluate((text) => {
+      const buttons = Array.from(document.querySelectorAll('button'));
+      for (const button of buttons) {
+        if (button.textContent?.includes(text)) {
+          (button as HTMLElement).click();
+          return true;
+        }
+      }
+      // Also check divs that act as buttons
+      const divButtons = Array.from(document.querySelectorAll('div[role="button"]'));
+      for (const div of divButtons) {
+        if (div.textContent?.includes(text)) {
+          (div as HTMLElement).click();
+          return true;
+        }
+      }
+      return false;
+    }, buttonText);
+    
+    if (!clicked) {
+      throw new Error(`Could not find button with text: ${buttonText}`);
+    }
+  }
+
   // Check if we're on a success/dashboard page
   private async isOnDashboard(page: Page): Promise<boolean> {
     const url = page.url();
@@ -243,98 +269,79 @@ export class AccountFactoryWorker {
         throw new Error(`Page load error: ${initialError}`);
       }
 
-      // STEP 1: Email and Address (Nextdoor multi-step flow)
-      console.log("[AccountFactory] Step 1: Filling email and address...");
+      // STEP 1: Email and Password
+      console.log("[AccountFactory] Step 1: Filling email and password...");
       
-      // Try multiple selector patterns for email field
-      const emailSelectors = ['input[name="email"]', 'input[type="email"]', 'input[placeholder*="email" i]'];
-      for (const selector of emailSelectors) {
-        try {
-          await this.humanType(page, selector, job.generatedEmail);
-          break;
-        } catch {
-          continue;
-        }
-      }
+      // Email input using verified aria-label selector
+      await this.humanType(page, 'input[aria-label="Email address"]', job.generatedEmail);
       await this.humanDelay();
       
-      // Fill address - Nextdoor uses street_address field
-      const addressSelectors = ['input[name="street_address"]', 'input[name="address"]', 'input[placeholder*="address" i]', 'input[placeholder*="street" i]'];
-      for (const selector of addressSelectors) {
-        try {
-          await this.humanType(page, selector, job.address || "");
-          break;
-        } catch {
-          continue;
-        }
-      }
-      await this.humanDelay();
+      // Password input using verified aria-label selector
+      await this.humanType(page, 'input[aria-label="Create a password"]', job.password);
+      await this.humanDelay(1000, 2000);
       
-      // Click continue to next step
-      let continueButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
-      if (!continueButton) {
-        continueButton = await this.findButtonByText(page, ['continue', 'next', 'get started', 'join']) as Awaited<ReturnType<typeof page.$>>;
-      }
-      
-      if (continueButton) {
-        await continueButton.click();
-        await this.humanDelay(3000, 5000);
-      }
+      // Click Continue button
+      await this.clickButtonByText(page, 'Continue');
+      await this.humanDelay(3000, 5000);
 
-      // STEP 2: Name, Gender, Password (second page)
-      console.log("[AccountFactory] Step 2: Filling name and password...");
+      // STEP 2: First and Last Name
+      console.log("[AccountFactory] Step 2: Filling name...");
       
       // Wait for name fields to appear
-      await page.waitForSelector('input[name="first_name"], input[name="firstName"], input[placeholder*="first" i]', { timeout: 15000 });
+      await page.waitForSelector('input[aria-label="First name"]', { timeout: 15000 });
       
       // Fill first name
-      const firstNameSelectors = ['input[name="first_name"]', 'input[name="firstName"]', 'input[placeholder*="first" i]'];
-      for (const selector of firstNameSelectors) {
-        try {
-          await this.humanType(page, selector, job.firstName);
-          break;
-        } catch {
-          continue;
-        }
-      }
+      await this.humanType(page, 'input[aria-label="First name"]', job.firstName);
       await this.humanDelay();
       
       // Fill last name
-      const lastNameSelectors = ['input[name="last_name"]', 'input[name="lastName"]', 'input[placeholder*="last" i]'];
-      for (const selector of lastNameSelectors) {
-        try {
-          await this.humanType(page, selector, job.lastName);
-          break;
-        } catch {
-          continue;
-        }
-      }
-      await this.humanDelay();
-      
-      // Fill password
-      const passwordSelectors = ['input[name="password"]', 'input[type="password"]'];
-      for (const selector of passwordSelectors) {
-        try {
-          await this.humanType(page, selector, job.password);
-          break;
-        } catch {
-          continue;
-        }
-      }
+      await this.humanType(page, 'input[aria-label="Last name"]', job.lastName);
       await this.humanDelay(1000, 2000);
+      
+      // Click Continue button
+      await this.clickButtonByText(page, 'Continue');
+      await this.humanDelay(3000, 5000);
 
-      // Click signup button
-      let signupButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
-      if (!signupButton) {
-        signupButton = await this.findButtonByText(page, ['sign up', 'create account', 'get started', 'join']) as Awaited<ReturnType<typeof page.$>>;
+      // STEP 3: Address Entry
+      console.log("[AccountFactory] Step 3: Entering address...");
+      
+      // Click "Type address instead" to bypass geolocation
+      try {
+        await this.clickButtonByText(page, 'Type address instead');
+        await this.humanDelay(2000, 3000);
+      } catch {
+        console.log("[AccountFactory] 'Type address instead' button not found, trying direct address input");
       }
       
-      if (signupButton) {
-        await signupButton.click();
-        await this.humanDelay(3000, 5000);
-      } else {
-        throw new Error("Could not find signup button");
+      // Wait for and fill street address
+      await page.waitForSelector('input[aria-label="Street address"]', { timeout: 15000 });
+      await this.humanType(page, 'input[aria-label="Street address"]', job.address || "");
+      await this.humanDelay(2000, 3000);
+      
+      // Wait for address suggestions and click the matching one
+      try {
+        // Look for suggestion dropdown with matching address
+        const suggestionClicked = await page.evaluate((address) => {
+          const suggestions = Array.from(document.querySelectorAll('div[role="button"]'));
+          for (const suggestion of suggestions) {
+            if (suggestion.textContent?.includes(address.split(',')[0])) {
+              (suggestion as HTMLElement).click();
+              return true;
+            }
+          }
+          return false;
+        }, job.address || "");
+        
+        if (suggestionClicked) {
+          await this.humanDelay(2000, 3000);
+        }
+      } catch {
+        console.log("[AccountFactory] Could not click address suggestion, trying continue");
       }
+      
+      // Click Continue button
+      await this.clickButtonByText(page, 'Continue');
+      await this.humanDelay(3000, 5000);
 
       // Check for post-signup errors
       const postSignupError = await this.getPageError(page);
@@ -342,13 +349,9 @@ export class AccountFactoryWorker {
         throw new Error(`Signup error: ${postSignupError}`);
       }
 
-      // Wait for phone verification screen
+      // STEP 4: Phone verification screen
       console.log("[AccountFactory] Waiting for phone verification screen...");
-      try {
-        await page.waitForSelector('input[type="tel"]', { timeout: 30000 });
-      } catch {
-        await page.waitForSelector('input[name="phone"]', { timeout: 10000 });
-      }
+      await page.waitForSelector('input[aria-label="Mobile number"]', { timeout: 30000 });
 
       // Update status to verifying
       await storage.updateAccountFactoryJob(job.id, { status: "verifying" });
@@ -363,25 +366,14 @@ export class AccountFactoryWorker {
         verificationId: rental.id,
       });
 
-      // Enter phone number
-      try {
-        await this.humanType(page, 'input[type="tel"]', rental.number);
-      } catch {
-        await this.humanType(page, 'input[name="phone"]', rental.number);
-      }
+      // Enter phone number using verified selector
+      await this.humanType(page, 'input[aria-label="Mobile number"]', rental.number);
       await this.humanDelay();
 
-      // Click send code button
-      let sendCodeButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
-      if (!sendCodeButton) {
-        sendCodeButton = await this.findButtonByText(page, ['send', 'verify', 'text me', 'call me', 'continue']) as Awaited<ReturnType<typeof page.$>>;
-      }
-      
-      if (sendCodeButton) {
-        await sendCodeButton.click();
-        console.log("[AccountFactory] Code request sent, polling for SMS...");
-        await this.humanDelay(2000, 3000);
-      }
+      // Click "Text me a code" button using verified selector
+      await this.clickButtonByText(page, 'Text me a code');
+      console.log("[AccountFactory] Code request sent, polling for SMS...");
+      await this.humanDelay(2000, 3000);
 
       // Poll for SMS code
       const smsCode = await this.textVerified.pollForCode(rental.id);
