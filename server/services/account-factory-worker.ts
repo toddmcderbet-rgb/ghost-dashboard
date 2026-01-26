@@ -487,21 +487,21 @@ export class AccountFactoryWorker {
       }
 
       // Check if we reached a logged-in state using multiple methods
-      const currentUrl = page.url();
-      console.log(`[AccountFactory] Current URL: ${currentUrl}`);
+      const finalUrl = page.url();
+      console.log(`[AccountFactory] Current URL: ${finalUrl}`);
       
       const isLoggedIn = await this.verifyLoggedIn(page);
       const isOnDash = await this.isOnDashboard(page);
       
       if (!isLoggedIn && !isOnDash) {
         // Nextdoor may require additional steps
-        if (currentUrl.includes('address')) {
+        if (finalUrl.includes('address')) {
           throw new Error("Account requires address verification - manually complete setup");
         }
-        if (currentUrl.includes('verify') || currentUrl.includes('phone')) {
+        if (finalUrl.includes('verify') || finalUrl.includes('phone')) {
           throw new Error("Phone verification incomplete - SMS code may have been invalid");
         }
-        if (currentUrl.includes('join') || currentUrl.includes('signup')) {
+        if (finalUrl.includes('join') || finalUrl.includes('signup')) {
           throw new Error("Still on signup page - form submission may have failed");
         }
         // Allow continuing if we're past phone verification but on an unknown page
