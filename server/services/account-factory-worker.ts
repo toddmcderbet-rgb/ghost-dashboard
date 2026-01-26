@@ -416,6 +416,7 @@ export class AccountFactoryWorker {
       let lastNameFilled = false;
       for (const selector of lastNameSelectors) {
         try {
+          await page.waitForSelector(selector, { timeout: 3000 });
           await this.humanType(page, selector, job.lastName);
           console.log(`[AccountFactory] Last name filled using selector: ${selector}`);
           lastNameFilled = true;
@@ -425,7 +426,36 @@ export class AccountFactoryWorker {
         }
       }
       
+      // Fallback: Try to find inputs by position if selectors failed
       if (!lastNameFilled) {
+        try {
+          console.log("[AccountFactory] Trying fallback: fill second visible input");
+          const inputs = await page.$$('input[type="text"], input:not([type])');
+          if (inputs.length >= 2) {
+            await inputs[1].click();
+            await this.humanDelay(300, 500);
+            await inputs[1].type(job.lastName, { delay: 50 + Math.random() * 70 });
+            console.log("[AccountFactory] Last name filled using index-based fallback");
+            lastNameFilled = true;
+          }
+        } catch (e) {
+          console.log(`[AccountFactory] Fallback failed: ${e}`);
+        }
+      }
+      
+      if (!lastNameFilled) {
+        // Log available inputs for debugging
+        const inputs = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('input')).map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            id: i.id,
+            visible: i.offsetParent !== null
+          }));
+        });
+        console.log(`[AccountFactory] Available inputs for last name: ${JSON.stringify(inputs)}`);
         throw new Error("Could not find last name input");
       }
       
