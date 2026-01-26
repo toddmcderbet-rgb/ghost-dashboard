@@ -349,15 +349,82 @@ export class AccountFactoryWorker {
       // STEP 2: First and Last Name
       console.log("[AccountFactory] Step 2: Filling name...");
       
-      // Wait for name fields to appear
-      await page.waitForSelector('input[aria-label="First name"]', { timeout: 15000 });
+      // Wait for page to settle after email step
+      await this.humanDelay(2000, 3000);
       
-      // Fill first name
-      await this.humanType(page, 'input[aria-label="First name"]', job.firstName);
+      // Log current URL after email submission for debugging
+      const afterEmailUrl = page.url();
+      console.log(`[AccountFactory] After email step, URL: ${afterEmailUrl}`);
+      
+      // First name - try multiple selectors
+      const firstNameSelectors = [
+        'input[aria-label="First name"]',
+        'input[name="firstName"]',
+        'input[name="first_name"]',
+        'input[placeholder*="first" i]',
+        'input[id*="firstName" i]',
+        'input[id*="first_name" i]',
+        'input[autocomplete="given-name"]'
+      ];
+      
+      let firstNameFilled = false;
+      for (const selector of firstNameSelectors) {
+        try {
+          await page.waitForSelector(selector, { timeout: 5000 });
+          await this.humanType(page, selector, job.firstName);
+          console.log(`[AccountFactory] First name filled using selector: ${selector}`);
+          firstNameFilled = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!firstNameFilled) {
+        // Log available inputs for debugging
+        const inputs = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('input')).map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            id: i.id,
+            autocomplete: i.autocomplete
+          }));
+        });
+        console.log(`[AccountFactory] Available inputs: ${JSON.stringify(inputs)}`);
+        throw new Error(`Could not find first name input. URL: ${afterEmailUrl}`);
+      }
+      
       await this.humanDelay();
       
-      // Fill last name
-      await this.humanType(page, 'input[aria-label="Last name"]', job.lastName);
+      // Last name - try multiple selectors
+      const lastNameSelectors = [
+        'input[aria-label="Last name"]',
+        'input[name="lastName"]',
+        'input[name="last_name"]',
+        'input[placeholder*="last" i]',
+        'input[id*="lastName" i]',
+        'input[id*="last_name" i]',
+        'input[autocomplete="family-name"]'
+      ];
+      
+      let lastNameFilled = false;
+      for (const selector of lastNameSelectors) {
+        try {
+          await this.humanType(page, selector, job.lastName);
+          console.log(`[AccountFactory] Last name filled using selector: ${selector}`);
+          lastNameFilled = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!lastNameFilled) {
+        throw new Error("Could not find last name input");
+      }
+      
       await this.humanDelay(1000, 2000);
       
       // Click Continue button
@@ -375,9 +442,45 @@ export class AccountFactoryWorker {
         console.log("[AccountFactory] 'Type address instead' button not found, trying direct address input");
       }
       
-      // Wait for and fill street address
-      await page.waitForSelector('input[aria-label="Street address"]', { timeout: 15000 });
-      await this.humanType(page, 'input[aria-label="Street address"]', job.address || "");
+      // Wait for and fill street address - try multiple selectors
+      const addressSelectors = [
+        'input[aria-label="Street address"]',
+        'input[name="address"]',
+        'input[name="street"]',
+        'input[name="streetAddress"]',
+        'input[placeholder*="address" i]',
+        'input[placeholder*="street" i]',
+        'input[autocomplete="street-address"]',
+        'input[id*="address" i]'
+      ];
+      
+      let addressFilled = false;
+      for (const selector of addressSelectors) {
+        try {
+          await page.waitForSelector(selector, { timeout: 5000 });
+          await this.humanType(page, selector, job.address || "");
+          console.log(`[AccountFactory] Address filled using selector: ${selector}`);
+          addressFilled = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!addressFilled) {
+        const inputs = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('input')).map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            id: i.id
+          }));
+        });
+        console.log(`[AccountFactory] Available inputs on address page: ${JSON.stringify(inputs)}`);
+        throw new Error("Could not find address input");
+      }
+      
       await this.humanDelay(2000, 3000);
       
       // Wait for address suggestions and click the matching one
@@ -413,7 +516,46 @@ export class AccountFactoryWorker {
 
       // STEP 4: Phone verification screen
       console.log("[AccountFactory] Waiting for phone verification screen...");
-      await page.waitForSelector('input[aria-label="Mobile number"]', { timeout: 30000 });
+      
+      // Phone input - try multiple selectors
+      const phoneSelectors = [
+        'input[aria-label="Mobile number"]',
+        'input[type="tel"]',
+        'input[name="phone"]',
+        'input[name="mobile"]',
+        'input[name="phoneNumber"]',
+        'input[placeholder*="phone" i]',
+        'input[placeholder*="mobile" i]',
+        'input[autocomplete="tel"]'
+      ];
+      
+      let phoneInputFound = false;
+      let phoneSelector = '';
+      for (const selector of phoneSelectors) {
+        try {
+          await page.waitForSelector(selector, { timeout: 5000 });
+          phoneSelector = selector;
+          phoneInputFound = true;
+          console.log(`[AccountFactory] Phone input found with selector: ${selector}`);
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!phoneInputFound) {
+        const inputs = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('input')).map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            id: i.id
+          }));
+        });
+        console.log(`[AccountFactory] Available inputs on phone page: ${JSON.stringify(inputs)}`);
+        throw new Error("Could not find phone number input");
+      }
 
       // Update status to verifying
       await storage.updateAccountFactoryJob(job.id, { status: "verifying" });
@@ -428,8 +570,8 @@ export class AccountFactoryWorker {
         verificationId: rental.id,
       });
 
-      // Enter phone number using verified selector
-      await this.humanType(page, 'input[aria-label="Mobile number"]', rental.number);
+      // Enter phone number using found selector
+      await this.humanType(page, phoneSelector, rental.number);
       await this.humanDelay();
 
       // Click "Text me a code" button using verified selector
