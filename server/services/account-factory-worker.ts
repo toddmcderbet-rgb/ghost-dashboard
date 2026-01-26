@@ -358,15 +358,16 @@ export class AccountFactoryWorker {
       const afterEmailUrl = page.url();
       console.log(`[AccountFactory] After email step, URL: ${afterEmailUrl}`);
       
-      // First name - try multiple selectors
+      // First name - try multiple selectors (placeholder-based works best for Nextdoor)
       const firstNameSelectors = [
+        'input[placeholder="First name"]',
+        'input[placeholder*="First name" i]',
         'input[aria-label="First name"]',
         'input[name="firstName"]',
         'input[name="first_name"]',
-        'input[placeholder*="first" i]',
-        'input[id*="firstName" i]',
-        'input[id*="first_name" i]',
-        'input[autocomplete="given-name"]'
+        'input[autocomplete="given-name"]',
+        // Nextdoor specific: first input in the name form
+        '#nd-page-main form input:first-of-type'
       ];
       
       let firstNameFilled = false;
@@ -400,15 +401,16 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // Last name - try multiple selectors
+      // Last name - try multiple selectors (placeholder-based works best for Nextdoor)
       const lastNameSelectors = [
+        'input[placeholder="Last name"]',
+        'input[placeholder*="Last name" i]',
         'input[aria-label="Last name"]',
         'input[name="lastName"]',
         'input[name="last_name"]',
-        'input[placeholder*="last" i]',
-        'input[id*="lastName" i]',
-        'input[id*="last_name" i]',
-        'input[autocomplete="family-name"]'
+        'input[autocomplete="family-name"]',
+        // Nextdoor specific: second input in the name form
+        '#nd-page-main form input:nth-of-type(2)'
       ];
       
       let lastNameFilled = false;
@@ -447,14 +449,15 @@ export class AccountFactoryWorker {
       
       // Wait for and fill street address - try multiple selectors
       const addressSelectors = [
+        'input[placeholder="Street address"]',
+        'input[placeholder*="Street address" i]',
         'input[aria-label="Street address"]',
         'input[name="address"]',
         'input[name="street"]',
         'input[name="streetAddress"]',
-        'input[placeholder*="address" i]',
-        'input[placeholder*="street" i]',
         'input[autocomplete="street-address"]',
-        'input[id*="address" i]'
+        // Nextdoor specific: main address input in form
+        '#nd-page-main form input[type="text"]'
       ];
       
       let addressFilled = false;
@@ -523,14 +526,17 @@ export class AccountFactoryWorker {
       
       // Phone input - try multiple selectors
       const phoneSelectors = [
+        'input[placeholder="Mobile number"]',
+        'input[placeholder*="Mobile number" i]',
         'input[aria-label="Mobile number"]',
         'input[type="tel"]',
         'input[name="phone"]',
         'input[name="mobile"]',
         'input[name="phoneNumber"]',
-        'input[placeholder*="phone" i]',
-        'input[placeholder*="mobile" i]',
-        'input[autocomplete="tel"]'
+        'input[autocomplete="tel"]',
+        // Nextdoor specific: phone input in the verification form
+        '#nd-page-main input[type="tel"]',
+        'div.blocks-e9y5s6 input'
       ];
       
       let phoneInputFound = false;
