@@ -697,33 +697,43 @@ export class AccountFactoryWorker {
       });
       console.log(`[AccountFactory] Available buttons: ${JSON.stringify(buttons.filter(b => b.visible))}`);
       
-      // Try different button text variations
-      const buttonTexts = ['Continue', 'Next', 'Sign up', 'Sign Up', 'Create account', 'Create Account', 'Submit'];
-      let buttonClicked = false;
-      for (const text of buttonTexts) {
-        try {
-          await this.clickButtonByText(page, text);
-          console.log(`[AccountFactory] Clicked button: "${text}"`);
-          buttonClicked = true;
-          break;
-        } catch {
-          continue;
+      // Use keyboard navigation to submit form (more human-like than clicking)
+      console.log("[AccountFactory] Using keyboard navigation to submit form...");
+      
+      // Random small movements before submit to appear more human
+      await this.humanDelay(500, 1000);
+      
+      // Move focus from password field to submit button using Tab
+      await page.keyboard.press('Tab');
+      await this.humanDelay(100, 300);
+      
+      // Check if Continue/submit button is focused
+      const focusedElement = await page.evaluate(() => {
+        const el = document.activeElement;
+        if (el && (el.tagName === 'BUTTON' || el.getAttribute('type') === 'submit')) {
+          return { type: 'button', text: el.textContent?.trim() || '' };
         }
+        return { type: el?.tagName || 'unknown', text: '' };
+      });
+      console.log(`[AccountFactory] Focused element after Tab: ${JSON.stringify(focusedElement)}`);
+      
+      // If not on a button, try pressing Tab more times
+      let tabAttempts = 0;
+      while (focusedElement.type !== 'button' && tabAttempts < 5) {
+        await page.keyboard.press('Tab');
+        await this.humanDelay(100, 200);
+        tabAttempts++;
+        const newFocus = await page.evaluate(() => {
+          const el = document.activeElement;
+          return { type: el?.tagName === 'BUTTON' || el?.getAttribute('type') === 'submit' ? 'button' : 'other' };
+        });
+        if (newFocus.type === 'button') break;
       }
       
-      if (!buttonClicked) {
-        // Fallback: try clicking any visible submit button using Puppeteer native click
-        console.log("[AccountFactory] No text match, trying to click first visible submit button...");
-        const submitBtn = await page.$('button[type="submit"]');
-        if (submitBtn) {
-          await submitBtn.evaluate((el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
-          await this.humanDelay(200, 400);
-          await submitBtn.click({ delay: Math.floor(Math.random() * 50) + 30 });
-          console.log("[AccountFactory] Clicked fallback submit button");
-        } else {
-          console.log("[AccountFactory] WARNING: No button found to click");
-        }
-      }
+      // Press Enter to submit the form
+      console.log("[AccountFactory] Pressing Enter to submit form...");
+      await page.keyboard.press('Enter');
+      console.log("[AccountFactory] Form submitted via keyboard");
       
       // Wait for navigation or page change after form submit
       console.log("[AccountFactory] Waiting for page to respond after form submit...");
