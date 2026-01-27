@@ -1,0 +1,212 @@
+What you are building (plain English)
+
+A Python app that runs continuously on Replit, connects to Reddit using the official Reddit API, monitors selected subreddits and keywords for local service intent, extracts possible locations, and sends alerts instead of auto posting.
+
+No scraping. No browser automation. No proxies.
+
+Step 1. Replit project setup
+
+Go to replit.com
+
+Create a new Repl
+
+Choose Python
+
+Name it something like reddit local monitor
+
+Your Repl should contain:
+main.py
+requirements.txt
+.env
+
+Step 2. Environment variables (very important)
+
+In Replit:
+
+Open the Secrets tab (lock icon)
+
+Add the following secrets exactly
+
+REDDIT_CLIENT_ID
+REDDIT_CLIENT_SECRET
+REDDIT_USERNAME
+REDDIT_PASSWORD
+REDDIT_USER_AGENT
+
+Example value for user agent
+local lead monitor by u yourusername
+
+Do not hardcode these in the code. Ever.
+
+Step 3. requirements.txt
+
+Tell Replit to install the correct libraries.
+
+requirements.txt content:
+
+praw
+python dotenv
+
+That’s it. No extras.
+
+Step 4. What the bot must do (this is the instruction you give Replit AI)
+
+You can paste everything below directly into Replit AI.
+
+Replit AI instruction START
+
+You are a senior Python developer.
+
+Build a Reddit monitoring bot using the official Reddit API via the PRAW library.
+
+Constraints and rules:
+
+Use ONLY the official Reddit API via PRAW
+
+Authenticate using username password OAuth for a script app
+
+Read credentials from environment variables
+
+Do NOT scrape HTML
+
+Do NOT automate posting comments
+
+The bot must run continuously without crashing
+
+Rate limits must be respected
+
+All logic must be modular and readable
+
+Required behavior:
+
+Authenticate to Reddit using:
+client_id from environment
+client_secret from environment
+username from environment
+password from environment
+user_agent from environment
+
+Monitor the following subreddits in real time:
+r Miami
+r MiamiBeach
+r Florida
+r HomeImprovement
+r LawnCare
+
+Monitor new submissions only (not comments for now)
+
+Detect posts that contain BOTH:
+a service intent phrase such as:
+looking for
+recommend
+need a
+anyone know
+AND
+a service keyword such as:
+lawn
+landscaping
+gardener
+yard
+grass
+
+Attempt basic location detection from post title or body.
+Examples of valid locations:
+Miami
+Miami Beach
+South Florida
+33140
+
+If a post matches intent, service, and location:
+Print a structured alert to the console including:
+subreddit
+post title
+detected service
+detected location
+post URL
+
+If location is unclear, tag it as unknown but still log it.
+
+The bot should sleep or stream safely and never exceed Reddit API limits.
+
+Use clear functions:
+authenticate
+stream_posts
+detect_intent
+detect_location
+log_alert
+
+Include basic error handling so the bot restarts the stream if Reddit disconnects.
+
+Output only Python code.
+
+Replit AI instruction END
+Step 5. main.py should roughly look like this (conceptually)
+
+Replit will generate it, but sanity check that it includes:
+
+praw.Reddit authentication
+
+subreddit.stream.submissions
+
+keyword matching using lowercased text
+
+while True loop with exception handling
+
+clean print statements for alerts
+
+If you see:
+requests
+BeautifulSoup
+selenium
+
+That’s wrong. Scrap it and regenerate.
+
+Step 6. Run behavior on Replit
+
+Once running:
+
+The bot should authenticate
+
+Sit quietly
+
+Print alerts only when matches occur
+
+This is correct behavior. Silence means it’s working.
+
+Step 7. What NOT to do (this keeps accounts alive)
+
+Do not auto comment
+
+Do not DM users
+
+Do not rotate accounts
+
+Do not use proxies
+
+Do not increase subreddit count aggressively
+
+This is a listener, not a megaphone.
+
+Optional next upgrades (once stable)
+
+Add comment monitoring
+
+Add Slack or Telegram alerts
+
+Add confidence scoring
+
+Add city config per client
+
+Add manual reply queue
+
+All safe if layered slowly.
+
+Final reality check
+
+This setup:
+Works on Reddit
+Is compliant
+Scales quietly
+Does not burn accounts
+
+Nextdoor does not allow this. Reddit does.
