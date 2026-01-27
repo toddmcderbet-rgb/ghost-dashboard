@@ -1,0 +1,13 @@
+I think we might have this issue of the bot detection. I'm not 100% sure. Because I do know, of course, the whole idea is that we're going to use bots on Nextdoor, right? And I do know that it's working for other people in terms of how it's basically working, like when accounts have been created in terms of like a bot monitoring a nearby section and replying to certain messages.
+
+So yeah, maybe it is that that bot detection there is different than bot detection when accounts gets created. Okay, but so for now I want to see if we can, like if I can create a bot manually and then basically give like then deploy the new bot identity with the bot name, Nextdoor username, password.
+
+So you can basically log in. And I assume that of course for that we also need to use proxies. So yeah, I've given you a screenshot of what what the proxies that I want to use. It also here's like, but I'm not really sure how to use proxies.
+
+And it says here as well, it has this, this, like kind of, you know, send you a screenshot, this proxy integration quick start. Well, like I don't want to use the proxy that's shown in the second screenshot that kind of shows the quick start. I want to show I want to use the screenshot that I sent first.
+
+But yeah, just let me know how do I use that? How do I use that proxy? And then I'll create a bot or like an account myself. And then I'll give the username and the password to you so you can log in.
+
+If that's going to be it, that would be nice. I hope that after I've logged in, like after I've created the account, I hope that you won't need two factor verification to, to, to, to get a login yourself. If so, that's fine. we, we, we can do that and I can put that, like, yeah, just let me know how would we go about creating an account manually, where I create account manually and then give the login details to the deploy bot.
+
+So we can test the, the, the, about actual working of the bot in terms of replying and certain things compared to the bot creation, account creation where we're having problems. 
