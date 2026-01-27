@@ -59,6 +59,7 @@ import {
   getAllScraperSources,
   createScraperSource,
   updateScraperSource,
+  scanScraperSource,
   deleteScraperSource,
   getAllScraperLeads,
   updateScraperLeadStatus,
@@ -307,6 +308,28 @@ export default function DashboardScraper() {
       queryClient.invalidateQueries({ queryKey: ["scraperSources"] });
       setSourceToDelete(null);
       toast({ title: "Source deleted" });
+    },
+  });
+
+  const [scanningSourceId, setScanningSourceId] = useState<string | null>(null);
+  const scanSourceMutation = useMutation({
+    mutationFn: scanScraperSource,
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["scraperSources"] });
+      queryClient.invalidateQueries({ queryKey: ["scraperLeads"] });
+      setScanningSourceId(null);
+      if (result.success) {
+        toast({ 
+          title: "Scan complete", 
+          description: `Scanned ${result.postsScanned} posts, found ${result.leadsCreated} leads` 
+        });
+      } else {
+        toast({ title: "Scan failed", description: result.errorMessage, variant: "destructive" });
+      }
+    },
+    onError: () => {
+      setScanningSourceId(null);
+      toast({ title: "Error", description: "Failed to run scan", variant: "destructive" });
     },
   });
 
@@ -880,6 +903,24 @@ export default function DashboardScraper() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-blue-400 hover:text-blue-300"
+                                  onClick={() => {
+                                    setScanningSourceId(source.id);
+                                    scanSourceMutation.mutate(source.id);
+                                  }}
+                                  disabled={!source.botId || scanningSourceId === source.id}
+                                  title={source.botId ? "Scan now" : "Assign a bot first"}
+                                  data-testid={`scan-source-${source.id}`}
+                                >
+                                  {scanningSourceId === source.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Search className="w-4 h-4" />
+                                  )}
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="icon"

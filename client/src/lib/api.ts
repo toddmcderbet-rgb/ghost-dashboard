@@ -624,6 +624,27 @@ export async function loginScraperBot(id: string): Promise<{ success: boolean; m
   return response.json();
 }
 
+export interface MonitorScanResult {
+  success: boolean;
+  postsScanned: number;
+  leadsCreated: number;
+  posts: Array<{
+    postId: string;
+    authorName: string;
+    content: string;
+    matchedKeywords: string[];
+    postUrl?: string;
+  }>;
+  errorMessage?: string;
+}
+
+export async function scanScraperSource(id: string): Promise<MonitorScanResult> {
+  const response = await fetch(`${API_BASE}/scraper/sources/${id}/scan`, {
+    method: "POST",
+  });
+  return response.json();
+}
+
 // Scraper Sources
 export async function getAllScraperSources(): Promise<ScraperSource[]> {
   const response = await fetch(`${API_BASE}/scraper/sources`);

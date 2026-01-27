@@ -2559,6 +2559,27 @@ export async function registerRoutes(
     }
   });
 
+  // Bot Monitor - scan feed for keywords
+  app.post("/api/scraper/sources/:id/scan", async (req, res) => {
+    try {
+      const source = await storage.getScraperSourceById(req.params.id);
+      if (!source) {
+        return res.status(404).json({ error: "Source not found" });
+      }
+      if (!source.botId) {
+        return res.status(400).json({ error: "No bot assigned to this source" });
+      }
+      
+      const { runBotMonitorScan } = await import("./services/bot-monitor-worker");
+      const result = await runBotMonitorScan(source.botId, source.id);
+      
+      res.json(result);
+    } catch (error) {
+      console.error("[Routes] Monitor scan error:", error);
+      res.status(500).json({ error: "Failed to run monitor scan" });
+    }
+  });
+
   // Scraper Sources
   app.get("/api/scraper/sources", async (_req, res) => {
     try {
