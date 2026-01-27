@@ -359,29 +359,37 @@ export class AccountFactoryWorker {
   }
 
   // Click button by exact text (for Nextdoor buttons with div:contains pattern)
+  // Uses Puppeteer's native click which simulates proper mouse events
   private async clickButtonByText(page: Page, buttonText: string): Promise<void> {
-    const clicked = await page.evaluate((text) => {
+    // First find the button element
+    const buttonHandle = await page.evaluateHandle((text) => {
       const buttons = Array.from(document.querySelectorAll('button'));
       for (const button of buttons) {
-        if (button.textContent?.includes(text)) {
-          (button as HTMLElement).click();
-          return true;
+        if (button.textContent?.includes(text) && (button as HTMLElement).offsetParent !== null) {
+          return button;
         }
       }
       // Also check divs that act as buttons
       const divButtons = Array.from(document.querySelectorAll('div[role="button"]'));
       for (const div of divButtons) {
-        if (div.textContent?.includes(text)) {
-          (div as HTMLElement).click();
-          return true;
+        if (div.textContent?.includes(text) && (div as HTMLElement).offsetParent !== null) {
+          return div;
         }
       }
-      return false;
+      return null;
     }, buttonText);
     
-    if (!clicked) {
+    const element = buttonHandle.asElement();
+    if (!element) {
       throw new Error(`Could not find button with text: ${buttonText}`);
     }
+    
+    // Scroll element into view first
+    await element.evaluate((el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    await this.humanDelay(200, 400);
+    
+    // Use Puppeteer's native click which simulates proper mouse events
+    await element.click({ delay: Math.floor(Math.random() * 50) + 30 });
   }
 
   // Check if we're on a success/dashboard page
@@ -636,18 +644,14 @@ export class AccountFactoryWorker {
       }
       
       if (!buttonClicked) {
-        // Fallback: try clicking any visible primary button
-        console.log("[AccountFactory] No text match, trying to click first visible button...");
-        const clicked = await page.evaluate(() => {
-          const btn = document.querySelector('button[type="submit"], form button, button') as HTMLElement;
-          if (btn) {
-            btn.click();
-            return true;
-          }
-          return false;
-        });
-        if (clicked) {
-          console.log("[AccountFactory] Clicked fallback button");
+        // Fallback: try clicking any visible submit button using Puppeteer native click
+        console.log("[AccountFactory] No text match, trying to click first visible submit button...");
+        const submitBtn = await page.$('button[type="submit"]');
+        if (submitBtn) {
+          await submitBtn.evaluate((el: HTMLElement) => el.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          await this.humanDelay(200, 400);
+          await submitBtn.click({ delay: Math.floor(Math.random() * 50) + 30 });
+          console.log("[AccountFactory] Clicked fallback submit button");
         } else {
           console.log("[AccountFactory] WARNING: No button found to click");
         }
