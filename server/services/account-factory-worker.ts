@@ -289,7 +289,19 @@ export class AccountFactoryWorker {
         "--window-size=1280,800",
         // Enable display for VNC
         "--display=:0",
+        // Additional anti-detection args
+        "--disable-blink-features=AutomationControlled",
+        "--disable-infobars",
+        "--disable-features=TranslateUI",
+        "--disable-features=site-per-process",
+        "--disable-extensions",
+        "--disable-default-apps",
+        "--disable-component-extensions-with-background-pages",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--lang=en-US,en",
       ],
+      ignoreDefaultArgs: ["--enable-automation"],
     });
     
     console.log("[AccountFactory] Browser launched successfully");
@@ -324,6 +336,62 @@ export class AccountFactoryWorker {
     await page.setUserAgent(
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     );
+
+    // Additional anti-detection: override navigator properties before page loads
+    await page.evaluateOnNewDocument(() => {
+      // Hide webdriver
+      Object.defineProperty(navigator, 'webdriver', {
+        get: () => undefined,
+      });
+
+      // Override plugins to look like a real browser
+      Object.defineProperty(navigator, 'plugins', {
+        get: () => [
+          { name: 'Chrome PDF Plugin', filename: 'internal-pdf-viewer', description: 'Portable Document Format' },
+          { name: 'Chrome PDF Viewer', filename: 'mhjfbmdgcfjbbpaeojofohoefgiehjai', description: '' },
+          { name: 'Native Client', filename: 'internal-nacl-plugin', description: '' },
+        ],
+      });
+
+      // Override languages
+      Object.defineProperty(navigator, 'languages', {
+        get: () => ['en-US', 'en'],
+      });
+
+      // Override platform
+      Object.defineProperty(navigator, 'platform', {
+        get: () => 'Win32',
+      });
+
+      // Override hardwareConcurrency
+      Object.defineProperty(navigator, 'hardwareConcurrency', {
+        get: () => 8,
+      });
+
+      // Override deviceMemory
+      Object.defineProperty(navigator, 'deviceMemory', {
+        get: () => 8,
+      });
+
+      // Make permissions look normal
+      const originalQuery = window.navigator.permissions?.query;
+      if (originalQuery) {
+        window.navigator.permissions.query = (parameters: any) => {
+          if (parameters.name === 'notifications') {
+            return Promise.resolve({ state: 'denied', onchange: null } as PermissionStatus);
+          }
+          return originalQuery(parameters);
+        };
+      }
+
+      // Override chrome property
+      (window as any).chrome = {
+        runtime: {},
+        loadTimes: function() {},
+        csi: function() {},
+        app: {},
+      };
+    });
   }
 
   // Random delay for human-like behavior
