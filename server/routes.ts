@@ -2542,6 +2542,23 @@ export async function registerRoutes(
     }
   });
 
+  // Bot Login - login to platform and save session cookies
+  app.post("/api/scraper/bots/:id/login", async (req, res) => {
+    try {
+      const { loginScraperBot } = await import("./services/bot-login-worker");
+      const result = await loginScraperBot(req.params.id);
+      
+      if (result.success) {
+        res.json({ success: true, message: "Bot logged in successfully" });
+      } else {
+        res.status(400).json({ success: false, error: result.errorMessage });
+      }
+    } catch (error) {
+      console.error("[Routes] Bot login error:", error);
+      res.status(500).json({ error: "Failed to login bot" });
+    }
+  });
+
   // Scraper Sources
   app.get("/api/scraper/sources", async (_req, res) => {
     try {

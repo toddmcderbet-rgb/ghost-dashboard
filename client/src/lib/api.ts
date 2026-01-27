@@ -617,6 +617,13 @@ export async function deleteScraperBot(id: string): Promise<void> {
   if (!response.ok) throw new Error("Failed to delete bot");
 }
 
+export async function loginScraperBot(id: string): Promise<{ success: boolean; message?: string; error?: string }> {
+  const response = await fetch(`${API_BASE}/scraper/bots/${id}/login`, {
+    method: "POST",
+  });
+  return response.json();
+}
+
 // Scraper Sources
 export async function getAllScraperSources(): Promise<ScraperSource[]> {
   const response = await fetch(`${API_BASE}/scraper/sources`);

@@ -55,6 +55,7 @@ import {
   createScraperBot, 
   updateScraperBot, 
   deleteScraperBot,
+  loginScraperBot,
   getAllScraperSources,
   createScraperSource,
   updateScraperSource,
@@ -264,6 +265,24 @@ export default function DashboardScraper() {
       queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
       setBotToDelete(null);
       toast({ title: "Bot deleted" });
+    },
+  });
+
+  const [loggingInBotId, setLoggingInBotId] = useState<string | null>(null);
+  const loginBotMutation = useMutation({
+    mutationFn: loginScraperBot,
+    onSuccess: (result) => {
+      queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
+      setLoggingInBotId(null);
+      if (result.success) {
+        toast({ title: "Login successful", description: "Bot is now logged in and ready to operate" });
+      } else {
+        toast({ title: "Login failed", description: result.error || "Unknown error", variant: "destructive" });
+      }
+    },
+    onError: () => {
+      setLoggingInBotId(null);
+      toast({ title: "Error", description: "Failed to login bot", variant: "destructive" });
     },
   });
 
@@ -630,6 +649,24 @@ export default function DashboardScraper() {
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-green-400 hover:text-green-300"
+                                  onClick={() => {
+                                    setLoggingInBotId(bot.id);
+                                    loginBotMutation.mutate(bot.id);
+                                  }}
+                                  disabled={loggingInBotId === bot.id}
+                                  title="Login to platform"
+                                  data-testid={`login-bot-${bot.id}`}
+                                >
+                                  {loggingInBotId === bot.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <Play className="w-4 h-4" />
+                                  )}
+                                </Button>
                                 <Button
                                   variant="ghost"
                                   size="icon"
