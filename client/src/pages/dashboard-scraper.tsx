@@ -36,7 +36,8 @@ import {
   Factory,
   Play,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  GraduationCap
 } from "lucide-react";
 import {
   AlertDialog,
@@ -124,8 +125,10 @@ export default function DashboardScraper() {
     zipCode: "",
     // Bulk import
     bulkData: "",
-    // Training mode - runs browser visible in VNC
-    trainingMode: false
+    // Training mode - runs browser visible in VNC for observation
+    trainingMode: false,
+    // Learning mode - records user interactions to save selectors
+    learningMode: false
   });
 
   // Data queries
@@ -979,12 +982,30 @@ export default function DashboardScraper() {
                       <Button
                         variant={factoryForm.trainingMode ? "default" : "outline"}
                         size="sm"
-                        onClick={() => setFactoryForm({ ...factoryForm, trainingMode: !factoryForm.trainingMode })}
+                        onClick={() => setFactoryForm({ ...factoryForm, trainingMode: !factoryForm.trainingMode, learningMode: false })}
                         className={factoryForm.trainingMode ? "bg-yellow-600 hover:bg-yellow-700" : "border-neutral-600 text-neutral-400"}
                         data-testid="button-training-mode"
                       >
                         <Eye className="w-4 h-4 mr-1" />
                         {factoryForm.trainingMode ? "ON" : "OFF"}
+                      </Button>
+                    </div>
+                    
+                    {/* Learning Mode Toggle */}
+                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-neutral-700">
+                      <div>
+                        <div className="text-sm font-medium text-neutral-300">Learning Mode</div>
+                        <div className="text-xs text-neutral-500">Records your interactions to learn field selectors for future runs</div>
+                      </div>
+                      <Button
+                        variant={factoryForm.learningMode ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setFactoryForm({ ...factoryForm, learningMode: !factoryForm.learningMode, trainingMode: false })}
+                        className={factoryForm.learningMode ? "bg-blue-600 hover:bg-blue-700" : "border-neutral-600 text-neutral-400"}
+                        data-testid="button-learning-mode"
+                      >
+                        <GraduationCap className="w-4 h-4 mr-1" />
+                        {factoryForm.learningMode ? "ON" : "OFF"}
                       </Button>
                     </div>
 
@@ -1126,7 +1147,8 @@ export default function DashboardScraper() {
                               state: factoryForm.state,
                               zipCode: factoryForm.zipCode
                             }],
-                            trainingMode: factoryForm.trainingMode
+                            trainingMode: factoryForm.trainingMode,
+                            learningMode: factoryForm.learningMode
                           })}
                           disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
                           className="w-full bg-purple-600 hover:bg-purple-700"
@@ -1180,7 +1202,8 @@ export default function DashboardScraper() {
                               textVerifiedApiKey: factoryForm.textVerifiedApiKey,
                               baseEmail: factoryForm.baseEmail,
                               bots,
-                              trainingMode: factoryForm.trainingMode
+                              trainingMode: factoryForm.trainingMode,
+                              learningMode: factoryForm.learningMode
                             });
                           }}
                           disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}

@@ -2843,7 +2843,7 @@ export async function registerRoutes(
   // Account Factory: Start factory process (supports single bot or bulk import)
   app.post("/api/account-factory/start", async (req, res) => {
     try {
-      const { textVerifiedApiKey, baseEmail, bots, trainingMode } = req.body;
+      const { textVerifiedApiKey, baseEmail, bots, trainingMode, learningMode } = req.body;
       
       // Use provided API key or fall back to environment variable
       const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
@@ -2899,12 +2899,14 @@ export async function registerRoutes(
       
       // Start processing in background (don't await)
       // Training mode runs browser non-headless for VNC viewing
-      startAccountFactoryWorker(apiKey, !!trainingMode).catch(err => {
+      // Learning mode records user interactions to learn selectors
+      startAccountFactoryWorker(apiKey, !!trainingMode, !!learningMode).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 
+      const modeMsg = trainingMode ? " (Training mode - view in VNC)" : (learningMode ? " (Learning mode - interact with browser)" : "");
       res.status(201).json({ 
-        message: `Created ${jobs.length} account creation job(s). Processing started.${trainingMode ? " (Training mode - view in VNC)" : ""}`,
+        message: `Created ${jobs.length} account creation job(s). Processing started.${modeMsg}`,
         jobs 
       });
     } catch (error) {
@@ -2916,7 +2918,7 @@ export async function registerRoutes(
   // Account Factory: Run pending jobs
   app.post("/api/account-factory/run", async (req, res) => {
     try {
-      const { textVerifiedApiKey, trainingMode } = req.body;
+      const { textVerifiedApiKey, trainingMode, learningMode } = req.body;
       
       // Use provided API key or fall back to environment variable
       const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
@@ -2929,11 +2931,13 @@ export async function registerRoutes(
       
       // Start processing in background
       // Training mode runs browser non-headless for VNC viewing
-      startAccountFactoryWorker(apiKey, !!trainingMode).catch(err => {
+      // Learning mode records user interactions to learn selectors
+      startAccountFactoryWorker(apiKey, !!trainingMode, !!learningMode).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 
-      res.json({ message: `Worker started processing pending jobs${trainingMode ? " (Training mode - view in VNC)" : ""}` });
+      const modeMsg = trainingMode ? " (Training mode - view in VNC)" : (learningMode ? " (Learning mode - interact with browser)" : "");
+      res.json({ message: `Worker started processing pending jobs${modeMsg}` });
     } catch (error) {
       console.error("Account factory run error:", error);
       res.status(500).json({ error: "Failed to start worker" });
@@ -3003,6 +3007,32 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Update selectors error:", error);
       res.status(500).json({ error: "Failed to update selectors" });
+    }
+  });
+
+  // Account Factory: Get learned selectors (from learning mode runs)
+  app.get("/api/account-factory/learned-selectors", async (req, res) => {
+    try {
+      const configJson = await storage.getAppSetting("account_factory_learned_selectors");
+      if (configJson) {
+        res.json(JSON.parse(configJson));
+      } else {
+        res.json({});
+      }
+    } catch (error) {
+      console.error("Get learned selectors error:", error);
+      res.status(500).json({ error: "Failed to get learned selectors" });
+    }
+  });
+
+  // Account Factory: Clear learned selectors
+  app.delete("/api/account-factory/learned-selectors", async (req, res) => {
+    try {
+      await storage.setAppSetting("account_factory_learned_selectors", "{}");
+      res.json({ message: "Learned selectors cleared" });
+    } catch (error) {
+      console.error("Clear learned selectors error:", error);
+      res.status(500).json({ error: "Failed to clear learned selectors" });
     }
   });
 

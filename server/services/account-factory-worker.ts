@@ -21,6 +21,19 @@ interface WorkerConfig {
   textVerifiedApiKey: string;
   headless?: boolean;
   trainingMode?: boolean;  // Run with visible browser and capture screenshots
+  learningMode?: boolean;  // Record user interactions and save selectors for future runs
+}
+
+// Recorded selectors from learning mode
+interface RecordedSelectors {
+  email?: string;
+  password?: string;
+  firstName?: string;
+  lastName?: string;
+  address?: string;
+  phone?: string;
+  verificationCode?: string;
+  continueButton?: string;
 }
 
 // Module-level flag to prevent concurrent runs
@@ -29,10 +42,162 @@ let isWorkerRunning = false;
 export class AccountFactoryWorker {
   private config: WorkerConfig;
   private textVerified: TextVerifiedService;
+  private recordedSelectors: RecordedSelectors = {};
+  private savedSelectors: RecordedSelectors | null = null;
 
   constructor(config: WorkerConfig) {
     this.config = config;
     this.textVerified = new TextVerifiedService(config.textVerifiedApiKey);
+  }
+
+  // Load saved selectors from database
+  private async loadSavedSelectors(): Promise<RecordedSelectors | null> {
+    try {
+      const json = await storage.getAppSetting("account_factory_learned_selectors");
+      if (json) {
+        return JSON.parse(json);
+      }
+    } catch (error) {
+      console.log("[AccountFactory] No saved selectors found");
+    }
+    return null;
+  }
+
+  // Save recorded selectors to database
+  private async saveRecordedSelectors(): Promise<void> {
+    if (Object.keys(this.recordedSelectors).length > 0) {
+      await storage.setAppSetting("account_factory_learned_selectors", JSON.stringify(this.recordedSelectors));
+      console.log("[AccountFactory] Saved recorded selectors:", this.recordedSelectors);
+    }
+  }
+
+  // Inject learning mode script to capture user interactions
+  private async injectLearningScript(page: Page): Promise<void> {
+    // Expose function for page to call back to Node.js
+    await page.exposeFunction("recordSelector", (fieldType: string, selector: string) => {
+      console.log(`[AccountFactory] LEARNED: ${fieldType} -> ${selector}`);
+      this.recordedSelectors[fieldType as keyof RecordedSelectors] = selector;
+    });
+
+    // Inject the interaction capture script
+    await page.evaluateOnNewDocument(() => {
+      // Build a unique CSS selector for an element
+      function buildSelector(el: Element): string {
+        // Priority 1: ID
+        if (el.id) return `#${el.id}`;
+        
+        // Priority 2: Unique attributes
+        const placeholder = el.getAttribute('placeholder');
+        if (placeholder) return `input[placeholder="${placeholder}"]`;
+        
+        const ariaLabel = el.getAttribute('aria-label');
+        if (ariaLabel) return `input[aria-label="${ariaLabel}"]`;
+        
+        const name = el.getAttribute('name');
+        if (name) return `input[name="${name}"]`;
+        
+        const type = el.getAttribute('type');
+        if (type && type !== 'text') return `input[type="${type}"]`;
+        
+        // Priority 3: Data attributes
+        const testId = el.getAttribute('data-testid');
+        if (testId) return `[data-testid="${testId}"]`;
+        
+        // Fallback: class-based selector
+        if (el.className) {
+          const classes = el.className.split(' ').filter((c: string) => c && !c.includes('hover') && !c.includes('focus'));
+          if (classes.length > 0) {
+            return `${el.tagName.toLowerCase()}.${classes.slice(0, 2).join('.')}`;
+          }
+        }
+        
+        return el.tagName.toLowerCase();
+      }
+
+      // Determine field type based on context
+      function guessFieldType(el: Element): string | null {
+        const placeholder = (el.getAttribute('placeholder') || '').toLowerCase();
+        const name = (el.getAttribute('name') || '').toLowerCase();
+        const ariaLabel = (el.getAttribute('aria-label') || '').toLowerCase();
+        const type = el.getAttribute('type') || '';
+        const text = placeholder + ' ' + name + ' ' + ariaLabel;
+        
+        if (type === 'email' || text.includes('email')) return 'email';
+        if (type === 'password' || text.includes('password')) return 'password';
+        if (text.includes('first') && text.includes('name')) return 'firstName';
+        if (text.includes('last') && text.includes('name')) return 'lastName';
+        if (text.includes('address') || text.includes('street')) return 'address';
+        if (type === 'tel' || text.includes('phone') || text.includes('mobile')) return 'phone';
+        if (text.includes('code') || text.includes('verif')) return 'verificationCode';
+        
+        return null;
+      }
+
+      // Listen for focus events on inputs
+      document.addEventListener('focusin', (e) => {
+        const target = e.target as Element;
+        if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+          const fieldType = guessFieldType(target);
+          if (fieldType) {
+            const selector = buildSelector(target);
+            (window as any).recordSelector(fieldType, selector);
+          }
+        }
+      }, true);
+
+      // Listen for button clicks
+      document.addEventListener('click', (e) => {
+        const target = e.target as Element;
+        if (target.tagName === 'BUTTON' || target.closest('button')) {
+          const btn = target.tagName === 'BUTTON' ? target : target.closest('button');
+          if (btn) {
+            const text = (btn.textContent || '').toLowerCase();
+            if (text.includes('continue') || text.includes('next') || text.includes('submit')) {
+              const selector = buildSelector(btn);
+              (window as any).recordSelector('continueButton', selector);
+            }
+          }
+        }
+      }, true);
+
+      console.log('[AccountFactory] Learning mode active - your interactions are being recorded');
+    });
+  }
+
+  // Wait for user to complete a step in learning mode
+  private async waitForUserStep(page: Page, stepName: string, expectedField: keyof RecordedSelectors, timeoutMs: number = 120000): Promise<void> {
+    if (!this.config.learningMode) return;
+    
+    console.log(`[AccountFactory] LEARNING MODE: Please complete ${stepName} manually in the browser...`);
+    console.log(`[AccountFactory] Waiting for you to interact with the ${expectedField} field...`);
+    
+    const startTime = Date.now();
+    while (Date.now() - startTime < timeoutMs) {
+      if (this.recordedSelectors[expectedField]) {
+        console.log(`[AccountFactory] Recorded ${expectedField}: ${this.recordedSelectors[expectedField]}`);
+        await this.humanDelay(1000, 2000); // Give user time to finish typing
+        return;
+      }
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+    
+    console.log(`[AccountFactory] Timeout waiting for ${expectedField} - continuing anyway`);
+  }
+
+  // Get the best selector for a field (saved > recorded > default)
+  private getSelector(field: keyof RecordedSelectors, defaults: string[]): string[] {
+    const saved = this.savedSelectors?.[field];
+    const recorded = this.recordedSelectors[field];
+    
+    if (saved) {
+      console.log(`[AccountFactory] Using saved selector for ${field}: ${saved}`);
+      return [saved, ...defaults];
+    }
+    if (recorded) {
+      console.log(`[AccountFactory] Using recorded selector for ${field}: ${recorded}`);
+      return [recorded, ...defaults];
+    }
+    return defaults;
   }
 
   // Parse proxy string into Puppeteer format
@@ -86,8 +251,8 @@ export class AccountFactoryWorker {
     const chromiumPath = process.env.PUPPETEER_EXECUTABLE_PATH || 
       (await this.findChromium());
     
-    // Training mode forces non-headless for VNC viewing
-    const isHeadless = this.config.trainingMode ? false : (this.config.headless ?? true);
+    // Training mode or learning mode forces non-headless for VNC viewing
+    const isHeadless = (this.config.trainingMode || this.config.learningMode) ? false : (this.config.headless ?? true);
     
     const browser = await puppeteer.launch({
       headless: isHeadless,
@@ -105,6 +270,9 @@ export class AccountFactoryWorker {
     
     if (this.config.trainingMode) {
       console.log("[AccountFactory] Training mode enabled - browser visible in VNC");
+    }
+    if (this.config.learningMode) {
+      console.log("[AccountFactory] Learning mode enabled - your interactions will be recorded");
     }
 
     return browser;
@@ -291,12 +459,24 @@ export class AccountFactoryWorker {
     try {
       console.log(`[AccountFactory] Processing job ${job.id} for ${job.firstName} ${job.lastName}`);
       
+      // Load saved selectors from previous learning sessions
+      this.savedSelectors = await this.loadSavedSelectors();
+      if (this.savedSelectors) {
+        console.log("[AccountFactory] Using saved selectors from previous learning session");
+      }
+      
       // Update job status to in_progress
       await storage.updateAccountFactoryJob(job.id, { status: "in_progress", currentStep: "launching" });
 
       // Launch browser with proxy
       browser = await this.launchBrowser(job.proxyString);
       const page = await browser.newPage();
+      
+      // Inject learning script BEFORE configuring page (must be before navigation)
+      if (this.config.learningMode) {
+        await this.injectLearningScript(page);
+      }
+      
       await this.configurePage(page, job.proxyString);
 
       // Navigate to Nextdoor signup
@@ -323,20 +503,30 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Step 1: Filling email and password...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step1_email" });
       
-      // Try multiple email input selectors for robustness
-      const emailSelectors = [
+      // In learning mode, wait for user to interact first
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the email field and type the email...");
+        await this.waitForUserStep(page, "email entry", "email");
+      }
+      
+      // Try saved/recorded selectors first, then defaults
+      const emailSelectors = this.getSelector('email', [
         'input[aria-label="Email address"]',
         'input[type="email"]',
         'input[name="email"]',
         'input[placeholder*="email" i]',
         'input[id*="email" i]'
-      ];
+      ]);
       
       let emailFilled = false;
       for (const selector of emailSelectors) {
         try {
           await this.humanType(page, selector, job.generatedEmail);
           console.log(`[AccountFactory] Email filled using selector: ${selector}`);
+          // Record successful selector
+          if (!this.recordedSelectors.email) {
+            this.recordedSelectors.email = selector;
+          }
           emailFilled = true;
           break;
         } catch {
@@ -362,19 +552,28 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // Password input - try multiple selectors
-      const passwordSelectors = [
+      // In learning mode, wait for user to interact with password
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the password field and type the password...");
+        await this.waitForUserStep(page, "password entry", "password");
+      }
+      
+      // Password input - try saved/recorded selectors first
+      const passwordSelectors = this.getSelector('password', [
         'input[aria-label="Create a password"]',
         'input[type="password"]',
         'input[name="password"]',
         'input[placeholder*="password" i]'
-      ];
+      ]);
       
       let passwordFilled = false;
       for (const selector of passwordSelectors) {
         try {
           await this.humanType(page, selector, job.password);
           console.log(`[AccountFactory] Password filled using selector: ${selector}`);
+          if (!this.recordedSelectors.password) {
+            this.recordedSelectors.password = selector;
+          }
           passwordFilled = true;
           break;
         } catch {
@@ -407,17 +606,22 @@ export class AccountFactoryWorker {
       const afterEmailUrl = page.url();
       console.log(`[AccountFactory] After email step, URL: ${afterEmailUrl}`);
       
-      // First name - try multiple selectors (placeholder-based works best for Nextdoor)
-      const firstNameSelectors = [
+      // In learning mode, wait for user to interact with first name
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the first name field and type the name...");
+        await this.waitForUserStep(page, "first name entry", "firstName");
+      }
+      
+      // First name - try saved/recorded selectors first
+      const firstNameSelectors = this.getSelector('firstName', [
         'input[placeholder="First name"]',
         'input[placeholder*="First name" i]',
         'input[aria-label="First name"]',
         'input[name="firstName"]',
         'input[name="first_name"]',
         'input[autocomplete="given-name"]',
-        // Nextdoor specific: first input in the name form
         '#nd-page-main form input:first-of-type'
-      ];
+      ]);
       
       let firstNameFilled = false;
       for (const selector of firstNameSelectors) {
@@ -425,6 +629,9 @@ export class AccountFactoryWorker {
           await page.waitForSelector(selector, { timeout: 5000 });
           await this.humanType(page, selector, job.firstName);
           console.log(`[AccountFactory] First name filled using selector: ${selector}`);
+          if (!this.recordedSelectors.firstName) {
+            this.recordedSelectors.firstName = selector;
+          }
           firstNameFilled = true;
           break;
         } catch {
@@ -450,17 +657,22 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // Last name - try multiple selectors (placeholder-based works best for Nextdoor)
-      const lastNameSelectors = [
+      // In learning mode, wait for user to interact with last name
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the last name field and type the name...");
+        await this.waitForUserStep(page, "last name entry", "lastName");
+      }
+      
+      // Last name - try saved/recorded selectors first
+      const lastNameSelectors = this.getSelector('lastName', [
         'input[placeholder="Last name"]',
         'input[placeholder*="Last name" i]',
         'input[aria-label="Last name"]',
         'input[name="lastName"]',
         'input[name="last_name"]',
         'input[autocomplete="family-name"]',
-        // Nextdoor specific: second input in the name form
         '#nd-page-main form input:nth-of-type(2)'
-      ];
+      ]);
       
       let lastNameFilled = false;
       for (const selector of lastNameSelectors) {
@@ -468,6 +680,9 @@ export class AccountFactoryWorker {
           await page.waitForSelector(selector, { timeout: 3000 });
           await this.humanType(page, selector, job.lastName);
           console.log(`[AccountFactory] Last name filled using selector: ${selector}`);
+          if (!this.recordedSelectors.lastName) {
+            this.recordedSelectors.lastName = selector;
+          }
           lastNameFilled = true;
           break;
         } catch {
@@ -530,8 +745,14 @@ export class AccountFactoryWorker {
         console.log("[AccountFactory] 'Type address instead' button not found, trying direct address input");
       }
       
-      // Wait for and fill street address - try multiple selectors
-      const addressSelectors = [
+      // In learning mode, wait for user to interact with address
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the address field and type the address...");
+        await this.waitForUserStep(page, "address entry", "address");
+      }
+      
+      // Wait for and fill street address - try saved/recorded selectors first
+      const addressSelectors = this.getSelector('address', [
         'input[placeholder="Street address"]',
         'input[placeholder*="Street address" i]',
         'input[aria-label="Street address"]',
@@ -539,9 +760,8 @@ export class AccountFactoryWorker {
         'input[name="street"]',
         'input[name="streetAddress"]',
         'input[autocomplete="street-address"]',
-        // Nextdoor specific: main address input in form
         '#nd-page-main form input[type="text"]'
-      ];
+      ]);
       
       let addressFilled = false;
       for (const selector of addressSelectors) {
@@ -549,6 +769,9 @@ export class AccountFactoryWorker {
           await page.waitForSelector(selector, { timeout: 5000 });
           await this.humanType(page, selector, job.address || "");
           console.log(`[AccountFactory] Address filled using selector: ${selector}`);
+          if (!this.recordedSelectors.address) {
+            this.recordedSelectors.address = selector;
+          }
           addressFilled = true;
           break;
         } catch {
@@ -611,8 +834,14 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Waiting for phone verification screen...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step4_phone" });
       
-      // Phone input - try multiple selectors
-      const phoneSelectors = [
+      // In learning mode, wait for user to interact with phone
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the phone field and enter the number...");
+        await this.waitForUserStep(page, "phone entry", "phone");
+      }
+      
+      // Phone input - try saved/recorded selectors first
+      const phoneSelectors = this.getSelector('phone', [
         'input[placeholder="Mobile number"]',
         'input[placeholder*="Mobile number" i]',
         'input[aria-label="Mobile number"]',
@@ -621,10 +850,9 @@ export class AccountFactoryWorker {
         'input[name="mobile"]',
         'input[name="phoneNumber"]',
         'input[autocomplete="tel"]',
-        // Nextdoor specific: phone input in the verification form
         '#nd-page-main input[type="tel"]',
         'div.blocks-e9y5s6 input'
-      ];
+      ]);
       
       let phoneInputFound = false;
       let phoneSelector = '';
@@ -632,6 +860,9 @@ export class AccountFactoryWorker {
         try {
           await page.waitForSelector(selector, { timeout: 5000 });
           phoneSelector = selector;
+          if (!this.recordedSelectors.phone) {
+            this.recordedSelectors.phone = selector;
+          }
           phoneInputFound = true;
           console.log(`[AccountFactory] Phone input found with selector: ${selector}`);
           break;
@@ -697,16 +928,38 @@ export class AccountFactoryWorker {
       // Wait for code input field
       await this.humanDelay(1000, 2000);
       
-      // Enter verification code - try different selectors
-      try {
-        await this.humanType(page, 'input[name="code"]', smsCode);
-      } catch {
+      // In learning mode, wait for user to interact with verification code
+      if (this.config.learningMode) {
+        console.log("[AccountFactory] LEARNING: Click on the verification code field and enter the code...");
+        await this.waitForUserStep(page, "verification code entry", "verificationCode");
+      }
+      
+      // Enter verification code - try saved/recorded selectors first
+      const codeSelectors = this.getSelector('verificationCode', [
+        'input[name="code"]',
+        'input[data-testid="verification-code"]',
+        'input[placeholder*="code" i]',
+        'input[aria-label*="code" i]',
+        'input[type="text"]'
+      ]);
+      
+      let codeFilled = false;
+      for (const selector of codeSelectors) {
         try {
-          await this.humanType(page, 'input[data-testid="verification-code"]', smsCode);
+          await this.humanType(page, selector, smsCode);
+          console.log(`[AccountFactory] Verification code filled using selector: ${selector}`);
+          if (!this.recordedSelectors.verificationCode) {
+            this.recordedSelectors.verificationCode = selector;
+          }
+          codeFilled = true;
+          break;
         } catch {
-          // Try any visible text input that appeared after phone step
-          await this.humanType(page, 'input[type="text"]', smsCode);
+          continue;
         }
+      }
+      
+      if (!codeFilled) {
+        throw new Error("Could not find verification code input");
       }
       await this.humanDelay();
       
@@ -803,6 +1056,15 @@ export class AccountFactoryWorker {
       });
 
       console.log(`[AccountFactory] Job ${job.id} completed successfully! Bot ID: ${bot.id}`);
+      
+      // Save learned selectors if we recorded any during this run
+      if (Object.keys(this.recordedSelectors).length > 0) {
+        console.log("[AccountFactory] Saving learned selectors:", JSON.stringify(this.recordedSelectors));
+        await storage.setAppSetting(
+          "account_factory_learned_selectors",
+          JSON.stringify(this.recordedSelectors)
+        );
+      }
 
     } catch (error) {
       console.error(`[AccountFactory] Job ${job.id} failed:`, error);
@@ -852,16 +1114,24 @@ export class AccountFactoryWorker {
 }
 
 // Export function to start worker
-export async function startAccountFactoryWorker(apiKey: string, trainingMode?: boolean): Promise<void> {
+export async function startAccountFactoryWorker(
+  apiKey: string, 
+  trainingMode?: boolean,
+  learningMode?: boolean
+): Promise<void> {
   if (isWorkerRunning) {
     console.log("[AccountFactory] Worker already running, request ignored");
     return;
   }
   
+  // Both training and learning modes run non-headless for VNC interaction
+  const needsVnc = trainingMode || learningMode;
+  
   const worker = new AccountFactoryWorker({
     textVerifiedApiKey: apiKey,
-    headless: !trainingMode,  // Training mode uses non-headless for VNC
+    headless: !needsVnc,
     trainingMode: trainingMode ?? false,
+    learningMode: learningMode ?? false,
   });
   
   await worker.processPendingJobs();

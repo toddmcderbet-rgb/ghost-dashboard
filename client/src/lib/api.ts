@@ -792,6 +792,7 @@ export async function startAccountFactory(data: {
   baseEmail: string;
   bots: BotData[];
   trainingMode?: boolean;
+  learningMode?: boolean;
 }): Promise<{ message: string; jobs: AccountFactoryJob[] }> {
   const response = await fetch(`${API_BASE}/account-factory/start`, {
     method: "POST",

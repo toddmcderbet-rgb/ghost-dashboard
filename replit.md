@@ -153,6 +153,7 @@ Forms require these fields before publishing:
 
 ## Recent Changes
 
+- **Jan 27, 2026**: Added Account Factory Learning Mode - records user interactions during manual signup to learn CSS selectors for form fields, saves learned selectors to database for future automated runs, UI toggle (mutually exclusive with Training Mode), API routes for getting/clearing learned selectors
 - **Jan 25, 2026**: Completed Account Factory Phase 2 - Puppeteer automation with stealth plugin, TextVerified API service for SMS code polling, human-like typing delays, proxy authentication, success state verification via URL/cookies/DOM checks, automatic bot record creation on success, rental cancellation on failure
 - **Jan 25, 2026**: Added Account Factory module to Ghost Scraper - automated Nextdoor account creation with TextVerified SMS verification, identity generator (American names, Gmail aliases, secure passwords), job queue with status tracking, database table `account_factory_jobs`
 - **Jan 25, 2026**: Added Ghost Scraper module Phase 1 - database schema (6 tables: scraper_bots, scraper_sources, scraper_leads, scraper_campaigns, scraper_campaign_steps, scraper_message_logs), full CRUD operations, dashboard with 5 tabs (Live Feed, Bot Army, Sources, Campaigns, Logs)
