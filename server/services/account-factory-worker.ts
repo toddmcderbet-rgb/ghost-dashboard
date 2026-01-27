@@ -20,6 +20,7 @@ async function getPuppeteer() {
 interface WorkerConfig {
   textVerifiedApiKey: string;
   headless?: boolean;
+  trainingMode?: boolean;  // Run with visible browser and capture screenshots
 }
 
 // Module-level flag to prevent concurrent runs
@@ -85,8 +86,11 @@ export class AccountFactoryWorker {
     const chromiumPath = process.env.PUPPETEER_EXECUTABLE_PATH || 
       (await this.findChromium());
     
+    // Training mode forces non-headless for VNC viewing
+    const isHeadless = this.config.trainingMode ? false : (this.config.headless ?? true);
+    
     const browser = await puppeteer.launch({
-      headless: this.config.headless ?? true,
+      headless: isHeadless,
       executablePath: chromiumPath,
       args: [
         `--proxy-server=${proxy.server}`,
@@ -98,6 +102,10 @@ export class AccountFactoryWorker {
         "--window-size=1280,800",
       ],
     });
+    
+    if (this.config.trainingMode) {
+      console.log("[AccountFactory] Training mode enabled - browser visible in VNC");
+    }
 
     return browser;
   }
@@ -242,6 +250,39 @@ export class AccountFactoryWorker {
     return null;
   }
 
+  // Capture screenshot in training mode and save to temp
+  private async captureScreenshot(page: Page, jobId: number, stepName: string): Promise<string | null> {
+    if (!this.config.trainingMode) return null;
+    
+    try {
+      const fs = await import("fs/promises");
+      const path = await import("path");
+      
+      // Create screenshots directory
+      const screenshotDir = "/tmp/account-factory-screenshots";
+      await fs.mkdir(screenshotDir, { recursive: true });
+      
+      const filename = `job-${jobId}-${stepName}-${Date.now()}.png`;
+      const filepath = path.join(screenshotDir, filename);
+      
+      await page.screenshot({ path: filepath, fullPage: true });
+      console.log(`[AccountFactory] Training mode screenshot saved: ${filename}`);
+      
+      return filepath;
+    } catch (error) {
+      console.error(`[AccountFactory] Failed to capture screenshot: ${error}`);
+      return null;
+    }
+  }
+
+  // In training mode, pause to allow manual inspection
+  private async trainingPause(message: string, durationMs: number = 3000): Promise<void> {
+    if (!this.config.trainingMode) return;
+    
+    console.log(`[AccountFactory] TRAINING: ${message} - pausing ${durationMs}ms for VNC viewing...`);
+    await new Promise(resolve => setTimeout(resolve, durationMs));
+  }
+
   // Process a single job
   async processJob(job: AccountFactoryJob): Promise<void> {
     let browser: Browser | null = null;
@@ -267,6 +308,10 @@ export class AccountFactoryWorker {
       const currentUrl = page.url();
       const pageTitle = await page.title();
       console.log(`[AccountFactory] Page loaded: ${currentUrl} - ${pageTitle}`);
+      
+      // Training mode: capture initial page state
+      await this.captureScreenshot(page, job.id, "initial");
+      await this.trainingPause("Page loaded - inspect signup form");
 
       // Check for initial page error
       const initialError = await this.getPageError(page);
@@ -346,6 +391,10 @@ export class AccountFactoryWorker {
       // Click Continue button
       await this.clickButtonByText(page, 'Continue');
       await this.humanDelay(3000, 5000);
+
+      // Training mode: capture after email step
+      await this.captureScreenshot(page, job.id, "after-email");
+      await this.trainingPause("Email step complete - verify name form loaded");
 
       // STEP 2: First and Last Name
       console.log("[AccountFactory] Step 2: Filling name...");
@@ -465,6 +514,10 @@ export class AccountFactoryWorker {
       await this.clickButtonByText(page, 'Continue');
       await this.humanDelay(3000, 5000);
 
+      // Training mode: capture after name step
+      await this.captureScreenshot(page, job.id, "after-name");
+      await this.trainingPause("Name step complete - verify address form loaded");
+
       // STEP 3: Address Entry
       console.log("[AccountFactory] Step 3: Entering address...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step3_address" });
@@ -550,6 +603,10 @@ export class AccountFactoryWorker {
         throw new Error(`Signup error: ${postSignupError}`);
       }
 
+      // Training mode: capture after address step
+      await this.captureScreenshot(page, job.id, "after-address");
+      await this.trainingPause("Address step complete - verify phone form loaded");
+
       // STEP 4: Phone verification screen
       console.log("[AccountFactory] Waiting for phone verification screen...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step4_phone" });
@@ -600,6 +657,10 @@ export class AccountFactoryWorker {
       // Update status to verifying
       await storage.updateAccountFactoryJob(job.id, { status: "verifying" });
 
+      // Training mode: capture phone verification screen
+      await this.captureScreenshot(page, job.id, "phone-form");
+      await this.trainingPause("Phone verification form - inspect phone input");
+
       // Rent a phone number from TextVerified
       console.log("[AccountFactory] Renting phone number from TextVerified...");
       const rental = await this.textVerified.rentNumber();
@@ -613,6 +674,10 @@ export class AccountFactoryWorker {
       // Enter phone number using found selector
       await this.humanType(page, phoneSelector, rental.number);
       await this.humanDelay();
+      
+      // Training mode: capture after phone number entry
+      await this.captureScreenshot(page, job.id, "phone-entered");
+      await this.trainingPause("Phone number entered - verify before sending code");
 
       // Click "Text me a code" button using verified selector
       await this.clickButtonByText(page, 'Text me a code');
@@ -644,6 +709,10 @@ export class AccountFactoryWorker {
         }
       }
       await this.humanDelay();
+      
+      // Training mode: capture after code entry
+      await this.captureScreenshot(page, job.id, "code-entered");
+      await this.trainingPause("Verification code entered - verify before submitting");
 
       // Submit verification
       let verifyButton: Awaited<ReturnType<typeof page.$>> = await page.$('button[type="submit"]');
@@ -661,6 +730,10 @@ export class AccountFactoryWorker {
       
       // Wait for navigation or success indicators
       await this.humanDelay(3000, 5000);
+      
+      // Training mode: capture final state
+      await this.captureScreenshot(page, job.id, "final-state");
+      await this.trainingPause("Final state - verify account creation success");
       
       // Check for errors
       const verificationError = await this.getPageError(page);
@@ -779,7 +852,7 @@ export class AccountFactoryWorker {
 }
 
 // Export function to start worker
-export async function startAccountFactoryWorker(apiKey: string): Promise<void> {
+export async function startAccountFactoryWorker(apiKey: string, trainingMode?: boolean): Promise<void> {
   if (isWorkerRunning) {
     console.log("[AccountFactory] Worker already running, request ignored");
     return;
@@ -787,7 +860,8 @@ export async function startAccountFactoryWorker(apiKey: string): Promise<void> {
   
   const worker = new AccountFactoryWorker({
     textVerifiedApiKey: apiKey,
-    headless: true,
+    headless: !trainingMode,  // Training mode uses non-headless for VNC
+    trainingMode: trainingMode ?? false,
   });
   
   await worker.processPendingJobs();

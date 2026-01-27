@@ -2793,6 +2793,47 @@ export async function registerRoutes(
     }
   });
 
+  // Account Factory: Retry a failed job
+  app.post("/api/account-factory/jobs/:id/retry", async (req, res) => {
+    try {
+      const job = await storage.getAccountFactoryJobById(req.params.id);
+      if (!job) {
+        return res.status(404).json({ error: "Job not found" });
+      }
+      
+      if (job.status !== "failed") {
+        return res.status(400).json({ error: "Can only retry failed jobs" });
+      }
+      
+      // Reset job status
+      await storage.updateAccountFactoryJob(job.id, {
+        status: "pending",
+        currentStep: "waiting",
+        errorMessage: null,
+        phoneNumber: null,
+        verificationId: null,
+        smsCode: null,
+      });
+      
+      // Get API key from environment
+      const apiKey = process.env.TEXTVERIFIED_API_KEY;
+      if (!apiKey) {
+        return res.status(400).json({ error: "No TextVerified API key configured" });
+      }
+      
+      // Start the worker
+      const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
+      startAccountFactoryWorker(apiKey).catch(err => {
+        console.error("[AccountFactory] Retry worker error:", err);
+      });
+      
+      res.json({ message: "Job retry started", job: { ...job, status: "pending" } });
+    } catch (error) {
+      console.error("Account factory retry error:", error);
+      res.status(500).json({ error: "Failed to retry job" });
+    }
+  });
+
   // Account Factory: Get saved API key status
   app.get("/api/account-factory/config", (req, res) => {
     const hasApiKey = !!process.env.TEXTVERIFIED_API_KEY;
@@ -2802,7 +2843,7 @@ export async function registerRoutes(
   // Account Factory: Start factory process (supports single bot or bulk import)
   app.post("/api/account-factory/start", async (req, res) => {
     try {
-      const { textVerifiedApiKey, baseEmail, bots } = req.body;
+      const { textVerifiedApiKey, baseEmail, bots, trainingMode } = req.body;
       
       // Use provided API key or fall back to environment variable
       const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
@@ -2857,12 +2898,13 @@ export async function registerRoutes(
       const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
       
       // Start processing in background (don't await)
-      startAccountFactoryWorker(apiKey).catch(err => {
+      // Training mode runs browser non-headless for VNC viewing
+      startAccountFactoryWorker(apiKey, !!trainingMode).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 
       res.status(201).json({ 
-        message: `Created ${jobs.length} account creation job(s). Processing started.`,
+        message: `Created ${jobs.length} account creation job(s). Processing started.${trainingMode ? " (Training mode - view in VNC)" : ""}`,
         jobs 
       });
     } catch (error) {
@@ -2874,7 +2916,7 @@ export async function registerRoutes(
   // Account Factory: Run pending jobs
   app.post("/api/account-factory/run", async (req, res) => {
     try {
-      const { textVerifiedApiKey } = req.body;
+      const { textVerifiedApiKey, trainingMode } = req.body;
       
       // Use provided API key or fall back to environment variable
       const apiKey = textVerifiedApiKey || process.env.TEXTVERIFIED_API_KEY;
@@ -2886,11 +2928,12 @@ export async function registerRoutes(
       const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
       
       // Start processing in background
-      startAccountFactoryWorker(apiKey).catch(err => {
+      // Training mode runs browser non-headless for VNC viewing
+      startAccountFactoryWorker(apiKey, !!trainingMode).catch(err => {
         console.error("[AccountFactory] Worker error:", err);
       });
 
-      res.json({ message: "Worker started processing pending jobs" });
+      res.json({ message: `Worker started processing pending jobs${trainingMode ? " (Training mode - view in VNC)" : ""}` });
     } catch (error) {
       console.error("Account factory run error:", error);
       res.status(500).json({ error: "Failed to start worker" });

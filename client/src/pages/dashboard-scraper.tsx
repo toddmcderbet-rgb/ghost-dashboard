@@ -35,7 +35,8 @@ import {
   Target,
   Factory,
   Play,
-  Loader2
+  Loader2,
+  RefreshCw
 } from "lucide-react";
 import {
   AlertDialog,
@@ -63,7 +64,8 @@ import {
   getScraperMessageLogs,
   getAllAccountFactoryJobs,
   startAccountFactory,
-  deleteAccountFactoryJob
+  deleteAccountFactoryJob,
+  retryAccountFactoryJob
 } from "@/lib/api";
 import type { ScraperBot, ScraperSource, ScraperLead, ScraperCampaign, ScraperMessageLog, AccountFactoryJob, InsertScraperBot, InsertScraperSource } from "@shared/schema";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,7 +118,9 @@ export default function DashboardScraper() {
     state: "",
     zipCode: "",
     // Bulk import
-    bulkData: ""
+    bulkData: "",
+    // Training mode - runs browser visible in VNC
+    trainingMode: false
   });
 
   // Data queries
@@ -192,6 +196,17 @@ export default function DashboardScraper() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
       toast({ title: "Job deleted" });
+    },
+  });
+
+  const retryFactoryJobMutation = useMutation({
+    mutationFn: retryAccountFactoryJob,
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
+      toast({ title: "Job retry started", description: data.message });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to retry job", variant: "destructive" });
     },
   });
 
@@ -933,6 +948,24 @@ export default function DashboardScraper() {
                       </div>
                     </div>
 
+                    {/* Training Mode Toggle */}
+                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-neutral-700">
+                      <div>
+                        <div className="text-sm font-medium text-neutral-300">Training Mode</div>
+                        <div className="text-xs text-neutral-500">Run browser visible in VNC with screenshots at each step</div>
+                      </div>
+                      <Button
+                        variant={factoryForm.trainingMode ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setFactoryForm({ ...factoryForm, trainingMode: !factoryForm.trainingMode })}
+                        className={factoryForm.trainingMode ? "bg-yellow-600 hover:bg-yellow-700" : "border-neutral-600 text-neutral-400"}
+                        data-testid="button-training-mode"
+                      >
+                        <Eye className="w-4 h-4 mr-1" />
+                        {factoryForm.trainingMode ? "ON" : "OFF"}
+                      </Button>
+                    </div>
+
                     {/* Mode Toggle */}
                     <div className="flex gap-2 border-b border-neutral-700 pb-2">
                       <Button
@@ -1070,7 +1103,8 @@ export default function DashboardScraper() {
                               city: factoryForm.city,
                               state: factoryForm.state,
                               zipCode: factoryForm.zipCode
-                            }]
+                            }],
+                            trainingMode: factoryForm.trainingMode
                           })}
                           disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
                           className="w-full bg-purple-600 hover:bg-purple-700"
@@ -1123,7 +1157,8 @@ export default function DashboardScraper() {
                               mode: "bulk",
                               textVerifiedApiKey: factoryForm.textVerifiedApiKey,
                               baseEmail: factoryForm.baseEmail,
-                              bots
+                              bots,
+                              trainingMode: factoryForm.trainingMode
                             });
                           }}
                           disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}
@@ -1200,14 +1235,29 @@ export default function DashboardScraper() {
                                   </Badge>
                                 )}
                               </div>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => deleteFactoryJobMutation.mutate(job.id)}
-                                className="text-neutral-400 hover:text-red-400"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
+                              <div className="flex items-center gap-1">
+                                {job.status === "failed" && (
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => retryFactoryJobMutation.mutate(job.id)}
+                                    disabled={retryFactoryJobMutation.isPending}
+                                    className="text-neutral-400 hover:text-blue-400"
+                                    title="Retry"
+                                  >
+                                    <RefreshCw className={`w-4 h-4 ${retryFactoryJobMutation.isPending ? 'animate-spin' : ''}`} />
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => deleteFactoryJobMutation.mutate(job.id)}
+                                  className="text-neutral-400 hover:text-red-400"
+                                  title="Delete"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </Button>
+                              </div>
                             </div>
                             <div className="text-xs text-neutral-500 space-y-1">
                               <div><span className="text-neutral-400">Email:</span> {job.generatedEmail}</div>

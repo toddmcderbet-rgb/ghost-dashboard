@@ -791,6 +791,7 @@ export async function startAccountFactory(data: {
   textVerifiedApiKey: string; 
   baseEmail: string;
   bots: BotData[];
+  trainingMode?: boolean;
 }): Promise<{ message: string; jobs: AccountFactoryJob[] }> {
   const response = await fetch(`${API_BASE}/account-factory/start`, {
     method: "POST",
@@ -806,4 +807,12 @@ export async function deleteAccountFactoryJob(id: string): Promise<void> {
     method: "DELETE",
   });
   if (!response.ok) throw new Error("Failed to delete job");
+}
+
+export async function retryAccountFactoryJob(id: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE}/account-factory/jobs/${id}/retry`, {
+    method: "POST",
+  });
+  if (!response.ok) throw new Error("Failed to retry job");
+  return response.json();
 }
