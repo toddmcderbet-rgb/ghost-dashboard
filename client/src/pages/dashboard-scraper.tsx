@@ -992,10 +992,10 @@ export default function DashboardScraper() {
                     </div>
                     
                     {/* Learning Mode Toggle */}
-                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-neutral-700">
+                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-blue-700">
                       <div>
-                        <div className="text-sm font-medium text-neutral-300">Learning Mode</div>
-                        <div className="text-xs text-neutral-500">Auto-discovers working selectors during runs and saves them for future use</div>
+                        <div className="text-sm font-medium text-blue-300">Learning Mode (Interactive)</div>
+                        <div className="text-xs text-neutral-400">Opens browser in VNC - you fill out the form manually to teach it the correct fields</div>
                       </div>
                       <Button
                         variant={factoryForm.learningMode ? "default" : "outline"}

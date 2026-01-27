@@ -164,10 +164,46 @@ export class AccountFactoryWorker {
     });
   }
 
-  // Log step info in learning mode (no longer waits for user - auto-records working selectors)
+  // Wait for user to complete a step in learning mode
+  private async waitForUserInteraction(stepName: string, field: keyof RecordedSelectors, timeoutMs: number = 300000): Promise<void> {
+    if (!this.config.learningMode) return;
+    
+    console.log(`\n${"=".repeat(60)}`);
+    console.log(`[LEARNING MODE] ACTION REQUIRED: ${stepName.toUpperCase()}`);
+    console.log(`${"=".repeat(60)}`);
+    console.log(`>>> Open the VNC OUTPUT panel to see the browser <<<`);
+    console.log(`>>> Click on the ${field} field and enter the value <<<`);
+    console.log(`>>> Waiting up to 5 minutes for you to interact...`);
+    console.log(`${"=".repeat(60)}\n`);
+    
+    const startTime = Date.now();
+    let lastLog = 0;
+    
+    while (Date.now() - startTime < timeoutMs) {
+      // Check if we recorded a selector for this field
+      if (this.recordedSelectors[field]) {
+        console.log(`[LEARNING MODE] SUCCESS! Recorded ${field}: ${this.recordedSelectors[field]}`);
+        await this.humanDelay(2000, 3000); // Give user time to finish typing
+        return;
+      }
+      
+      // Log progress every 30 seconds
+      const elapsed = Math.floor((Date.now() - startTime) / 1000);
+      if (elapsed - lastLog >= 30) {
+        console.log(`[LEARNING MODE] Still waiting for ${field}... (${elapsed}s elapsed)`);
+        lastLog = elapsed;
+      }
+      
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    
+    console.log(`[LEARNING MODE] Timeout waiting for ${field} - continuing with defaults`);
+  }
+  
+  // Simple logging for learning mode (no wait)
   private async logLearningStep(stepName: string, field: keyof RecordedSelectors): Promise<void> {
     if (!this.config.learningMode) return;
-    console.log(`[AccountFactory] LEARNING: Recording selector for ${field} during ${stepName}...`);
+    console.log(`[AccountFactory] LEARNING: Trying to find ${field}...`);
   }
 
   // Get the best selector for a field (saved > recorded > default)
@@ -498,8 +534,8 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Step 1: Filling email and password...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step1_email" });
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("email entry", "email");
+      // In learning mode, wait for user to interact with the browser
+      await this.waitForUserInteraction("Fill in the EMAIL field", "email");
       
       // Try saved/recorded selectors first, then defaults
       const emailSelectors = this.getSelector('email', [
@@ -544,8 +580,8 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("password entry", "password");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the PASSWORD field", "password");
       
       // Password input - try saved/recorded selectors first
       const passwordSelectors = this.getSelector('password', [
@@ -595,8 +631,8 @@ export class AccountFactoryWorker {
       const afterEmailUrl = page.url();
       console.log(`[AccountFactory] After email step, URL: ${afterEmailUrl}`);
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("first name entry", "firstName");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the FIRST NAME field", "firstName");
       
       // First name - try saved/recorded selectors first
       const firstNameSelectors = this.getSelector('firstName', [
@@ -643,8 +679,8 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("last name entry", "lastName");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the LAST NAME field", "lastName");
       
       // Last name - try saved/recorded selectors first
       const lastNameSelectors = this.getSelector('lastName', [
@@ -728,8 +764,8 @@ export class AccountFactoryWorker {
         console.log("[AccountFactory] 'Type address instead' button not found, trying direct address input");
       }
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("address entry", "address");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the ADDRESS field", "address");
       
       // Wait for and fill street address - try saved/recorded selectors first
       const addressSelectors = this.getSelector('address', [
@@ -814,8 +850,8 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Waiting for phone verification screen...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step4_phone" });
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("phone entry", "phone");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the PHONE NUMBER field", "phone");
       
       // Phone input - try saved/recorded selectors first
       const phoneSelectors = this.getSelector('phone', [
@@ -905,8 +941,8 @@ export class AccountFactoryWorker {
       // Wait for code input field
       await this.humanDelay(1000, 2000);
       
-      // Log learning step (records which selector works)
-      await this.logLearningStep("verification code entry", "verificationCode");
+      // In learning mode, wait for user to interact
+      await this.waitForUserInteraction("Fill in the VERIFICATION CODE field", "verificationCode");
       
       // Enter verification code - try saved/recorded selectors first
       const codeSelectors = this.getSelector('verificationCode', [
