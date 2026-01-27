@@ -620,8 +620,26 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Step 2: Filling name...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step2_name" });
       
-      // Wait for page to settle after email step
-      await this.humanDelay(2000, 3000);
+      // Wait for page to transition - look for name fields to appear
+      console.log("[AccountFactory] Waiting for name fields to appear...");
+      let namePageReady = false;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await this.humanDelay(1000, 1500);
+        const hasNameField = await page.evaluate(() => {
+          const inputs = Array.from(document.querySelectorAll('input'));
+          return inputs.some(i => 
+            i.placeholder?.toLowerCase().includes('first') ||
+            i.getAttribute('aria-label')?.toLowerCase().includes('first') ||
+            i.getAttribute('autocomplete') === 'given-name'
+          );
+        });
+        if (hasNameField) {
+          namePageReady = true;
+          console.log("[AccountFactory] Name fields detected on page");
+          break;
+        }
+        console.log(`[AccountFactory] Waiting for name page... attempt ${attempt + 1}/10`);
+      }
       
       // Log current URL after email submission for debugging
       const afterEmailUrl = page.url();
@@ -629,6 +647,22 @@ export class AccountFactoryWorker {
       
       // In learning mode, capture screenshot and log inputs
       await this.learningCapture(page, job.id, "First Name Entry", "firstName");
+      
+      if (!namePageReady) {
+        // Log what inputs we do have
+        const inputs = await page.evaluate(() => {
+          return Array.from(document.querySelectorAll('input')).map(i => ({
+            type: i.type,
+            name: i.name,
+            placeholder: i.placeholder,
+            ariaLabel: i.getAttribute('aria-label'),
+            autocomplete: i.autocomplete,
+            visible: (i as HTMLElement).offsetParent !== null
+          }));
+        });
+        console.log(`[AccountFactory] Current inputs on page: ${JSON.stringify(inputs)}`);
+        throw new Error(`Name page did not load. Still on: ${afterEmailUrl}`);
+      }
       
       // First name - try saved/recorded selectors first
       const firstNameSelectors = this.getSelector('firstName', [
