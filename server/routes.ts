@@ -2897,6 +2897,8 @@ export async function registerRoutes(
       // Import and start the worker (runs in background)
       const { startAccountFactoryWorker } = await import("./services/account-factory-worker");
       
+      console.log(`[AccountFactory] Starting worker with trainingMode=${!!trainingMode}, learningMode=${!!learningMode}`);
+      
       // Start processing in background (don't await)
       // Training mode runs browser non-headless for VNC viewing
       // Learning mode records user interactions to learn selectors

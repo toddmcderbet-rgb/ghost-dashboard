@@ -164,24 +164,10 @@ export class AccountFactoryWorker {
     });
   }
 
-  // Wait for user to complete a step in learning mode
-  private async waitForUserStep(page: Page, stepName: string, expectedField: keyof RecordedSelectors, timeoutMs: number = 120000): Promise<void> {
+  // Log step info in learning mode (no longer waits for user - auto-records working selectors)
+  private async logLearningStep(stepName: string, field: keyof RecordedSelectors): Promise<void> {
     if (!this.config.learningMode) return;
-    
-    console.log(`[AccountFactory] LEARNING MODE: Please complete ${stepName} manually in the browser...`);
-    console.log(`[AccountFactory] Waiting for you to interact with the ${expectedField} field...`);
-    
-    const startTime = Date.now();
-    while (Date.now() - startTime < timeoutMs) {
-      if (this.recordedSelectors[expectedField]) {
-        console.log(`[AccountFactory] Recorded ${expectedField}: ${this.recordedSelectors[expectedField]}`);
-        await this.humanDelay(1000, 2000); // Give user time to finish typing
-        return;
-      }
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-    
-    console.log(`[AccountFactory] Timeout waiting for ${expectedField} - continuing anyway`);
+    console.log(`[AccountFactory] LEARNING: Recording selector for ${field} during ${stepName}...`);
   }
 
   // Get the best selector for a field (saved > recorded > default)
@@ -254,6 +240,10 @@ export class AccountFactoryWorker {
     // Training mode or learning mode forces non-headless for VNC viewing
     const isHeadless = (this.config.trainingMode || this.config.learningMode) ? false : (this.config.headless ?? true);
     
+    console.log(`[AccountFactory] Browser config: headless=${isHeadless}, trainingMode=${this.config.trainingMode}, learningMode=${this.config.learningMode}`);
+    console.log(`[AccountFactory] Using Chromium at: ${chromiumPath}`);
+    console.log(`[AccountFactory] Proxy server: ${proxy.server}`);
+    
     const browser = await puppeteer.launch({
       headless: isHeadless,
       executablePath: chromiumPath,
@@ -265,14 +255,19 @@ export class AccountFactoryWorker {
         "--disable-accelerated-2d-canvas",
         "--disable-gpu",
         "--window-size=1280,800",
+        // Enable display for VNC
+        "--display=:0",
       ],
     });
+    
+    console.log("[AccountFactory] Browser launched successfully");
     
     if (this.config.trainingMode) {
       console.log("[AccountFactory] Training mode enabled - browser visible in VNC");
     }
     if (this.config.learningMode) {
       console.log("[AccountFactory] Learning mode enabled - your interactions will be recorded");
+      console.log("[AccountFactory] >>> LOOK FOR BROWSER WINDOW IN VNC OUTPUT PANEL <<<");
     }
 
     return browser;
@@ -503,11 +498,8 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Step 1: Filling email and password...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step1_email" });
       
-      // In learning mode, wait for user to interact first
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the email field and type the email...");
-        await this.waitForUserStep(page, "email entry", "email");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("email entry", "email");
       
       // Try saved/recorded selectors first, then defaults
       const emailSelectors = this.getSelector('email', [
@@ -552,11 +544,8 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // In learning mode, wait for user to interact with password
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the password field and type the password...");
-        await this.waitForUserStep(page, "password entry", "password");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("password entry", "password");
       
       // Password input - try saved/recorded selectors first
       const passwordSelectors = this.getSelector('password', [
@@ -606,11 +595,8 @@ export class AccountFactoryWorker {
       const afterEmailUrl = page.url();
       console.log(`[AccountFactory] After email step, URL: ${afterEmailUrl}`);
       
-      // In learning mode, wait for user to interact with first name
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the first name field and type the name...");
-        await this.waitForUserStep(page, "first name entry", "firstName");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("first name entry", "firstName");
       
       // First name - try saved/recorded selectors first
       const firstNameSelectors = this.getSelector('firstName', [
@@ -657,11 +643,8 @@ export class AccountFactoryWorker {
       
       await this.humanDelay();
       
-      // In learning mode, wait for user to interact with last name
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the last name field and type the name...");
-        await this.waitForUserStep(page, "last name entry", "lastName");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("last name entry", "lastName");
       
       // Last name - try saved/recorded selectors first
       const lastNameSelectors = this.getSelector('lastName', [
@@ -745,11 +728,8 @@ export class AccountFactoryWorker {
         console.log("[AccountFactory] 'Type address instead' button not found, trying direct address input");
       }
       
-      // In learning mode, wait for user to interact with address
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the address field and type the address...");
-        await this.waitForUserStep(page, "address entry", "address");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("address entry", "address");
       
       // Wait for and fill street address - try saved/recorded selectors first
       const addressSelectors = this.getSelector('address', [
@@ -834,11 +814,8 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] Waiting for phone verification screen...");
       await storage.updateAccountFactoryJob(job.id, { currentStep: "step4_phone" });
       
-      // In learning mode, wait for user to interact with phone
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the phone field and enter the number...");
-        await this.waitForUserStep(page, "phone entry", "phone");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("phone entry", "phone");
       
       // Phone input - try saved/recorded selectors first
       const phoneSelectors = this.getSelector('phone', [
@@ -928,11 +905,8 @@ export class AccountFactoryWorker {
       // Wait for code input field
       await this.humanDelay(1000, 2000);
       
-      // In learning mode, wait for user to interact with verification code
-      if (this.config.learningMode) {
-        console.log("[AccountFactory] LEARNING: Click on the verification code field and enter the code...");
-        await this.waitForUserStep(page, "verification code entry", "verificationCode");
-      }
+      // Log learning step (records which selector works)
+      await this.logLearningStep("verification code entry", "verificationCode");
       
       // Enter verification code - try saved/recorded selectors first
       const codeSelectors = this.getSelector('verificationCode', [
