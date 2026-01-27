@@ -2940,6 +2940,72 @@ export async function registerRoutes(
     }
   });
 
+  // Account Factory: Get selector configuration
+  app.get("/api/account-factory/selectors", async (req, res) => {
+    try {
+      const configJson = await storage.getAppSetting("account_factory_selectors");
+      const defaults = {
+        email: [
+          'input[aria-label="Email address"]',
+          'input[type="email"]',
+          'input[name="email"]',
+          'input[placeholder*="email" i]'
+        ],
+        password: [
+          'input[placeholder="Create a password"]',
+          'input[type="password"]',
+          'input[name="password"]'
+        ],
+        firstName: [
+          'input[placeholder="First name"]',
+          'input[aria-label="First name"]',
+          'input[name="firstName"]'
+        ],
+        lastName: [
+          'input[placeholder="Last name"]',
+          'input[aria-label="Last name"]',
+          'input[name="lastName"]'
+        ],
+        address: [
+          'input[placeholder="Street address"]',
+          'input[aria-label="Street address"]',
+          'input[name="address"]'
+        ],
+        phone: [
+          'input[placeholder="Mobile number"]',
+          'input[type="tel"]',
+          'input[name="phone"]'
+        ],
+        verificationCode: [
+          'input[name="code"]',
+          'input[data-testid="verification-code"]',
+          'input[type="text"]'
+        ]
+      };
+      
+      if (configJson) {
+        res.json({ ...defaults, ...JSON.parse(configJson) });
+      } else {
+        res.json(defaults);
+      }
+    } catch (error) {
+      console.error("Get selectors error:", error);
+      res.status(500).json({ error: "Failed to get selectors" });
+    }
+  });
+
+  // Account Factory: Update selector configuration
+  app.post("/api/account-factory/selectors", async (req, res) => {
+    try {
+      const selectors = req.body;
+      await storage.setAppSetting("account_factory_selectors", JSON.stringify(selectors));
+      res.json({ message: "Selectors updated", selectors });
+    } catch (error) {
+      console.error("Update selectors error:", error);
+      res.status(500).json({ error: "Failed to update selectors" });
+    }
+  });
+
   return httpServer;
 }
 

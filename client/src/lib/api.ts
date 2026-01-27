@@ -816,3 +816,29 @@ export async function retryAccountFactoryJob(id: string): Promise<{ message: str
   if (!response.ok) throw new Error("Failed to retry job");
   return response.json();
 }
+
+export interface SelectorConfig {
+  email: string[];
+  password: string[];
+  firstName: string[];
+  lastName: string[];
+  address: string[];
+  phone: string[];
+  verificationCode: string[];
+}
+
+export async function getAccountFactorySelectors(): Promise<SelectorConfig> {
+  const response = await fetch(`${API_BASE}/account-factory/selectors`);
+  if (!response.ok) throw new Error("Failed to get selectors");
+  return response.json();
+}
+
+export async function updateAccountFactorySelectors(selectors: SelectorConfig): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE}/account-factory/selectors`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(selectors),
+  });
+  if (!response.ok) throw new Error("Failed to update selectors");
+  return response.json();
+}

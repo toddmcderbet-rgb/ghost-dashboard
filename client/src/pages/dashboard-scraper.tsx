@@ -65,7 +65,10 @@ import {
   getAllAccountFactoryJobs,
   startAccountFactory,
   deleteAccountFactoryJob,
-  retryAccountFactoryJob
+  retryAccountFactoryJob,
+  getAccountFactorySelectors,
+  updateAccountFactorySelectors,
+  type SelectorConfig
 } from "@/lib/api";
 import type { ScraperBot, ScraperSource, ScraperLead, ScraperCampaign, ScraperMessageLog, AccountFactoryJob, InsertScraperBot, InsertScraperSource } from "@shared/schema";
 import { Textarea } from "@/components/ui/textarea";
@@ -105,6 +108,8 @@ export default function DashboardScraper() {
 
   // Account Factory form state
   const [factoryMode, setFactoryMode] = useState<"single" | "bulk">("single");
+  const [isSelectorDialogOpen, setIsSelectorDialogOpen] = useState(false);
+  const [selectorConfig, setSelectorConfig] = useState<SelectorConfig | null>(null);
   const [factoryForm, setFactoryForm] = useState({
     textVerifiedApiKey: "",
     baseEmail: "nextdoormember@gmail.com",
@@ -163,6 +168,23 @@ export default function DashboardScraper() {
       const res = await fetch("/api/account-factory/config");
       if (!res.ok) throw new Error("Failed to fetch config");
       return res.json() as Promise<{ hasApiKey: boolean }>;
+    },
+  });
+
+  const { data: selectorsData } = useQuery({
+    queryKey: ["factorySelectors"],
+    queryFn: getAccountFactorySelectors,
+  });
+
+  const updateSelectorsMutation = useMutation({
+    mutationFn: updateAccountFactorySelectors,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["factorySelectors"] });
+      setIsSelectorDialogOpen(false);
+      toast({ title: "Selectors updated" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update selectors", variant: "destructive" });
     },
   });
 
