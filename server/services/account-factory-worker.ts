@@ -670,18 +670,56 @@ export class AccountFactoryWorker {
       
       await this.humanDelay(3000, 5000);
       
-      // Check if there's an error message on the page
-      const pageError = await page.evaluate(() => {
-        const errors = document.querySelectorAll('[class*="error"], [class*="Error"], [role="alert"]');
-        for (const err of errors) {
-          if (err.textContent && err.textContent.trim().length > 0) {
-            return err.textContent.trim().slice(0, 200);
-          }
-        }
-        return null;
+      // Comprehensive page state check after clicking
+      const pageState = await page.evaluate(() => {
+        // Check for any validation errors
+        const errors = Array.from(document.querySelectorAll('[class*="error"], [class*="Error"], [role="alert"], [aria-invalid="true"]'));
+        const errorTexts = errors.map(e => (e.textContent || '').trim()).filter(t => t.length > 0);
+        
+        // Check for loading states
+        const loadingElements = document.querySelectorAll('[class*="loading"], [class*="Loading"], [class*="spinner"], .spinner');
+        
+        // Check for CAPTCHA
+        const captchaFrames = document.querySelectorAll('iframe[src*="captcha"], iframe[src*="recaptcha"], iframe[title*="captcha"]');
+        const captchaDivs = document.querySelectorAll('[class*="captcha"], [class*="Captcha"], #captcha, .g-recaptcha, [data-sitekey]');
+        
+        // Check for any visible modal/dialog
+        const dialogs = document.querySelectorAll('[role="dialog"], [class*="modal"], [class*="Modal"]');
+        const visibleDialogs = Array.from(dialogs).filter(d => (d as HTMLElement).offsetParent !== null);
+        
+        // Check current page heading/title
+        const heading = document.querySelector('h1, h2, [class*="title"], [class*="Title"]');
+        const headingText = heading ? (heading.textContent || '').trim().slice(0, 100) : '';
+        
+        // Check what's in the form now
+        const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"])'));
+        const inputInfo = inputs.map(i => ({
+          type: i.getAttribute('type'),
+          name: i.getAttribute('name'),
+          ariaLabel: i.getAttribute('aria-label'),
+          value: (i as HTMLInputElement).value ? 'has value' : 'empty'
+        }));
+        
+        return {
+          url: window.location.href,
+          errorTexts: errorTexts.slice(0, 5),
+          hasLoadingState: loadingElements.length > 0,
+          hasCaptcha: captchaFrames.length > 0 || captchaDivs.length > 0,
+          hasDialog: visibleDialogs.length > 0,
+          dialogText: visibleDialogs.length > 0 ? (visibleDialogs[0].textContent || '').trim().slice(0, 200) : '',
+          heading: headingText,
+          inputs: inputInfo.slice(0, 5)
+        };
       });
-      if (pageError) {
-        console.log(`[AccountFactory] Page error detected: ${pageError}`);
+      
+      console.log(`[AccountFactory] Page state after submit: ${JSON.stringify(pageState)}`);
+      
+      if (pageState.hasCaptcha) {
+        throw new Error("CAPTCHA detected - bot protection triggered");
+      }
+      
+      if (pageState.errorTexts.length > 0) {
+        console.log(`[AccountFactory] Validation errors: ${pageState.errorTexts.join(', ')}`);
       }
 
       // Training mode: capture after email step
