@@ -4,17 +4,16 @@ import { TextVerifiedService } from "./textverified";
 import { storage } from "../storage";
 import type { AccountFactoryJob } from "@shared/schema";
 
-// Lazy initialization of puppeteer to avoid blocking server startup
-let puppeteerInstance: any = null;
+// Use puppeteer-real-browser for better anti-detection
+// This library patches Chrome DevTools Protocol traces that sites use to detect automation
+let realBrowserConnect: any = null;
 
-async function getPuppeteer() {
-  if (!puppeteerInstance) {
-    const puppeteer = (await import("puppeteer-extra")).default;
-    const StealthPlugin = (await import("puppeteer-extra-plugin-stealth")).default;
-    puppeteer.use(StealthPlugin());
-    puppeteerInstance = puppeteer;
+async function getRealBrowserConnect() {
+  if (!realBrowserConnect) {
+    const module = await import("puppeteer-real-browser");
+    realBrowserConnect = module.connect;
   }
-  return puppeteerInstance;
+  return realBrowserConnect;
 }
 
 interface WorkerConfig {
@@ -219,18 +218,25 @@ export class AccountFactoryWorker {
   }
 
   // Parse proxy string into Puppeteer format
-  private parseProxy(proxyString: string): { server: string; username?: string; password?: string } {
+  private parseProxy(proxyString: string): { server: string; host: string; port: string; username?: string; password?: string } {
     // Format: http://username:password@host:port
     try {
       const url = new URL(proxyString);
       return {
         server: `${url.protocol}//${url.hostname}:${url.port}`,
+        host: url.hostname,
+        port: url.port,
         username: url.username || undefined,
         password: url.password || undefined,
       };
     } catch {
       // Fallback: assume it's just host:port
-      return { server: proxyString };
+      const parts = proxyString.split(':');
+      return { 
+        server: proxyString,
+        host: parts[0] || proxyString,
+        port: parts[1] || '80'
+      };
     }
   }
 
@@ -260,51 +266,45 @@ export class AccountFactoryWorker {
     throw new Error("Chromium not found. Set PUPPETEER_EXECUTABLE_PATH environment variable.");
   }
 
-  // Launch browser with proxy
-  private async launchBrowser(proxyString: string): Promise<Browser> {
+  // Launch browser with proxy using puppeteer-real-browser for anti-detection
+  private async launchBrowser(proxyString: string): Promise<{ browser: Browser; page: Page }> {
     const proxy = this.parseProxy(proxyString);
-    const puppeteer = await getPuppeteer();
-    
-    // Resolve Chromium path: prefer env var, then try common locations
-    const chromiumPath = process.env.PUPPETEER_EXECUTABLE_PATH || 
-      (await this.findChromium());
+    const connect = await getRealBrowserConnect();
     
     // Training mode or learning mode forces non-headless for VNC viewing
     const isHeadless = (this.config.trainingMode || this.config.learningMode) ? false : (this.config.headless ?? true);
     
     console.log(`[AccountFactory] Browser config: headless=${isHeadless}, trainingMode=${this.config.trainingMode}, learningMode=${this.config.learningMode}`);
-    console.log(`[AccountFactory] Using Chromium at: ${chromiumPath}`);
+    console.log(`[AccountFactory] Using puppeteer-real-browser for anti-detection`);
     console.log(`[AccountFactory] Proxy server: ${proxy.server}`);
     
-    const browser = await puppeteer.launch({
+    // puppeteer-real-browser uses a different API - connect() returns { browser, page }
+    const { browser, page } = await connect({
       headless: isHeadless,
-      executablePath: chromiumPath,
+      turnstile: true,  // Auto-solve Cloudflare/CAPTCHA challenges
       args: [
-        `--proxy-server=${proxy.server}`,
         "--no-sandbox",
         "--disable-setuid-sandbox",
         "--disable-dev-shm-usage",
-        "--disable-accelerated-2d-canvas",
-        "--disable-gpu",
         "--window-size=1280,800",
-        // Enable display for VNC
         "--display=:0",
-        // Additional anti-detection args
-        "--disable-blink-features=AutomationControlled",
-        "--disable-infobars",
-        "--disable-features=TranslateUI",
-        "--disable-features=site-per-process",
-        "--disable-extensions",
-        "--disable-default-apps",
-        "--disable-component-extensions-with-background-pages",
-        "--no-first-run",
-        "--no-default-browser-check",
         "--lang=en-US,en",
       ],
-      ignoreDefaultArgs: ["--enable-automation"],
+      customConfig: {},
+      connectOption: {
+        defaultViewport: { width: 1280, height: 800 }
+      },
+      disableXvfb: false,
+      // Proxy configuration
+      proxy: proxy.username ? {
+        host: proxy.host,
+        port: proxy.port,
+        username: proxy.username,
+        password: proxy.password
+      } : undefined
     });
     
-    console.log("[AccountFactory] Browser launched successfully");
+    console.log("[AccountFactory] Browser launched successfully with anti-detection");
     
     if (this.config.trainingMode) {
       console.log("[AccountFactory] Training mode enabled - browser visible in VNC");
@@ -314,7 +314,7 @@ export class AccountFactoryWorker {
       console.log("[AccountFactory] >>> LOOK FOR BROWSER WINDOW IN VNC OUTPUT PANEL <<<");
     }
 
-    return browser;
+    return { browser, page };
   }
 
   // Configure page with proxy auth and realistic settings
@@ -571,15 +571,17 @@ export class AccountFactoryWorker {
       // Update job status to in_progress
       await storage.updateAccountFactoryJob(job.id, { status: "in_progress", currentStep: "launching" });
 
-      // Launch browser with proxy
-      browser = await this.launchBrowser(job.proxyString);
-      const page = await browser.newPage();
+      // Launch browser with proxy using puppeteer-real-browser
+      const launched = await this.launchBrowser(job.proxyString);
+      browser = launched.browser;
+      const page = launched.page;
       
       // Inject learning script BEFORE configuring page (must be before navigation)
       if (this.config.learningMode) {
         await this.injectLearningScript(page);
       }
       
+      // Configure page (proxy auth already handled by puppeteer-real-browser)
       await this.configurePage(page, job.proxyString);
 
       // Navigate to Nextdoor signup
