@@ -786,34 +786,41 @@ export default function DashboardScraper() {
                             </div>
                           </div>
                           <div className="space-y-2">
-                            <Label className="text-neutral-300">URL</Label>
+                            <Label className="text-neutral-300">
+                              {newSource.platform === 'reddit' ? 'Subreddit' : 'URL'}
+                            </Label>
                             <Input
-                              placeholder="https://nextdoor.com/neighborhood/..."
+                              placeholder={newSource.platform === 'reddit' ? 'e.g., Miami or HomeImprovement' : 'https://nextdoor.com/neighborhood/...'}
                               value={newSource.url}
                               onChange={(e) => setNewSource(prev => ({ ...prev, url: e.target.value }))}
                               className="bg-neutral-800 border-neutral-700 font-mono text-sm"
                               data-testid="input-source-url"
                             />
+                            {newSource.platform === 'reddit' && (
+                              <p className="text-xs text-neutral-500">Enter subreddit name without r/ prefix</p>
+                            )}
                           </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Assign Bot</Label>
-                            <Select
-                              value={newSource.botId || "unassigned"}
-                              onValueChange={(value) => setNewSource(prev => ({ ...prev, botId: value === "unassigned" ? null : value }))}
-                            >
-                              <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-source-bot">
-                                <SelectValue placeholder="Select a bot..." />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="unassigned">Unassigned</SelectItem>
-                                {bots.filter(b => b.status === "active").map(bot => (
-                                  <SelectItem key={bot.id} value={bot.id}>
-                                    {platformEmoji(bot.platform)} {bot.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
+                          {newSource.platform !== 'reddit' && (
+                            <div className="space-y-2">
+                              <Label className="text-neutral-300">Assign Bot</Label>
+                              <Select
+                                value={newSource.botId || "unassigned"}
+                                onValueChange={(value) => setNewSource(prev => ({ ...prev, botId: value === "unassigned" ? null : value }))}
+                              >
+                                <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-source-bot">
+                                  <SelectValue placeholder="Select a bot..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="unassigned">Unassigned</SelectItem>
+                                  {bots.filter(b => b.status === "active").map(bot => (
+                                    <SelectItem key={bot.id} value={bot.id}>
+                                      {platformEmoji(bot.platform)} {bot.name}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )}
                           <div className="space-y-2">
                             <Label className="text-neutral-300">Keywords (trigger words)</Label>
                             <div className="flex gap-2">
@@ -911,8 +918,8 @@ export default function DashboardScraper() {
                                     setScanningSourceId(source.id);
                                     scanSourceMutation.mutate(source.id);
                                   }}
-                                  disabled={!source.botId || scanningSourceId === source.id}
-                                  title={source.botId ? "Scan now" : "Assign a bot first"}
+                                  disabled={(source.platform !== 'reddit' && !source.botId) || scanningSourceId === source.id}
+                                  title={source.platform === 'reddit' ? "Scan subreddit" : (source.botId ? "Scan now" : "Assign a bot first")}
                                   data-testid={`scan-source-${source.id}`}
                                 >
                                   {scanningSourceId === source.id ? (

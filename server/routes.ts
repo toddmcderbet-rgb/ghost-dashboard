@@ -2566,6 +2566,15 @@ export async function registerRoutes(
       if (!source) {
         return res.status(404).json({ error: "Source not found" });
       }
+      
+      // Reddit uses API - no bot needed
+      if (source.platform === 'reddit') {
+        const { monitorRedditSource } = await import("./services/reddit-monitor");
+        const result = await monitorRedditSource(source.id);
+        return res.json(result);
+      }
+      
+      // Nextdoor uses browser automation - needs bot
       if (!source.botId) {
         return res.status(400).json({ error: "No bot assigned to this source" });
       }

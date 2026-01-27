@@ -240,6 +240,7 @@ export interface IStorage {
   // Ghost Scraper - Lead operations
   getAllScraperLeads(): Promise<ScraperLead[]>;
   getScraperLeadById(id: string): Promise<ScraperLead | undefined>;
+  getScraperLeadByExternalId(externalId: string): Promise<ScraperLead | undefined>;
   getScraperLeadsBySourceId(sourceId: string): Promise<ScraperLead[]>;
   createScraperLead(lead: InsertScraperLead): Promise<ScraperLead>;
   updateScraperLeadStatus(id: string, status: string): Promise<void>;
@@ -1076,6 +1077,11 @@ export class DatabaseStorage implements IStorage {
 
   async getScraperLeadsBySourceId(sourceId: string): Promise<ScraperLead[]> {
     return await db.select().from(scraperLeads).where(eq(scraperLeads.sourceId, sourceId));
+  }
+
+  async getScraperLeadByExternalId(externalId: string): Promise<ScraperLead | undefined> {
+    const [lead] = await db.select().from(scraperLeads).where(eq(scraperLeads.externalId, externalId)).limit(1);
+    return lead;
   }
 
   async createScraperLead(lead: InsertScraperLead): Promise<ScraperLead> {

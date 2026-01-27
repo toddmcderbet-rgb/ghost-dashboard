@@ -693,11 +693,14 @@ export const scraperLeads = pgTable("scraper_leads", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   sourceId: varchar("source_id").references(() => scraperSources.id, { onDelete: "set null" }),
   botId: varchar("bot_id").references(() => scraperBots.id, { onDelete: "set null" }),
+  platform: varchar("platform", { length: 30 }), // nextdoor, reddit
+  externalId: text("external_id"), // post ID from source platform for deduplication
   postUrl: text("post_url").notNull(),
   postContent: text("post_content").notNull(),
   authorName: text("author_name"),
   authorProfileUrl: text("author_profile_url"),
   detectedKeywords: text("detected_keywords").array(),
+  detectedLocation: text("detected_location"), // detected city/zip from post
   intentScore: integer("intent_score").notNull().default(0), // 0-100
   status: varchar("status", { length: 20 }).notNull().default("new"), // new, replied, ignored, converted
   campaignId: varchar("campaign_id").references(() => scraperCampaigns.id, { onDelete: "set null" }),
