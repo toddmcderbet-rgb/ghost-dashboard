@@ -608,8 +608,51 @@ export class AccountFactoryWorker {
       
       await this.humanDelay(1000, 2000);
       
-      // Click Continue button
-      await this.clickButtonByText(page, 'Continue');
+      // Click Continue button - try multiple variations and log available buttons
+      console.log("[AccountFactory] Looking for submit button...");
+      const buttons = await page.evaluate(() => {
+        const btns = Array.from(document.querySelectorAll('button, input[type="submit"], [role="button"]'));
+        return btns.map(b => ({
+          text: (b.textContent || '').trim().slice(0, 50),
+          type: b.getAttribute('type'),
+          className: b.className.slice(0, 50),
+          visible: (b as HTMLElement).offsetParent !== null
+        }));
+      });
+      console.log(`[AccountFactory] Available buttons: ${JSON.stringify(buttons.filter(b => b.visible))}`);
+      
+      // Try different button text variations
+      const buttonTexts = ['Continue', 'Next', 'Sign up', 'Sign Up', 'Create account', 'Create Account', 'Submit'];
+      let buttonClicked = false;
+      for (const text of buttonTexts) {
+        try {
+          await this.clickButtonByText(page, text);
+          console.log(`[AccountFactory] Clicked button: "${text}"`);
+          buttonClicked = true;
+          break;
+        } catch {
+          continue;
+        }
+      }
+      
+      if (!buttonClicked) {
+        // Fallback: try clicking any visible primary button
+        console.log("[AccountFactory] No text match, trying to click first visible button...");
+        const clicked = await page.evaluate(() => {
+          const btn = document.querySelector('button[type="submit"], form button, button') as HTMLElement;
+          if (btn) {
+            btn.click();
+            return true;
+          }
+          return false;
+        });
+        if (clicked) {
+          console.log("[AccountFactory] Clicked fallback button");
+        } else {
+          console.log("[AccountFactory] WARNING: No button found to click");
+        }
+      }
+      
       await this.humanDelay(3000, 5000);
 
       // Training mode: capture after email step
