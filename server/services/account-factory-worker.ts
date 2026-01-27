@@ -653,7 +653,32 @@ export class AccountFactoryWorker {
         }
       }
       
+      // Wait for navigation or page change after form submit
+      console.log("[AccountFactory] Waiting for page to respond after form submit...");
+      try {
+        await Promise.race([
+          page.waitForNavigation({ timeout: 10000, waitUntil: 'networkidle2' }),
+          new Promise(resolve => setTimeout(resolve, 8000))
+        ]);
+      } catch {
+        console.log("[AccountFactory] No navigation detected, page may be using SPA routing");
+      }
+      
       await this.humanDelay(3000, 5000);
+      
+      // Check if there's an error message on the page
+      const pageError = await page.evaluate(() => {
+        const errors = document.querySelectorAll('[class*="error"], [class*="Error"], [role="alert"]');
+        for (const err of errors) {
+          if (err.textContent && err.textContent.trim().length > 0) {
+            return err.textContent.trim().slice(0, 200);
+          }
+        }
+        return null;
+      });
+      if (pageError) {
+        console.log(`[AccountFactory] Page error detected: ${pageError}`);
+      }
 
       // Training mode: capture after email step
       await this.captureScreenshot(page, job.id, "after-email");
