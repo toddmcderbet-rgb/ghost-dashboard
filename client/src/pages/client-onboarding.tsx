@@ -130,7 +130,7 @@ export default function ClientOnboarding() {
     setSignatureErrors(prev => ({ ...prev, signature: undefined }));
   };
 
-  const isStep1Valid = formData.name && formData.phone && formData.email && formData.centralAddress && formData.radius && formData.services;
+  const isStep1Valid = formData.name && formData.phone && formData.email && formData.centralAddress && formData.radius;
   const isStep2Valid = formData.signatureText.trim().length > 0 && formData.signatureDate && formData.signatureImage;
 
   if (isSubmitted) {
