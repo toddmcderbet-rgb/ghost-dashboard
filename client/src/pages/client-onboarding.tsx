@@ -339,7 +339,7 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ PAYMENT POLICY</h3>
                         <p className="text-muted-foreground text-xs">
-                          Ghost Leads operates on a pay-per-lead pricing model. Lead pricing varies by market, channel, and competition, and generally ranges between <strong>$75 and $150 per qualified lead</strong>. To commence services, the Client submits an initial <strong>$150 onboarding payment</strong>. This payment is not a setup fee and is applied in full as lead credit toward the Client's first delivered leads. <strong>If no leads are delivered, this onboarding payment is fully refundable.</strong>
+                          Ghost Leads operates on a pay-per-lead pricing model. Lead pricing varies by market, channel, and competition, and ranges between <strong>$75 and $150 per qualified lead</strong>. To commence services, the Client submits an initial <strong>$150 onboarding payment</strong>. This payment is not a setup fee and is applied in full as lead credit toward the Client's first delivered leads. <strong>If no leads are delivered, this onboarding payment is fully refundable.</strong>
                         </p>
                       </div>
                       <div>
