@@ -324,46 +324,46 @@ export default function ClientOnboarding() {
                       <div className="flex items-center gap-2">
                         <span className="text-lg font-bold">GHOST LEADS</span>
                       </div>
-                      <span className="text-muted-foreground">2025</span>
+                      <span className="text-muted-foreground">2026</span>
                     </div>
                     
-                    <h2 className="text-2xl font-bold mb-6">AGREEMENT TERMS<br/>FOR PAY PER LEAD</h2>
+                    <h2 className="text-2xl font-bold mb-6">AGREEMENT TERMS<br/>FOR PAY-PER-LEAD</h2>
                     
                     <div className="grid md:grid-cols-2 gap-6 text-sm">
                       <div>
                         <h3 className="font-bold text-primary mb-2">OVERVIEW</h3>
                         <p className="text-muted-foreground text-xs">
-                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding the lead generation services detailed in this proposal. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement ensures transparency, establishes clear expectations, and protects the interests of both parties.
+                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties.
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ PAYMENT POLICY</h3>
                         <p className="text-muted-foreground text-xs">
-                          <strong>A $95 one-lead order is required before the commencement of services. This includes 1 lead.</strong> After the initial lead is delivered, you will only be charged for performance-based results – <strong>$95 per qualified lead the lead will be send directly to you instantly via SMS.</strong> Other lead generation methods may be available, but pricing may vary based on channel and market rates.
-                        </p>
-                      </div>
-                      <div>
-                        <h3 className="font-bold text-primary mb-2">+ RIGHTS & OWNERSHIP</h3>
-                        <p className="text-muted-foreground text-xs">
-                          Ghost Leads retains ownership of all creative assets, ad copy, content systems, and funnels <strong>it creates</strong>. Clients are granted usage rights for the purpose of running agreed-upon campaigns but may not resell, redistribute, or duplicate the systems outside of this agreement without written consent.
+                          Ghost Leads operates on a pay-per-lead pricing model. Lead pricing varies by market, channel, and competition, and generally ranges between <strong>$75 and $150 per qualified lead</strong>. To commence services, the Client submits an initial <strong>$150 onboarding payment</strong>. This payment is not a setup fee and is applied in full as lead credit toward the Client's first delivered leads. <strong>If no leads are delivered, this onboarding payment is fully refundable.</strong>
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ LEAD BILLING STRUCTURE</h3>
                         <p className="text-muted-foreground text-xs">
-                          You will be charged $95 for each lead. <strong>Charges will only occur when a prospect actively opts in to receive a quote providing name and phone number from an ad.</strong> Upon delivering additional leads, payment is processed automatically through Stripe upon lead delivery.
+                          Clients are billed per qualified lead delivered. A qualified lead includes, at minimum, a name and phone number submitted by a prospect actively requesting services. Leads are <strong>delivered instantly, exclusively assigned to the Client, and never shared or resold</strong>. Charges are processed automatically through Stripe at the time of lead delivery. There are <strong>no monthly retainers, long-term contracts, or minimum commitments</strong>.
+                        </p>
+                      </div>
+                      <div>
+                        <h3 className="font-bold text-primary mb-2">+ RIGHTS & OWNERSHIP</h3>
+                        <p className="text-muted-foreground text-xs">
+                          Ghost Leads retains ownership of all creative assets, advertising systems, tracking infrastructure, and internal tooling used to generate leads. Clients are granted usage rights solely for the purpose of receiving leads during active campaigns. Assets and systems may not be resold, duplicated, or redistributed without written consent.
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ AD SPEND & PERFORMANCE</h3>
                         <p className="text-muted-foreground text-xs">
-                          <strong>Ghost Leads covers the advertising spend as part of this special offer, to promote performance.</strong> However, if external platform policy changes, costs, or performance thresholds affect delivery, Ghost Leads reserves the right to adjust campaign pacing, pause ads, or renegotiate the lead pricing if needed.
+                          <strong>Ghost Leads covers advertising spend as part of its performance-based model.</strong> External factors such as platform policy changes, competition, costs, or performance thresholds may affect delivery volume or pricing. Ghost Leads reserves the right to adjust pacing, pause campaigns, or revise lead pricing within the stated range as needed.
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ RUN TIME</h3>
                         <p className="text-muted-foreground text-xs">
-                          <strong>The Client may pause or request changes to ad campaigns at any time with reasonable notice.</strong> Ghost Leads also reserves the right to pause or stop campaigns based on performance, preference, compliance issues, or platform-related changes. No refunds will be granted once services begin, but both parties agree to maintain clear communication around pacing, optimization, and performance.
+                          <strong>The Client may pause or request changes to campaigns at any time with reasonable notice.</strong> Ghost Leads reserves the right to pause or stop campaigns due to performance, compliance issues, or platform restrictions. Once leads are delivered, charges are final.
                         </p>
                       </div>
                     </div>
