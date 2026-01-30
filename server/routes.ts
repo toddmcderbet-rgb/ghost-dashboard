@@ -789,6 +789,12 @@ export async function registerRoutes(
         updateData.status = status;
       }
       
+      // Get current lead to calculate budget delta if price changes
+      const currentLead = await storage.getLeadById(req.params.leadId);
+      if (!currentLead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+      
       // Handle market rate pricing
       if (finalLeadPrice !== undefined) {
         const price = parseFloat(finalLeadPrice);
@@ -797,6 +803,16 @@ export async function registerRoutes(
         }
         updateData.finalLeadPrice = String(price);
         updateData.price = String(price); // Also update the main price field for billing
+        
+        // Adjust client's lead budget if lead is assigned to a client
+        if (currentLead.clientId) {
+          const oldPriceCents = currentLead.finalLeadPrice ? Math.round(parseFloat(currentLead.finalLeadPrice) * 100) : 0;
+          const newPriceCents = Math.round(price * 100);
+          const deltaCents = newPriceCents - oldPriceCents;
+          if (deltaCents !== 0) {
+            await storage.updateClientLeadBudget(currentLead.clientId, -deltaCents);
+          }
+        }
       }
       if (marketRateStatus !== undefined) {
         const validMarketStatuses = ["pending", "set", "fixed", "not_applicable"];
