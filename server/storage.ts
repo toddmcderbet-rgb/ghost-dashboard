@@ -98,6 +98,8 @@ export interface IStorage {
   updateClientStatus(id: string, status: string): Promise<void>;
   updateClientAdSpend(id: string, adSpend: string): Promise<void>;
   updateClientBalance(id: string, balance: string): Promise<void>;
+  updateClientLeadBudget(id: string, deltaCents: number): Promise<void>;
+  setClientLeadBudget(id: string, cents: number): Promise<void>;
 
   // Lead operations
   getAllLeads(): Promise<Lead[]>;
@@ -302,6 +304,16 @@ export class DatabaseStorage implements IStorage {
 
   async updateClientBalance(id: string, balance: string): Promise<void> {
     await db.update(clients).set({ balance }).where(eq(clients.id, id));
+  }
+
+  async updateClientLeadBudget(id: string, deltaCents: number): Promise<void> {
+    await db.update(clients)
+      .set({ leadBudgetCents: sql`${clients.leadBudgetCents} + ${deltaCents}` })
+      .where(eq(clients.id, id));
+  }
+
+  async setClientLeadBudget(id: string, cents: number): Promise<void> {
+    await db.update(clients).set({ leadBudgetCents: cents }).where(eq(clients.id, id));
   }
 
   // Lead operations
