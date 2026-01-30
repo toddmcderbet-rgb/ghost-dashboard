@@ -1,0 +1,81 @@
+We need to implement a new billing UI + backend field called Lead Budget for each client. This is part of a shift away from charging per-lead via many Stripe charges, and instead tracking a prepaid/reloadable budget balance inside the client dashboard.
+
+Scope / Rules (DO NOT CHANGE ANYTHING ELSE)
+
+Only implement the Lead Budget feature (DB fields, backend logic, and front-end display + admin editing).
+
+Do NOT change existing UI cards (Total Leads, Lead Credits, Meeting Rate, Last 24H), lead table behavior, webhook flow, “calculating lead price” logic, or anything else.
+
+Lead Budget is separate from those top KPI cards. It should be its own small component placed elsewhere (clean and visible, but not inline with the existing KPI row).
+
+What Lead Budget Is
+
+A single numeric balance stored per client: leadBudgetCents (integer cents) preferred.
+
+It can be positive or negative.
+
+No special behavior when it goes negative. Do not block anything. Do not alert. Do not auto-charge. Just display the negative value.
+
+How it updates
+
+Reloading budget (admin-controlled)
+
+I will manually charge the client in Stripe (ex: $250 or $500).
+
+After that, I need a way in the backend/admin UI to add funds to the Lead Budget.
+
+Provide an admin input where I can set a new balance directly OR add a delta amount (either is fine—pick the simplest/cleanest).
+
+This must be reliable and immediately reflected in the client dashboard.
+
+Subtracting lead costs (already admin-controlled per lead)
+
+Current flow is perfect: when a lead arrives via webhook it shows “calculating lead price”, then I later go into the backend and set the market rate / lead price for that specific lead (what the client should be charged).
+
+When I set/update that per-lead price, it should subtract from the Lead Budget.
+
+Important: since I may edit a lead price after it’s set, the Lead Budget must adjust correctly:
+
+If lead price changes from A → B, subtract only the difference (B - A) from the budget.
+
+If a lead’s price is removed/reset to null, add back the previously-subtracted amount.
+
+Do not change the existing per-lead pricing UI/logic other than hooking it into budget balance updates.
+
+Display requirements (Client dashboard)
+
+Show Lead Budget prominently as a single value:
+
+Example formatting: $250.00 or -$23.00 (negative sign required)
+
+If it’s negative, just show it normally as negative currency.
+
+No other behavior required.
+
+Data integrity
+
+Budget must be computed/stored in a way that avoids drifting:
+
+Either (A) store a running balance and update with deltas when lead price changes, OR (B) store “budget added” and compute “spent total” from lead prices and derive balance.
+
+Choose the approach with the least chance of bugs. If you choose (A) running balance, ensure the “A→B” update logic is correct.
+
+Deliverables
+
+DB migration(s) for the client model (leadBudgetCents default 0).
+
+Backend endpoints for admin to update/reload budget.
+
+Hook into the existing “update lead price” logic to adjust the client’s lead budget accordingly (delta-based).
+
+Front-end: show Lead Budget in client dashboard as its own small component (NOT in the main KPI row).
+
+Clarifications I’m answering now (so don’t ask)
+
+Lead budget is allowed to be negative. Do nothing special besides displaying it.
+
+Lead price is manually set per lead by me and should subtract from the budget when updated.
+
+I will manually charge clients in Stripe; this feature is only to track the balance.
+
+ONLY implement this and do not touch anything else.
