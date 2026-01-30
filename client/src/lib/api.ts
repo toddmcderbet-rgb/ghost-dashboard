@@ -61,6 +61,26 @@ export async function updateClientBalance(id: string, balance: number): Promise<
   if (!response.ok) throw new Error("Failed to update balance");
 }
 
+export async function updateClientLeadBudget(id: string, deltaCents: number): Promise<{ leadBudgetCents: number }> {
+  const response = await fetch(`${API_BASE}/clients/${id}/lead-budget`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ deltaCents }),
+  });
+  if (!response.ok) throw new Error("Failed to update lead budget");
+  return response.json();
+}
+
+export async function setClientLeadBudget(id: string, cents: number): Promise<{ leadBudgetCents: number }> {
+  const response = await fetch(`${API_BASE}/clients/${id}/lead-budget`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cents }),
+  });
+  if (!response.ok) throw new Error("Failed to set lead budget");
+  return response.json();
+}
+
 // Lead operations
 export async function getAllLeads(): Promise<Lead[]> {
   const response = await fetch(`${API_BASE}/leads`);

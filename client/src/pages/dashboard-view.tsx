@@ -38,7 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, getLeadsByClientId, updateLead, deleteLead } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead } from "@/lib/api";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
@@ -70,6 +70,8 @@ export default function DashboardView() {
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [settingPriceLeadId, setSettingPriceLeadId] = useState<string | null>(null);
   const [pendingPrice, setPendingPrice] = useState("");
+  const [addingBudgetClientId, setAddingBudgetClientId] = useState<string | null>(null);
+  const [budgetAmount, setBudgetAmount] = useState("");
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -101,6 +103,16 @@ export default function DashboardView() {
     mutationFn: ({ id, balance }: { id: string; balance: number }) => updateClientBalance(id, balance),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["clients"] });
+    },
+  });
+
+  const budgetMutation = useMutation({
+    mutationFn: ({ id, deltaCents }: { id: string; deltaCents: number }) => updateClientLeadBudget(id, deltaCents),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      toast.success("Budget updated");
+      setAddingBudgetClientId(null);
+      setBudgetAmount("");
     },
   });
 
@@ -407,6 +419,7 @@ export default function DashboardView() {
                 <TableHead className="text-right">Spent</TableHead>
                 <TableHead className="text-right">Ad Spend</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
+                <TableHead className="text-right">Budget</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
@@ -471,6 +484,42 @@ export default function DashboardView() {
                     >
                       ${parseFloat(client.balance).toLocaleString()}
                     </button>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {addingBudgetClientId === client.id ? (
+                      <div className="flex items-center justify-end gap-1">
+                        <span className="text-sm">+$</span>
+                        <Input 
+                          type="number" 
+                          step="0.01"
+                          value={budgetAmount} 
+                          onChange={(e) => setBudgetAmount(e.target.value)}
+                          className="w-20 bg-background/50 text-right font-mono text-sm h-7"
+                          placeholder="0.00"
+                          autoFocus
+                          data-testid={`input-budget-${client.id}`}
+                        />
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => {
+                          const dollars = parseFloat(budgetAmount);
+                          if (!isNaN(dollars) && dollars > 0) {
+                            budgetMutation.mutate({ id: client.id, deltaCents: Math.round(dollars * 100) });
+                          }
+                        }} data-testid={`button-save-budget-${client.id}`}>
+                          <Check className="w-3 h-3 text-green-500" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => { setAddingBudgetClientId(null); setBudgetAmount(""); }} data-testid={`button-cancel-budget-${client.id}`}>
+                          <X className="w-3 h-3 text-muted-foreground" />
+                        </Button>
+                      </div>
+                    ) : (
+                      <button 
+                        onClick={() => setAddingBudgetClientId(client.id)}
+                        className={`font-mono transition-colors cursor-pointer ${(client.leadBudgetCents ?? 0) < 0 ? 'text-red-400' : 'text-green-400 hover:text-green-300'}`}
+                        data-testid={`button-budget-${client.id}`}
+                      >
+                        {(client.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client.leadBudgetCents ?? 0) / 100).toFixed(2)}
+                      </button>
+                    )}
                   </TableCell>
                   <TableCell className="text-right">
                     <a 
