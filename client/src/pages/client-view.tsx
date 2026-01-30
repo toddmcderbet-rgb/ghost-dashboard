@@ -308,7 +308,7 @@ export default function ClientView() {
 
       <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
         {/* Metrics */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           <Card className="bg-card border-border">
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Total Leads</CardTitle>
@@ -352,6 +352,19 @@ export default function ClientView() {
               </div>
             </CardContent>
           </Card>
+          <Card className="bg-card border-border">
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Budget</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div 
+                className={`text-3xl font-bold ${(client?.leadBudgetCents ?? 0) < 0 ? 'text-red-400/70' : 'text-purple-400'}`}
+                data-testid="text-lead-budget"
+              >
+                {(client?.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client?.leadBudgetCents ?? 0) / 100).toFixed(2)}
+              </div>
+            </CardContent>
+          </Card>
         </div>
 
         {/* Lead Credits Action Bar */}
@@ -370,21 +383,6 @@ export default function ClientView() {
             </Button>
           </div>
         )}
-
-        {/* Lead Budget */}
-        <Card className="bg-card border-border w-fit">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Budget</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div 
-              className={`text-2xl font-bold font-mono ${(client?.leadBudgetCents ?? 0) < 0 ? 'text-red-400' : 'text-green-400'}`}
-              data-testid="text-lead-budget"
-            >
-              {(client?.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client?.leadBudgetCents ?? 0) / 100).toFixed(2)}
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Leads Over Time Chart */}
         <Card className="bg-card border-border">
