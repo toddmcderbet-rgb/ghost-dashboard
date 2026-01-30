@@ -371,6 +371,21 @@ export default function ClientView() {
           </div>
         )}
 
+        {/* Lead Budget */}
+        <Card className="bg-card border-border w-fit">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Budget</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div 
+              className={`text-2xl font-bold font-mono ${(client?.leadBudgetCents ?? 0) < 0 ? 'text-red-400' : 'text-green-400'}`}
+              data-testid="text-lead-budget"
+            >
+              {(client?.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client?.leadBudgetCents ?? 0) / 100).toFixed(2)}
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Leads Over Time Chart */}
         <Card className="bg-card border-border">
           <CardHeader className="pb-2">
