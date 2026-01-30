@@ -1,0 +1,90 @@
+We have a production bug preventing our public client onboarding form from submitting.
+
+What’s happening
+
+On the final step of the onboarding form (Step 3: Pay), when a user taps Submit / Place Order, they get a popup:
+“Submission failed: Authentication required”
+
+This happens on:
+
+iPhone + Android
+
+Desktop as well
+
+Important detail:
+
+If I’m logged into the app, submission works.
+
+If I’m not logged in (public user), submission fails every time.
+
+This is a public-facing onboarding link. Clients must be able to submit without authentication.
+
+Goal
+
+Make the onboarding submission work for unauthenticated users in production, without changing anything else in the app.
+
+Scope constraints (critical)
+
+ONLY fix the auth requirement blocking submission.
+
+Do not refactor unrelated components, flows, UI, pricing, routing, database schemas, or styling.
+
+Do not change Stripe behavior except what’s necessary to allow the submission to complete.
+
+What to investigate (expected root causes)
+
+Please trace exactly where auth is being enforced and remove it only for this specific public submission path:
+
+API route / server action
+
+Find the exact endpoint/server action the form calls on submit.
+
+Confirm whether it’s wrapped in an auth middleware (e.g., requireAuth, session check, protected tRPC procedure, Next.js middleware, etc.).
+
+If it’s currently protected, create an explicit public version of that handler or allow unauthenticated access for this one route.
+
+Database/RLS
+
+If we’re using Supabase/Postgres RLS (or similar), confirm whether inserts are blocked for anon users.
+
+If RLS is the issue, implement the minimal safe change:
+
+allow anon inserts only for this onboarding submission table OR
+
+route the insert through a server-side privileged action (service key) for this one public submission.
+
+CSRF / cookies / session
+
+Confirm whether production is requiring a session cookie / CSRF token for POST.
+
+If so, exempt this endpoint properly or provide the token in a way that works for public users.
+
+Client-side bug
+
+Confirm the frontend isn’t mistakenly calling a “/api/auth/…” protected endpoint.
+
+Confirm the request includes everything required and that the endpoint isn’t returning 401/403 in production.
+
+Deliverables
+
+Fix implemented and tested in production deployed app:
+
+Public user (incognito) can complete submission successfully.
+
+Add minimal logging for this route (only if needed) so we can see:
+
+status code
+
+error message
+
+where it failed (auth middleware vs db vs stripe vs other)
+
+Please share:
+
+the exact endpoint involved
+
+the exact reason it required auth
+
+what minimal change you made to allow public submissions
+
+Again: only fix the “Authentication required” submission failure for public onboarding. Do not change anything else.

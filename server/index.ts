@@ -190,6 +190,11 @@ app.use((req, res, next) => {
     return next();
   }
   
+  // Allow public POST to client-submissions (onboarding form) but protect GET
+  if (path === "/api/client-submissions" && req.method === "POST") {
+    return next();
+  }
+  
   // Check if route needs protection
   const needsAuth = PROTECTED_API_ROUTES.some(route => path.startsWith(route));
   
