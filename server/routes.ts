@@ -139,6 +139,34 @@ export async function registerRoutes(
     }
   });
 
+  // Lead budget management (admin sets/adds funds)
+  app.patch("/api/clients/:id/lead-budget", async (req, res) => {
+    try {
+      const { cents, deltaCents } = req.body;
+      // Either set absolute value or add delta
+      if (cents !== undefined) {
+        const value = parseInt(cents, 10);
+        if (isNaN(value)) {
+          return res.status(400).json({ error: "cents must be an integer" });
+        }
+        await storage.setClientLeadBudget(req.params.id, value);
+      } else if (deltaCents !== undefined) {
+        const delta = parseInt(deltaCents, 10);
+        if (isNaN(delta)) {
+          return res.status(400).json({ error: "deltaCents must be an integer" });
+        }
+        await storage.updateClientLeadBudget(req.params.id, delta);
+      } else {
+        return res.status(400).json({ error: "Either cents or deltaCents is required" });
+      }
+      const client = await storage.getClientById(req.params.id);
+      res.json({ success: true, leadBudgetCents: client?.leadBudgetCents ?? 0 });
+    } catch (error) {
+      console.error("Failed to update lead budget:", error);
+      res.status(500).json({ error: "Failed to update lead budget" });
+    }
+  });
+
   // Lead operations
   app.get("/api/leads", async (_req, res) => {
     try {
