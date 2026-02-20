@@ -1,0 +1,81 @@
+GOAL: Verify + finalize the Lead Budget (credit pack) system and add a per-client toggle to show/hide Lead Budget on the client dashboard.
+
+CRITICAL: ONLY TOUCH THIS FEATURE SET. Do NOT change any other features, endpoints, logic, UI, authentication, routing, webhooks, pipeline, onboarding, etc.
+
+────────────────────────────────────────────────────────────
+CONTEXT
+I’m moving from “charge per lead in Stripe every time a lead arrives” → to “prepaid Lead Budget.”
+
+Instead of charging per-lead automatically, I will manually top up a client’s Lead Budget in the admin area whenever they pay for a credit pack (any custom amount, commonly $250 / $500).
+
+As leads come in, I manually set the lead’s market rate / price per lead (after it says “calculating lead price”). That lead price must subtract from the client’s Lead Budget.
+
+Lead Budget CAN go negative. If it goes below 0, do NOTHING special (no pausing, no alerts, no blocking). Just display the negative number.
+
+If a lead is Credited, the system must add back EXACTLY that lead’s price into Lead Budget automatically (refund the exact amount previously subtracted).
+
+────────────────────────────────────────────────────────────
+REQUIREMENTS (DO NOT CHANGE ANYTHING ELSE)
+
+1) Lead Budget must work exactly like this (confirm + fix only if broken)
+- Admin manually adds funds to a client’s Lead Budget (custom amount).
+  - This is NOT a Stripe automation requirement. I will input the amount manually.
+- When a lead’s price is set/updated (market rate) in the admin/backend:
+  - Subtract that exact amount from the client’s Lead Budget.
+- If the lead price is unset / “calculating lead price”:
+  - Do NOT subtract anything yet.
+- When a lead is marked Credited:
+  - Add back EXACTLY that lead’s priced amount into Lead Budget automatically.
+  - Important edge case: if a lead is toggled Credited on/off, budget must adjust correctly without double-applying.
+- Lead Budget can become negative and should display as negative with no additional behavior.
+
+Billing definition for this feature:
+- “Billable lead” = any lead NOT marked as Credited.
+- Only billable leads should subtract from budget.
+- Credited leads must restore the exact amount.
+
+Sources included:
+- ONLY include real client leads that appear in the client dashboards (external webhook leads, internal landing page leads, call leads—whatever is already in the client’s lead DB).
+- Do NOT include any internal/admin-only leads in calculations.
+
+Deliverable:
+- Verify with actual DB queries / code paths that all of the above is correct.
+- Fix ONLY the Lead Budget/credit logic if any edge cases are wrong.
+
+2) Add per-client “Show Lead Budget” toggle (admin side in Client Roster)
+- On the ADMIN “Overview” page Client Roster table, add an easy toggle per client:
+  “Show Lead Budget on Client Dashboard: ON/OFF”
+- This toggle is stored at the CLIENT level (client record / client settings), not per user.
+- Default value must be ON for all existing and new clients.
+- When OFF: the Lead Budget card should not render at all on that client’s dashboard.
+- When ON: the Lead Budget card renders normally (no redesign required).
+- This toggle must be display-only (must not affect calculations, billing, credits, lead pricing, or any other logic).
+
+3) Scope control (must follow)
+- ONLY touch code related to:
+  - Lead Budget stored value + manual top-ups
+  - Lead price → subtract from budget
+  - Credited lead → refund exact lead price back to budget
+  - Per-client visibility toggle + conditional rendering of budget card
+- Do NOT refactor other dashboard metrics.
+- Do NOT modify any other UI components or layouts unless strictly required to place the toggle cleanly in the admin roster row.
+- Keep styling consistent with existing UI.
+
+────────────────────────────────────────────────────────────
+SUCCESS CRITERIA
+- Lead Budget updates correctly when I:
+  - manually add funds (custom amount)
+  - set/update lead prices
+  - mark a lead Credited / un-Credited
+- Credited leads refund the exact priced amount back into budget (no double counting).
+- Budget can go negative and simply displays negative.
+- Admin can toggle visibility per client from the roster; default ON.
+- Client dashboards are unchanged except the Lead Budget card can be hidden when toggled OFF.
+
+Before coding, quickly identify:
+- Where Lead Budget is stored
+- Where lead price is stored
+- Where credited flag is stored
+- The code path that subtracts lead price from budget
+- The safest place to add the roster toggle + persistence
+Then implement only what is required.
