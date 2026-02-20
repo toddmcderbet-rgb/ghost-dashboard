@@ -352,19 +352,21 @@ export default function ClientView() {
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-card border-border">
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Budget</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div 
-                className={`text-3xl font-bold ${(client?.leadBudgetCents ?? 0) < 0 ? 'text-red-400/70' : 'text-purple-400'}`}
-                data-testid="text-lead-budget"
-              >
-                {(client?.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client?.leadBudgetCents ?? 0) / 100).toFixed(2)}
-              </div>
-            </CardContent>
-          </Card>
+          {(client?.showLeadBudget ?? true) && (
+            <Card className="bg-card border-border">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Lead Budget</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div 
+                  className={`text-3xl font-bold ${(client?.leadBudgetCents ?? 0) < 0 ? 'text-red-400/70' : 'text-purple-400'}`}
+                  data-testid="text-lead-budget"
+                >
+                  {(client?.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client?.leadBudgetCents ?? 0) / 100).toFixed(2)}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Lead Credits Action Bar */}

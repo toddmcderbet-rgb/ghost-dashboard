@@ -38,7 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget } from "@/lib/api";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
@@ -155,6 +155,14 @@ export default function DashboardView() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["monthlyAdSpend", selectedMonth] });
       queryClient.invalidateQueries({ queryKey: ["overviewMetrics", selectedMonth] });
+    },
+  });
+
+  const showBudgetMutation = useMutation({
+    mutationFn: ({ id, showLeadBudget }: { id: string; showLeadBudget: boolean }) =>
+      updateShowLeadBudget(id, showLeadBudget),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
     },
   });
 
@@ -491,6 +499,7 @@ export default function DashboardView() {
                 <TableHead className="text-right">Ad Spend</TableHead>
                 <TableHead className="text-right">Balance</TableHead>
                 <TableHead className="text-right">Budget</TableHead>
+                <TableHead className="text-center">Show Budget</TableHead>
                 <TableHead className="text-right">Action</TableHead>
               </TableRow>
             </TableHeader>
@@ -591,6 +600,19 @@ export default function DashboardView() {
                         {(client.leadBudgetCents ?? 0) < 0 ? '-' : ''}${Math.abs((client.leadBudgetCents ?? 0) / 100).toFixed(2)}
                       </button>
                     )}
+                  </TableCell>
+                  <TableCell className="text-center">
+                    <button
+                      onClick={() => showBudgetMutation.mutate({ id: client.id, showLeadBudget: !(client.showLeadBudget ?? true) })}
+                      className={`text-xs px-2 py-1 rounded border transition-colors ${
+                        (client.showLeadBudget ?? true)
+                          ? 'bg-green-500/10 text-green-500 border-green-500/20'
+                          : 'bg-muted text-muted-foreground border-border'
+                      }`}
+                      data-testid={`toggle-show-budget-${client.id}`}
+                    >
+                      {(client.showLeadBudget ?? true) ? 'ON' : 'OFF'}
+                    </button>
                   </TableCell>
                   <TableCell className="text-right">
                     <a 

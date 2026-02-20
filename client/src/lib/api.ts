@@ -81,6 +81,15 @@ export async function setClientLeadBudget(id: string, cents: number): Promise<{ 
   return response.json();
 }
 
+export async function updateShowLeadBudget(id: string, showLeadBudget: boolean): Promise<void> {
+  const response = await fetch(`${API_BASE}/clients/${id}/show-lead-budget`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ showLeadBudget }),
+  });
+  if (!response.ok) throw new Error("Failed to update setting");
+}
+
 // Admin overview metrics
 export interface OverviewMetrics {
   totalLeads: number;

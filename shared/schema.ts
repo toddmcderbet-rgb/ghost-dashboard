@@ -14,7 +14,8 @@ export const clients = pgTable("clients", {
   status: varchar("status", { length: 20 }).notNull().default("active"),
   adSpend: decimal("ad_spend", { precision: 10, scale: 2 }).notNull().default("0"),
   balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default("0"),
-  leadBudgetCents: integer("lead_budget_cents").notNull().default(0), // Prepaid lead budget in cents
+  leadBudgetCents: integer("lead_budget_cents").notNull().default(0),
+  showLeadBudget: boolean("show_lead_budget").notNull().default(true),
 });
 
 export const clientsRelations = relations(clients, ({ many }) => ({

@@ -167,6 +167,21 @@ export async function registerRoutes(
     }
   });
 
+  // Toggle showLeadBudget per client
+  app.patch("/api/clients/:id/show-lead-budget", async (req, res) => {
+    try {
+      const { showLeadBudget } = req.body;
+      if (typeof showLeadBudget !== "boolean") {
+        return res.status(400).json({ error: "showLeadBudget must be a boolean" });
+      }
+      await storage.updateClient(req.params.id, { showLeadBudget });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to update showLeadBudget:", error);
+      res.status(500).json({ error: "Failed to update setting" });
+    }
+  });
+
   // Lead operations
   app.get("/api/leads", async (_req, res) => {
     try {
@@ -830,16 +845,23 @@ export async function registerRoutes(
           return res.status(400).json({ error: "Invalid price. Must be a positive number greater than zero." });
         }
         updateData.finalLeadPrice = String(price);
-        updateData.price = String(price); // Also update the main price field for billing
-        
-        // Adjust client's lead budget if lead is assigned to a client
-        if (currentLead.clientId) {
-          const oldPriceCents = currentLead.finalLeadPrice ? Math.round(parseFloat(currentLead.finalLeadPrice) * 100) : 0;
-          const newPriceCents = Math.round(price * 100);
-          const deltaCents = newPriceCents - oldPriceCents;
-          if (deltaCents !== 0) {
-            await storage.updateClientLeadBudget(currentLead.clientId, -deltaCents);
-          }
+        updateData.price = String(price);
+      }
+
+      // Atomic budget adjustment: compute old vs new billable amount in a single delta
+      if (currentLead.clientId && (finalLeadPrice !== undefined || (status !== undefined && (currentLead.status === "Credited" || status === "Credited")))) {
+        const wasCredited = currentLead.status === "Credited";
+        const isNowCredited = status !== undefined ? status === "Credited" : wasCredited;
+
+        const oldPriceCents = currentLead.finalLeadPrice ? Math.round(parseFloat(currentLead.finalLeadPrice) * 100) : 0;
+        const newPriceCents = finalLeadPrice !== undefined ? Math.round(parseFloat(finalLeadPrice) * 100) : oldPriceCents;
+
+        const oldBillable = wasCredited ? 0 : oldPriceCents;
+        const newBillable = isNowCredited ? 0 : newPriceCents;
+
+        const deltaCents = newBillable - oldBillable;
+        if (deltaCents !== 0) {
+          await storage.updateClientLeadBudget(currentLead.clientId, -deltaCents);
         }
       }
       if (marketRateStatus !== undefined) {
