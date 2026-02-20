@@ -1,0 +1,49 @@
+REPLIT CORRECTION PROMPT — ADMIN OVERVIEW MONTHLY TOTALS UNDERCOUNTING BILLABLE LEADS
+
+Context
+- In production, the Month selector on the Admin Overview page is working (UI switches months and data changes).
+- But the totals are WRONG / undercounting. Example:
+  - Client “Trimen” has received well over a dozen leads in February, but the Overview for February is showing only “3 Total Leads Delivered”.
+  - It’s not clear what subset it’s pulling, but it is not pulling ALL qualifying leads for that month.
+
+Goal (ONLY THIS)
+Fix ONLY the Admin Overview tab’s data querying/aggregation so that when I select a month (Jan/Feb/Mar/etc), the Overview accurately reflects the monthly totals across all client dashboards.
+
+Hard Constraints (DO NOT TOUCH)
+- Do NOT change any client dashboards, client-facing APIs, onboarding flows, pipeline behavior, webhook ingestion, lead creation logic, lead pricing workflow, or database write behavior.
+- Do NOT change how I set market rate per lead. That workflow is perfect.
+- ONLY change how the Admin Overview reads/aggregates existing data for display.
+- Keep this Admin-only (do not expose these totals to clients anywhere).
+
+Correct Counting Rules
+- “Total Leads Delivered” on Overview must count ONLY BILLABLE leads.
+- Billable lead definition: any lead that is NOT marked as “credited”.
+  - Do NOT include credited leads in Total Leads Delivered.
+  - Revenue should also exclude credited leads (same rule).
+- Leads with price not set yet can still count as “delivered billable leads” IF they are not credited (however revenue should only sum leads with an actual price set — keep existing revenue logic if it already does this).
+
+Correct Month Bucketing Rule (IMPORTANT)
+- Month grouping/filtering must be based on when the lead was DELIVERED.
+- Use the delivered timestamp field (deliveredAt / delivered_at / deliveredDate / whatever is the system’s “delivered” timestamp).
+- Do NOT bucket by createdAt or pricedAt.
+- Use correct month boundaries: startOfMonth inclusive, startOfNextMonth exclusive, in production timezone.
+
+Data Inclusion Scope
+- ONLY include real client leads from client dashboards.
+- Do NOT include internal leads / internal landing page leads.
+- Do include any lead source that ends up inside the client’s lead database (e.g., webhook leads, call leads, etc.) as long as it is a client lead and not credited.
+- Client scoping: include ACTIVE (non-deleted / non-archived) clients only.
+
+What’s likely wrong (investigate first)
+- Using wrong timestamp (createdAt instead of deliveredAt)
+- Month boundary/timezone issues
+- Filtering to only certain lead sources unintentionally
+- Joining/scoping incorrectly so only a subset of leads are included
+- Accidentally excluding leads without price, when the metric should be “delivered billable leads”
+
+Acceptance Criteria
+- When selecting February, Overview shows accurate totals that match known client volumes (e.g., Trimen’s February delivered billable leads should reflect “well over a dozen,” not 3).
+- Per-client rows in the Client Roster section must match the same month filter and counting rules.
+- No changes anywhere else in the app.
+
+ONLY TOUCH ADMIN OVERVIEW AGGREGATION + DISPLAY. NOTHING ELSE.

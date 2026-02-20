@@ -1250,13 +1250,14 @@ export class DatabaseStorage implements IStorage {
         sql`${leads.date} < ${endDate}`
       ));
 
-    // Delivered leads: "sold" (active/delivered) + "Credited" (delivered then credited back)
-    const deliveredLeads = monthLeads.filter(l => l.status === "sold" || l.status === "Credited");
-    const totalLeads = deliveredLeads.length;
+    // Exclude unassigned/disputed leads and leads without a client
+    // Billable = any lead assigned to a client that is NOT credited
+    const assignedLeads = monthLeads.filter(l => l.clientId && l.status !== "unassigned" && l.status !== "disputed");
+    const billableDelivered = assignedLeads.filter(l => l.status !== "Credited");
+    const totalLeads = billableDelivered.length;
 
-    // Revenue: "sold" only (exclude "Credited"), exclude pending market rate, must have a price
-    const billableLeads = monthLeads.filter(l => 
-      l.status === "sold" && 
+    // Revenue: billable leads only (not credited), exclude pending market rate, must have a price
+    const billableLeads = billableDelivered.filter(l => 
       !(l.isMarketRate && l.marketRateStatus === "pending") &&
       (l.finalLeadPrice || l.price)
     );
@@ -1273,9 +1274,9 @@ export class DatabaseStorage implements IStorage {
 
     const totalProfit = totalRevenue - totalAdSpend;
 
-    // Active clients: clients with at least 1 delivered lead in this month
+    // Active clients: clients with at least 1 billable delivered lead in this month
     const clientIdsWithLeads = new Set(
-      deliveredLeads.filter(l => l.clientId).map(l => l.clientId)
+      billableDelivered.map(l => l.clientId)
     );
     const activeClients = clientIdsWithLeads.size;
 
