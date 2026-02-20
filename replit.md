@@ -151,8 +151,18 @@ Forms require these fields before publishing:
 - **Audit Trail**: Captures IP address, user agent, referrer, accept-language on each submission
 - **Redirect**: Configurable post-signing redirect URL per proposal
 
+### Monthly Admin Overview Metrics
+- **Database**: `monthly_ad_spend` table stores per-client per-month ad spend (clientId, month YYYY-MM, amount)
+- **Aggregation**: Server-side `getMonthlyOverviewMetrics()` computes monthly totals across all clients
+- **Revenue Rule**: Sum of finalLeadPrice for "sold" leads only; excludes "Credited" leads and pending market rate leads
+- **Active Clients**: Clients with at least 1 delivered lead (sold/Credited) in the selected month
+- **Month Selector**: Admin Overview page has prev/next month navigation, defaults to current month
+- **Ad Spend**: Per-client per-month input in client table; no carry-over between months
+- **Admin-Only Endpoints**: `/api/admin/overview-metrics`, `/api/admin/monthly-ad-spend`
+
 ## Recent Changes
 
+- **Feb 20, 2026**: Added monthly admin overview metrics - month selector with live DB-aggregated KPIs (revenue, leads, avg cost, ad spend, profit, active clients), per-client per-month ad spend table, revenue excludes credited/unpriced leads
 - **Jan 27, 2026**: Added Account Factory Learning Mode - records user interactions during manual signup to learn CSS selectors for form fields, saves learned selectors to database for future automated runs, UI toggle (mutually exclusive with Training Mode), API routes for getting/clearing learned selectors
 - **Jan 25, 2026**: Completed Account Factory Phase 2 - Puppeteer automation with stealth plugin, TextVerified API service for SMS code polling, human-like typing delays, proxy authentication, success state verification via URL/cookies/DOM checks, automatic bot record creation on success, rental cancellation on failure
 - **Jan 25, 2026**: Added Account Factory module to Ghost Scraper - automated Nextdoor account creation with TextVerified SMS verification, identity generator (American names, Gmail aliases, secure passwords), job queue with status tracking, database table `account_factory_jobs`

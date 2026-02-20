@@ -81,6 +81,37 @@ export async function setClientLeadBudget(id: string, cents: number): Promise<{ 
   return response.json();
 }
 
+// Admin overview metrics
+export interface OverviewMetrics {
+  totalLeads: number;
+  totalRevenue: number;
+  avgLeadCost: number;
+  totalAdSpend: number;
+  totalProfit: number;
+  activeClients: number;
+}
+
+export async function getOverviewMetrics(month: string): Promise<OverviewMetrics> {
+  const response = await fetch(`${API_BASE}/admin/overview-metrics?month=${month}`);
+  if (!response.ok) throw new Error("Failed to fetch overview metrics");
+  return response.json();
+}
+
+export async function getMonthlyAdSpend(month: string): Promise<Array<{ id: string; clientId: string; month: string; amount: string }>> {
+  const response = await fetch(`${API_BASE}/admin/monthly-ad-spend?month=${month}`);
+  if (!response.ok) throw new Error("Failed to fetch monthly ad spend");
+  return response.json();
+}
+
+export async function updateMonthlyAdSpend(clientId: string, month: string, amount: number): Promise<void> {
+  const response = await fetch(`${API_BASE}/admin/monthly-ad-spend/${clientId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ month, amount }),
+  });
+  if (!response.ok) throw new Error("Failed to update monthly ad spend");
+}
+
 // Lead operations
 export async function getAllLeads(): Promise<Lead[]> {
   const response = await fetch(`${API_BASE}/leads`);

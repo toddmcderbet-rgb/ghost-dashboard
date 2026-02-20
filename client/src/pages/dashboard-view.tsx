@@ -33,21 +33,44 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList, Loader2 } from "lucide-react";
+import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList, Loader2, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState } from "react";
 import { Link } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend } from "@/lib/api";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
 
 type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
 
+function getCurrentMonth() {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function formatMonthLabel(month: string) {
+  const [year, mon] = month.split("-").map(Number);
+  const date = new Date(year, mon - 1, 1);
+  return format(date, "MMMM yyyy");
+}
+
+function prevMonth(month: string) {
+  const [year, mon] = month.split("-").map(Number);
+  const d = new Date(year, mon - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function nextMonth(month: string) {
+  const [year, mon] = month.split("-").map(Number);
+  const d = new Date(year, mon, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
 export default function DashboardView() {
   const queryClient = useQueryClient();
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
   const [visibleStats, setVisibleStats] = useState<Record<StatKey, boolean>>({
     revenue: true,
     leads: true,
@@ -84,6 +107,16 @@ export default function DashboardView() {
     queryFn: getAllLeads,
   });
 
+  const { data: overviewMetrics } = useQuery({
+    queryKey: ["overviewMetrics", selectedMonth],
+    queryFn: () => getOverviewMetrics(selectedMonth),
+  });
+
+  const { data: monthlyAdSpendData = [] } = useQuery({
+    queryKey: ["monthlyAdSpend", selectedMonth],
+    queryFn: () => getMonthlyAdSpend(selectedMonth),
+  });
+
   // Mutations
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => updateClientStatus(id, status),
@@ -113,6 +146,15 @@ export default function DashboardView() {
       toast.success("Budget updated");
       setAddingBudgetClientId(null);
       setBudgetAmount("");
+    },
+  });
+
+  const monthlyAdSpendMutation = useMutation({
+    mutationFn: ({ clientId, month, amount }: { clientId: string; month: string; amount: number }) =>
+      updateMonthlyAdSpend(clientId, month, amount),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["monthlyAdSpend", selectedMonth] });
+      queryClient.invalidateQueries({ queryKey: ["overviewMetrics", selectedMonth] });
     },
   });
 
@@ -154,13 +196,12 @@ export default function DashboardView() {
     },
   });
 
-  // Calculate stats for each client
+  // Calculate stats for each client (for table display - all time)
   const clientsWithStats = clients.map(client => {
     const clientLeads = leads.filter(l => l.clientId === client.id);
     const soldLeads = clientLeads.filter(l => l.status === "sold");
     const disputedLeads = clientLeads.filter(l => l.status === "disputed");
     
-    // Exclude pending market rate leads from volume calculations
     const billableLeads = soldLeads.filter(lead => 
       !(lead.isMarketRate && lead.marketRateStatus === "pending")
     );
@@ -173,11 +214,17 @@ export default function DashboardView() {
     };
   });
 
-  const totalRevenue = clientsWithStats.reduce((acc, client) => acc + client.totalVolume, 0);
-  const totalLeads = clientsWithStats.reduce((acc, client) => acc + client.totalLeads, 0);
-  const totalAdSpend = clients.reduce((acc, client) => acc + parseFloat(client.adSpend || "0"), 0);
-  const totalProfit = totalRevenue - totalAdSpend;
-  const activeClientsCount = clients.filter(c => c.status === "active").length;
+  const totalRevenue = overviewMetrics?.totalRevenue ?? 0;
+  const totalLeads = overviewMetrics?.totalLeads ?? 0;
+  const totalAdSpend = overviewMetrics?.totalAdSpend ?? 0;
+  const totalProfit = overviewMetrics?.totalProfit ?? 0;
+  const activeClientsCount = overviewMetrics?.activeClients ?? 0;
+  const avgLeadCost = overviewMetrics?.avgLeadCost ?? 0;
+
+  const getClientMonthlyAdSpend = (clientId: string) => {
+    const record = monthlyAdSpendData.find(r => r.clientId === clientId);
+    return record ? parseFloat(record.amount) : 0;
+  };
   
   const filteredClients = clientsWithStats.filter(client => 
     client.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -327,10 +374,10 @@ export default function DashboardView() {
   };
 
   const statConfigs = [
-    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: "+20.1% from last month" },
-    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: "+180 new leads" },
-    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: "$50.00", icon: ArrowUpRight, description: "Fixed rate pricing" },
-    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "Currently active campaigns" },
+    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: `${formatMonthLabel(selectedMonth)}` },
+    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: `${formatMonthLabel(selectedMonth)}` },
+    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: `$${avgLeadCost.toFixed(2)}`, icon: ArrowUpRight, description: totalLeads > 0 ? `Per billable lead` : "No leads this month" },
+    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "With leads this month" },
     { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(totalAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients" },
     { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(totalProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue - Ad Spend" },
   ];
@@ -345,8 +392,32 @@ export default function DashboardView() {
             <h2 className="text-3xl font-bold tracking-tight">Overview</h2>
             <p className="text-muted-foreground mt-1">System performance and client metrics.</p>
           </div>
-          <div className="text-sm text-muted-foreground font-mono">
-            {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2 bg-card border border-border rounded-lg px-3 py-1.5">
+              <Calendar className="w-4 h-4 text-muted-foreground" />
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setSelectedMonth(prevMonth(selectedMonth))}
+                data-testid="button-prev-month"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </Button>
+              <span className="text-sm font-medium min-w-[140px] text-center" data-testid="text-selected-month">
+                {formatMonthLabel(selectedMonth)}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={() => setSelectedMonth(nextMonth(selectedMonth))}
+                disabled={selectedMonth >= getCurrentMonth()}
+                data-testid="button-next-month"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </Button>
+            </div>
           </div>
         </div>
 
@@ -469,8 +540,8 @@ export default function DashboardView() {
                       <span className="text-sm">$</span>
                       <Input 
                         type="number" 
-                        value={parseFloat(client.adSpend)} 
-                        onChange={(e) => handleAdSpendChange(client.id, parseInt(e.target.value) || 0)}
+                        value={getClientMonthlyAdSpend(client.id)} 
+                        onChange={(e) => monthlyAdSpendMutation.mutate({ clientId: client.id, month: selectedMonth, amount: parseFloat(e.target.value) || 0 })}
                         className="w-24 bg-background/50 text-right font-mono text-sm"
                         data-testid={`input-adspend-${client.id}`}
                       />

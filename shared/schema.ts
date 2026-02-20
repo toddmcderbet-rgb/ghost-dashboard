@@ -844,3 +844,15 @@ export const accountFactoryJobsRelations = relations(accountFactoryJobs, ({ one 
 export const insertAccountFactoryJobSchema = createInsertSchema(accountFactoryJobs).omit({ id: true, createdAt: true, updatedAt: true, completedAt: true });
 export type InsertAccountFactoryJob = z.infer<typeof insertAccountFactoryJobSchema>;
 export type AccountFactoryJob = typeof accountFactoryJobs.$inferSelect;
+
+// Monthly Ad Spend - per-client per-month tracking
+export const monthlyAdSpend = pgTable("monthly_ad_spend", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().references(() => clients.id, { onDelete: "cascade" }),
+  month: varchar("month", { length: 7 }).notNull(), // "YYYY-MM" format
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull().default("0"),
+});
+
+export const insertMonthlyAdSpendSchema = createInsertSchema(monthlyAdSpend).omit({ id: true });
+export type InsertMonthlyAdSpend = z.infer<typeof insertMonthlyAdSpendSchema>;
+export type MonthlyAdSpend = typeof monthlyAdSpend.$inferSelect;

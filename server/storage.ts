@@ -84,7 +84,9 @@ import {
   type InsertScraperCampaign,
   type InsertScraperCampaignStep,
   type InsertScraperMessageLog,
-  type InsertAccountFactoryJob
+  type InsertAccountFactoryJob,
+  monthlyAdSpend,
+  type MonthlyAdSpend
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -1200,6 +1202,84 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAccountFactoryJob(id: string): Promise<void> {
     await db.delete(accountFactoryJobs).where(eq(accountFactoryJobs.id, id));
+  }
+
+  // Monthly Ad Spend operations
+  async getMonthlyAdSpend(clientId: string, month: string): Promise<MonthlyAdSpend | undefined> {
+    const [record] = await db.select().from(monthlyAdSpend)
+      .where(and(eq(monthlyAdSpend.clientId, clientId), eq(monthlyAdSpend.month, month)));
+    return record || undefined;
+  }
+
+  async getAllMonthlyAdSpend(month: string): Promise<MonthlyAdSpend[]> {
+    return await db.select().from(monthlyAdSpend).where(eq(monthlyAdSpend.month, month));
+  }
+
+  async upsertMonthlyAdSpend(clientId: string, month: string, amount: number): Promise<MonthlyAdSpend> {
+    const existing = await this.getMonthlyAdSpend(clientId, month);
+    if (existing) {
+      const [updated] = await db.update(monthlyAdSpend)
+        .set({ amount: String(amount) })
+        .where(eq(monthlyAdSpend.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(monthlyAdSpend)
+      .values({ clientId, month, amount: String(amount) })
+      .returning();
+    return created;
+  }
+
+  // Monthly overview metrics aggregation
+  async getMonthlyOverviewMetrics(month: string): Promise<{
+    totalLeads: number;
+    totalRevenue: number;
+    avgLeadCost: number;
+    totalAdSpend: number;
+    totalProfit: number;
+    activeClients: number;
+  }> {
+    const startDate = new Date(`${month}-01T00:00:00.000Z`);
+    const [year, mon] = month.split("-").map(Number);
+    const endDate = new Date(Date.UTC(year, mon, 1)); // first day of next month
+
+    // Get all leads for this month
+    const monthLeads = await db.select().from(leads)
+      .where(and(
+        sql`${leads.date} >= ${startDate}`,
+        sql`${leads.date} < ${endDate}`
+      ));
+
+    // Delivered leads: "sold" (active/delivered) + "Credited" (delivered then credited back)
+    const deliveredLeads = monthLeads.filter(l => l.status === "sold" || l.status === "Credited");
+    const totalLeads = deliveredLeads.length;
+
+    // Revenue: "sold" only (exclude "Credited"), exclude pending market rate, must have a price
+    const billableLeads = monthLeads.filter(l => 
+      l.status === "sold" && 
+      !(l.isMarketRate && l.marketRateStatus === "pending") &&
+      (l.finalLeadPrice || l.price)
+    );
+
+    const totalRevenue = billableLeads.reduce((sum, l) => 
+      sum + parseFloat(l.finalLeadPrice || l.price || "0"), 0
+    );
+
+    const avgLeadCost = billableLeads.length > 0 ? totalRevenue / billableLeads.length : 0;
+
+    // Ad spend for the month
+    const adSpendRecords = await this.getAllMonthlyAdSpend(month);
+    const totalAdSpend = adSpendRecords.reduce((sum, r) => sum + parseFloat(r.amount || "0"), 0);
+
+    const totalProfit = totalRevenue - totalAdSpend;
+
+    // Active clients: clients with at least 1 delivered lead in this month
+    const clientIdsWithLeads = new Set(
+      deliveredLeads.filter(l => l.clientId).map(l => l.clientId)
+    );
+    const activeClients = clientIdsWithLeads.size;
+
+    return { totalLeads, totalRevenue, avgLeadCost, totalAdSpend, totalProfit, activeClients };
   }
 }
 

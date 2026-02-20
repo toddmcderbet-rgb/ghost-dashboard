@@ -868,6 +868,52 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Monthly overview metrics
+  app.get("/api/admin/overview-metrics", async (req, res) => {
+    try {
+      const month = (req.query.month as string) || new Date().toISOString().slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ error: "Invalid month format. Use YYYY-MM" });
+      }
+      const metrics = await storage.getMonthlyOverviewMetrics(month);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Overview metrics error:", error);
+      res.status(500).json({ error: "Failed to fetch overview metrics" });
+    }
+  });
+
+  // Admin: Get/Set monthly ad spend for a client
+  app.get("/api/admin/monthly-ad-spend", async (req, res) => {
+    try {
+      const month = (req.query.month as string) || new Date().toISOString().slice(0, 7);
+      const records = await storage.getAllMonthlyAdSpend(month);
+      res.json(records);
+    } catch (error) {
+      console.error("Monthly ad spend fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch monthly ad spend" });
+    }
+  });
+
+  app.put("/api/admin/monthly-ad-spend/:clientId", async (req, res) => {
+    try {
+      const { clientId } = req.params;
+      const { month, amount } = req.body;
+      if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ error: "Invalid month format. Use YYYY-MM" });
+      }
+      const parsedAmount = parseFloat(amount);
+      if (isNaN(parsedAmount) || parsedAmount < 0) {
+        return res.status(400).json({ error: "Amount must be a non-negative number" });
+      }
+      const record = await storage.upsertMonthlyAdSpend(clientId, month, parsedAmount);
+      res.json(record);
+    } catch (error) {
+      console.error("Monthly ad spend update error:", error);
+      res.status(500).json({ error: "Failed to update monthly ad spend" });
+    }
+  });
+
   // Client stats aggregation (for admin dashboard)
   app.get("/api/stats/clients/:clientId", async (req, res) => {
     try {

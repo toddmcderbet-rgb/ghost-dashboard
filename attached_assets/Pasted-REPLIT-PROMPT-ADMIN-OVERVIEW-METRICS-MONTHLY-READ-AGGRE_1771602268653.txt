@@ -1,0 +1,90 @@
+REPLIT PROMPT — ADMIN OVERVIEW METRICS (MONTHLY) — READ/AGGREGATE ONLY
+
+Goal
+Update the ADMIN-ONLY “Overview” page so it is LIVE and always reflects the current state of the database across the full client roster, without changing any other features. This is strictly a read/aggregation + display update using existing stored fields and existing logic.
+
+ABSOLUTE CONSTRAINTS (DO NOT BREAK THESE)
+- DO NOT change any client-facing dashboards, pages, routes, or UI.
+- DO NOT change any onboarding flow, Stripe flow, webhook logic, lead ingestion logic, or database schemas (unless 100% required for monthly ad spend storage; prefer NOT to change schema if possible).
+- DO NOT change how lead prices are set or calculated per lead (that backend workflow is perfect).
+- DO NOT expose these admin overview metrics via any client-facing API endpoints or responses.
+- ONLY modify the admin Overview page logic + any admin-only backend aggregation queries required to fetch these metrics.
+
+Key Context / Data Truth
+- All lead data already exists in the system.
+- When a new lead is added to the DB, the Overview must automatically reflect it (live calculations / fresh queries).
+- Lead records include timestamps and (after I set it) the final market price per lead.
+- Revenue is “TOTAL LEADS SOLD” (it must EXCLUDE credited leads).
+- Ad spend is entered manually per client.
+- Profit = Revenue - Ad Spend.
+- Existing logic/fields already exist; we want to REUSE them and simply “read/aggregate properly.” Do not rewrite business logic.
+
+Primary Output
+On the ADMIN Overview page, display metrics aggregated across ALL clients for a SELECTED MONTH (not custom date range). Default selection must be the CURRENT MONTH.
+
+Monthly Reporting Requirements
+1) Month selector (admin-only, Overview-only)
+- Add a month selector control (e.g., “Feb 2026”) on the Overview page.
+- Default to current month on load.
+- Switching months recomputes ALL Overview metrics for that month (across all clients).
+
+2) Per-month ad spend (critical)
+- Ad spend must be stored and reported PER CLIENT, PER MONTH.
+- If I update Miguel’s ad spend for September, it must NOT carry over into October.
+- I will update ad spend frequently during the month, so the Overview must always use the latest entered value for that client for the selected month.
+- Use the existing “manual ad spend input” workflow if it exists; only adjust the data model minimally if absolutely required to support per-month values.
+
+Metrics to Display (Aggregated across ALL clients for the selected month)
+A) Total Leads Delivered (monthly)
+- Count of leads created/received within the selected month.
+- Use lead timestamps.
+
+B) Total Revenue (monthly) — IMPORTANT RULE
+- Revenue = sum of FINAL lead prices for the leads in the selected month
+- MUST EXCLUDE credited leads (credited leads should not contribute to revenue).
+- Use existing fields/flags/logic that already determine if a lead is credited vs sold/paid.
+- If a lead price is not set yet (“calculating lead price”), it should NOT be counted in revenue until it has a finalized price.
+
+C) Avg Lead Cost (monthly)
+- Avg Lead Cost = Total Revenue / (number of sold/paid leads counted in revenue)
+- Do NOT divide by credited leads or unpriced leads.
+
+D) Total Ad Spend (monthly)
+- Sum of each client’s manually entered ad spend for the selected month.
+- If a client has no ad spend entered for that month, treat as 0 for that month.
+
+E) Total Profit (monthly)
+- Profit = Total Revenue - Total Ad Spend for the selected month.
+
+F) Active Clients (monthly) — use best judgment
+- Use a sensible definition (preferably “clients with at least 1 lead delivered in the selected month” OR “clients marked active in system”).
+- Choose the definition that best reflects business reality and is already supported by existing data without new features.
+- IMPORTANT: keep this admin-only, Overview-only.
+
+Implementation Notes (keep simple, stable, and live)
+- The Overview should query the DB for the selected month and compute aggregates on demand (or via an efficient admin-only aggregation function).
+- Ensure the numbers refresh correctly when:
+  1) New leads are inserted for any client
+  2) A lead price is later set/updated
+  3) A credited flag changes (if applicable)
+  4) Monthly ad spend is edited for any client
+
+Security / Access Control
+- Confirm this page is admin-only and cannot be accessed by clients.
+- Do not add new endpoints that leak revenue/profit/spend data to clients.
+- If any shared endpoint exists, do not add these metrics to it.
+
+UI / Display (DO NOT redesign the whole page)
+- Keep the existing Overview layout and styling.
+- Only update the values to reflect the selected month + live DB state.
+- Add a simple month selector near the Overview heading/date area.
+
+Acceptance Criteria (must pass)
+- Selecting the current month shows accurate totals across ALL clients for that month.
+- Switching to a different month updates totals correctly and immediately.
+- Revenue excludes credited leads and excludes unpriced leads.
+- Ad spend is per-client-per-month and does not carry across months.
+- Profit correctly equals Revenue - Ad Spend for the selected month.
+- No other features/pages/flows are changed.
+
+ONLY WORK ON THIS. DO NOT TOUCH ANYTHING ELSE.
