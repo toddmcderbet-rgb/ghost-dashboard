@@ -35,12 +35,14 @@ import {
 } from "@/components/ui/dialog";
 import { Search, ExternalLink, ArrowUpRight, DollarSign, Users, Activity, TrendingUp, Settings, Pencil, Trash2, X, Check, ClipboardList, Loader2, ChevronLeft, ChevronRight, Calendar } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Link } from "wouter";
+import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget } from "@/lib/api";
 import { toast } from "sonner";
-import { format } from "date-fns";
+import { format, eachDayOfInterval, startOfDay } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
 
 type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
@@ -392,6 +394,31 @@ export default function DashboardView() {
 
   const visibleCards = statConfigs.filter(stat => visibleStats[stat.key]);
 
+  const overviewChartData = useMemo(() => {
+    const [year, mon] = selectedMonth.split("-").map(Number);
+    const monthStart = new Date(year, mon - 1, 1);
+    const monthEnd = new Date(year, mon, 0);
+    const today = new Date();
+    const endDate = monthEnd > today ? today : monthEnd;
+    if (monthStart > today) return [];
+
+    const days = eachDayOfInterval({ start: monthStart, end: endDate });
+    return days.map(day => {
+      const dayStart = startOfDay(day);
+      const dayEnd = new Date(dayStart);
+      dayEnd.setDate(dayEnd.getDate() + 1);
+      const count = leads.filter(lead => {
+        if (lead.status === "Credited") return false;
+        const d = new Date(lead.date);
+        return d >= dayStart && d < dayEnd;
+      }).length;
+      return {
+        date: format(day, "MMM d"),
+        leads: count,
+      };
+    });
+  }, [leads, selectedMonth]);
+
   return (
     <DashboardLayout>
       <div className="flex flex-col gap-6">
@@ -461,6 +488,56 @@ export default function DashboardView() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
+
+        <Card className="bg-card border-border">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-lg font-semibold">Leads Delivered Over Time</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={overviewChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="adminLeadGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <XAxis
+                    dataKey="date"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#6b7280', fontSize: 10 }}
+                    interval={Math.max(0, Math.floor(overviewChartData.length / 10))}
+                  />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fill: '#6b7280', fontSize: 10 }}
+                    allowDecimals={false}
+                  />
+                  <RechartsTooltip
+                    contentStyle={{
+                      backgroundColor: '#1f2937',
+                      border: '1px solid #374151',
+                      borderRadius: '8px',
+                      fontSize: '12px'
+                    }}
+                    labelStyle={{ color: '#9ca3af' }}
+                    itemStyle={{ color: '#3b82f6' }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="leads"
+                    stroke="#3b82f6"
+                    strokeWidth={2}
+                    fill="url(#adminLeadGradient)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
 
         <div className={`grid gap-4 ${visibleCards.length <= 2 ? "md:grid-cols-2" : visibleCards.length <= 3 ? "md:grid-cols-3" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {visibleCards.map((stat) => (
