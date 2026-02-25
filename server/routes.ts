@@ -263,6 +263,20 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Lead does not belong to this client" });
       }
       
+      // When client marks a lead as credited, also update the lead's actual status
+      // This mirrors the admin "mark as Credited" behavior
+      if (isCredited && lead.status !== "Credited") {
+        await storage.updateLead(leadId, { status: "Credited" });
+
+        // Adjust budget: refund the lead price since it's now credited
+        const leadPriceCents = lead.finalLeadPrice
+          ? Math.round(parseFloat(lead.finalLeadPrice) * 100)
+          : 0;
+        if (leadPriceCents > 0) {
+          await storage.updateClientLeadBudget(clientId, leadPriceCents);
+        }
+      }
+
       const validatedData = insertLeadMetadataSchema.parse({
         leadId,
         clientId,

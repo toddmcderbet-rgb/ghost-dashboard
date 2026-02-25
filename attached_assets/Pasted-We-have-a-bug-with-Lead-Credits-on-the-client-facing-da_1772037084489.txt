@@ -1,0 +1,93 @@
+We have a bug with Lead Credits on the client-facing dashboard public link.
+
+What works (Admin side):
+
+When I (admin) open Manage Leads and change a lead’s Status → Credited, it works perfectly:
+
+The lead becomes Credited everywhere
+
+It does NOT consume a lead credit from the client
+
+The credited lead is excluded from Revenue in the Admin Overview metrics (Revenue = billable leads only)
+
+What’s broken (Client side):
+
+When the client opens their dashboard via the public link and clicks:
+
+Use Lead Credit → selects a lead → confirms
+
+The UI shows the modal/flow, but the selected lead is NOT actually being marked as Credited in the database.
+
+As a result:
+
+The lead remains billable
+
+Revenue/overview calculations don’t update correctly
+
+The lead credit action is effectively doing nothing (or only decrementing the credit count without updating the lead)
+
+✅ Required Fix
+
+When a client uses Use Lead Credit and selects a lead:
+
+That selected lead must be updated in the DB to:
+
+status = "Credited" (or the exact enum/field your system uses)
+
+and/or credited = true (whatever the existing admin path uses)
+
+The credited lead must then behave identically to when admin marks a lead Credited:
+
+It must be excluded from Revenue and Avg Lead Cost on the Admin Overview
+
+It must appear as Credited in the client’s lead history table
+
+It must not be counted as billable anywhere
+
+This must work for clients using the public dashboard link (no login).
+
+🔒 Constraints (IMPORTANT)
+
+Only fix the lead credit application from the client dashboard.
+
+Do NOT change any other features, UI layout, pricing logic, overview logic, authentication system, or database schema unless absolutely required for this fix.
+
+Reuse the existing “admin marks lead as Credited” logic (same endpoint/service/db update) so behavior is consistent.
+
+✅ What to check + how to validate
+
+After the fix:
+
+Open client public dashboard link
+
+Click Use Lead Credit
+
+Select a lead with a price
+
+Confirm
+
+Expected results:
+
+The lead immediately updates to Credited
+
+Admin Overview Revenue decreases accordingly (since billable revenue excludes credited leads)
+
+The lead no longer counts toward billable totals
+
+No authentication popup / “authentication required” issues
+
+Likely Root Cause (for you to inspect)
+
+The client-side flow might be:
+
+calling a frontend-only state update
+
+calling the wrong endpoint
+
+failing silently due to missing auth
+
+not passing leadId / clientId
+
+being blocked by RLS/permissions on the public route
+
+Fix it by ensuring the client action hits the same backend update path as the admin status change.

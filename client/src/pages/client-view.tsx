@@ -188,6 +188,7 @@ export default function ClientView() {
     mutationFn: upsertLeadMetadata,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leadMetadata", client?.id] });
+      queryClient.invalidateQueries({ queryKey: ["leads", client?.id] });
     },
   });
 
