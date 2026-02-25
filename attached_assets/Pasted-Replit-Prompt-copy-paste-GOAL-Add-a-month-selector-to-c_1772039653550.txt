@@ -1,0 +1,56 @@
+Replit Prompt (copy/paste)
+GOAL: Add a month selector to client dashboards (like the admin month selector) so clients can view leads by month, defaulting to the current month, without changing any backend business logic.
+
+Hard rules (DO NOT VIOLATE)
+* Do NOT change lead price calculation logic, lead credit logic, revenue logic, lead budget logic, or any database write behavior.
+* This is UI + filtering only.
+* Existing actions must still work: set lead status, mark credited, use lead credit, etc.
+* Do NOT change “Last 24H” behavior (it should remain last 24 hours, not month-filtered).
+* Do NOT change “Lead Budget” (it should remain all-time current value, not month-filtered).
+
+1) Add Month Selector (Client Dashboard)
+* Add the same month selector UI used in the admin overview (prev/next month).
+* Default selection = current month.
+* The selector should update:
+    * Lead History list (only leads delivered in the selected month)
+    * Any charts/graphs on the client dashboard that are based on lead history (if applicable)
+Month bucketing logic
+* Use deliveredAt timestamp (NOT createdAt, NOT pricedAt).
+* Month boundaries should be correct for the client’s intended timezone (use existing app timezone conventions—don’t introduce new timezone logic unless absolutely necessary).
+
+2) Month-filter the Top Summary Cards (only these)
+When a month is selected, update these cards to reflect ONLY that month’s leads:
+Filtered by month:
+* Total Leads
+    * Count only billable leads for that month.
+    * Billable = leads NOT marked Credited.
+* Lead Credits
+    * Keep existing credit count logic (credits are a balance), BUT the “1 credit per 10 leads” helper text can remain unchanged.
+    * If you currently compute “credits earned” from total leads, then compute that from month-filtered billable leads (do not change the underlying credits balance behavior).
+* Meeting Rate
+    * Must be computed only from month-filtered billable leads.
+    * Use the same definition of “meeting” you already use. Do not change that definition.
+NOT filtered by month:
+* Last 24H stays last 24 hours (unchanged)
+* Lead Budget stays the current overall lead budget (unchanged)
+
+3) Lead History List Filtering
+* The lead list should show only leads in the selected month (by deliveredAt).
+* Status changes still work normally.
+* When a lead is changed to Credited, it should disappear from the month’s billable totals (because billable excludes credited), but it may still show in the list depending on your current UI rules:
+    * If the list currently shows credited leads, keep that behavior.
+    * If you want the list to hide credited leads, keep it consistent with how it works today. Do not change list inclusion rules unless they already match billable.
+
+4) Validation / Known Wrong Example (use this to debug)
+In production, client Trimen has well over a dozen leads in February, but the client dashboard month view currently shows only 3.
+* Fix the query so all leads delivered in that month are included.
+* Ensure we are scoping to the correct client lead table / clientId and not accidentally filtering by “active” flags or missing sources.
+
+5) Implementation Notes (guardrails)
+* Reuse existing query utilities / data aggregation helpers if they already exist.
+* If there are multiple lead sources (webhook, internal LP, inbound phone), include them as long as they are stored in the client’s lead table.
+* Do NOT include internal/admin/test leads that aren’t part of the client’s real lead records.
+
+Definition Recap
+* Billable lead = any lead not marked Credited
+* Revenue/profit logic stays as-is (do not rewrite), but the displayed month totals should be derived from the same existing rules, just restricted to that month’s lead set.

@@ -30,7 +30,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ShieldAlert, Gift, Search, Check } from "lucide-react";
+import { ShieldAlert, Gift, Search, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { format, subDays, subMonths, startOfDay, eachDayOfInterval, eachWeekOfInterval, startOfWeek } from "date-fns";
 import { useState, useMemo } from "react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
@@ -58,6 +58,36 @@ const followUpOptions: { value: FollowUpStatus; label: string; color: string }[]
   { value: "follow_up_7", label: "Follow Up 7", color: "bg-indigo-800 hover:bg-indigo-900" },
 ];
 
+function getCurrentMonth(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function getPrevMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m - 2, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function getNextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(y, m, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatMonthLabel(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return format(new Date(y, m - 1, 1), "MMMM yyyy");
+}
+
+function getMonthBounds(month: string): { start: Date; end: Date } {
+  const [y, m] = month.split("-").map(Number);
+  return {
+    start: new Date(y, m - 1, 1),
+    end: new Date(y, m, 1),
+  };
+}
+
 export default function ClientView() {
   const [, params] = useRoute("/c/:token");
   const token = params?.token || "";
@@ -70,29 +100,26 @@ export default function ClientView() {
   const [noteText, setNoteText] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [chartRange, setChartRange] = useState<"7d" | "30d" | "6m">("7d");
+  const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth);
 
-  // Fetch client by token
   const { data: client, isLoading: clientLoading } = useQuery({
     queryKey: ["client", token],
     queryFn: () => getClientByToken(token),
     enabled: !!token,
   });
 
-  // Fetch client leads
   const { data: clientLeads = [], isLoading: leadsLoading } = useQuery({
     queryKey: ["leads", client?.id],
     queryFn: () => getLeadsByClientId(client!.id),
     enabled: !!client?.id,
   });
 
-  // Fetch lead metadata (follow-up statuses, notes, credited leads)
   const { data: leadMetadataList = [] } = useQuery({
     queryKey: ["leadMetadata", client?.id],
     queryFn: () => getLeadMetadataByClientId(client!.id),
     enabled: !!client?.id,
   });
 
-  // Create metadata lookup maps
   const metadataMap = leadMetadataList.reduce((acc, meta) => {
     acc[meta.leadId] = meta;
     return acc;
@@ -101,18 +128,32 @@ export default function ClientView() {
   const creditedLeads = new Set(leadMetadataList.filter(m => m.isCredited).map(m => m.leadId));
   const usedCredits = creditedLeads.size;
 
-  // Search filter
-  const filteredLeads = useMemo(() => {
-    if (!searchQuery.trim()) return clientLeads;
-    const query = searchQuery.toLowerCase();
-    return clientLeads.filter(lead => 
-      lead.name?.toLowerCase().includes(query) ||
-      lead.phone?.toLowerCase().includes(query) ||
-      lead.service?.toLowerCase().includes(query)
-    );
-  }, [clientLeads, searchQuery]);
+  const monthBounds = useMemo(() => getMonthBounds(selectedMonth), [selectedMonth]);
 
-  // Chart data computation
+  const monthLeads = useMemo(() => {
+    return clientLeads.filter(lead => {
+      const d = new Date(lead.date);
+      return d >= monthBounds.start && d < monthBounds.end;
+    });
+  }, [clientLeads, monthBounds]);
+
+  const monthBillableLeads = useMemo(() => {
+    return monthLeads.filter(lead => lead.status !== "Credited");
+  }, [monthLeads]);
+
+  const filteredLeads = useMemo(() => {
+    let leads = monthLeads;
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      leads = leads.filter(lead =>
+        lead.name?.toLowerCase().includes(query) ||
+        lead.phone?.toLowerCase().includes(query) ||
+        lead.service?.toLowerCase().includes(query)
+      );
+    }
+    return leads;
+  }, [monthLeads, searchQuery]);
+
   const chartData = useMemo(() => {
     const now = new Date();
     let startDate: Date;
@@ -159,31 +200,16 @@ export default function ClientView() {
     }
   }, [clientLeads, chartRange]);
 
-  // Filter leads by chart range for Meeting Rate calculation
-  const leadsInRange = useMemo(() => {
-    const now = new Date();
-    let startDate: Date;
-    
-    if (chartRange === "7d") {
-      startDate = subDays(now, 7);
-    } else if (chartRange === "30d") {
-      startDate = subDays(now, 30);
-    } else {
-      startDate = subMonths(now, 6);
-    }
-    
-    return clientLeads.filter(lead => new Date(lead.date) >= startDate);
-  }, [clientLeads, chartRange]);
-  
-  // Calculate Meeting Rate - leads with "meeting_set" status / total leads (in range)
-  const meetingSetCount = leadsInRange.filter(lead => 
+  const meetingSetCount = monthBillableLeads.filter(lead =>
     metadataMap[lead.id]?.followUpStatus === "meeting_set"
   ).length;
-  const meetingRate = leadsInRange.length > 0 
-    ? ((meetingSetCount / leadsInRange.length) * 100).toFixed(1)
+  const meetingRate = monthBillableLeads.length > 0
+    ? ((meetingSetCount / monthBillableLeads.length) * 100).toFixed(1)
     : null;
 
-  // Mutation for upserting lead metadata
+  const leadCredits = Math.floor(monthBillableLeads.length / 10);
+  const availableCredits = leadCredits - usedCredits;
+
   const updateMetadataMutation = useMutation({
     mutationFn: upsertLeadMetadata,
     onSuccess: () => {
@@ -213,9 +239,6 @@ export default function ClientView() {
       </div>
     );
   }
-
-  const leadCredits = Math.floor(clientLeads.length / 10);
-  const availableCredits = leadCredits - usedCredits;
 
   const handleUseCredit = () => {
     setCreditDialogOpen(false);
@@ -308,6 +331,30 @@ export default function ClientView() {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+        {/* Month Selector */}
+        <div className="flex items-center justify-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSelectedMonth(getPrevMonth(selectedMonth))}
+            data-testid="button-prev-month"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </Button>
+          <span className="text-lg font-semibold min-w-[180px] text-center" data-testid="text-selected-month">
+            {formatMonthLabel(selectedMonth)}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSelectedMonth(getNextMonth(selectedMonth))}
+            disabled={selectedMonth >= getCurrentMonth()}
+            data-testid="button-next-month"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </Button>
+        </div>
+
         {/* Metrics */}
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           <Card className="bg-card border-border">
@@ -315,7 +362,7 @@ export default function ClientView() {
               <CardTitle className="text-sm font-medium text-muted-foreground uppercase">Total Leads</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold" data-testid="text-total-leads">{clientLeads.length}</div>
+              <div className="text-3xl font-bold" data-testid="text-total-leads">{monthBillableLeads.length}</div>
             </CardContent>
           </Card>
           <Card className="bg-card border-border">
@@ -324,7 +371,7 @@ export default function ClientView() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-blue-400 flex items-center gap-2" data-testid="text-lead-credits">
-                {availableCredits}
+                {availableCredits > 0 ? availableCredits : 0}
                 {availableCredits > 0 && <Gift className="w-5 h-5" />}
               </div>
               <p className="text-xs text-muted-foreground mt-1">1 credit per 10 leads</p>
@@ -339,7 +386,7 @@ export default function ClientView() {
                 {meetingRate !== null ? `${meetingRate}%` : "—"}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
-                {meetingSetCount} of {leadsInRange.length} lead{leadsInRange.length !== 1 ? 's' : ''}
+                {meetingSetCount} of {monthBillableLeads.length} lead{monthBillableLeads.length !== 1 ? 's' : ''}
               </p>
             </CardContent>
           </Card>
@@ -601,7 +648,7 @@ export default function ClientView() {
                 {filteredLeads.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                      {searchQuery ? "No leads found matching your search." : "No leads found."}
+                      {searchQuery ? "No leads found matching your search." : "No leads found for this month."}
                     </TableCell>
                   </TableRow>
                 )}
