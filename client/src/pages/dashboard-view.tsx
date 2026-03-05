@@ -676,19 +676,21 @@ export default function DashboardView() {
                           ? format(new Date(client.lastCreativeLaunchDate + "T12:00:00"), "MMM d, yyyy")
                           : "—"}
                       </button>
-                      <label className="cursor-pointer text-muted-foreground hover:text-primary transition-colors" data-testid={`button-cadence-calendar-${client.id}`}>
-                        <Calendar className="w-3.5 h-3.5" />
+                      <span className="relative inline-flex items-center justify-center w-5 h-5">
+                        <Calendar className="w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
                         <input
                           type="date"
-                          className="sr-only"
+                          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                           value={client.lastCreativeLaunchDate || ""}
+                          onClick={(e) => e.stopPropagation()}
                           onChange={(e) => {
                             if (e.target.value) {
                               creativeCadenceMutation.mutate({ id: client.id, date: e.target.value });
                             }
                           }}
+                          data-testid={`button-cadence-calendar-${client.id}`}
                         />
-                      </label>
+                      </span>
                     </div>
                   </TableCell>
                   <TableCell className="text-right">

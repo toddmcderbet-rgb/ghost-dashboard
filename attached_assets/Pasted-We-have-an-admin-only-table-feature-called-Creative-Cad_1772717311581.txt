@@ -1,0 +1,105 @@
+We have an admin-only table feature called Creative Cadence in the Client Roster.
+
+✅ The “click row → confirmation modal → Yes” flow is working perfectly and updates the Creative Cadence date to today (date only, using the admin’s timezone).
+
+❌ The calendar icon next to Creative Cadence is supposed to open a date picker so the admin can manually set the date (past or future). Right now, clicking the calendar icon does nothing (no picker opens).
+
+Goal
+
+Fix the calendar icon so it reliably opens a date picker and allows selecting a date. After selection, it should save the selected date for that client and update the UI immediately.
+
+Hard Rules
+
+Do NOT change any other features or logic.
+
+Do NOT change the working “click to update date to today” confirmation modal flow.
+
+Only fix the calendar icon → date picker behavior.
+
+Requirements
+
+Calendar icon behavior
+
+Clicking the calendar icon should open a date picker every time (failsafe).
+
+It must work inside the Client Roster table without being blocked by row click handlers or overlays.
+
+Date format / timezone
+
+Store date only (no time).
+
+Use the admin’s timezone for “today” and for display.
+
+Manual override
+
+Admin can pick any date (past or future).
+
+After selection, save to DB for that client and update the table cell immediately.
+
+Failsafe UX expectations
+
+If the date picker library fails or isn’t supported, implement a fallback:
+
+either a native HTML date input popover,
+
+or a small modal with an <input type="date"> + Save/Cancel.
+
+Must be reliable even if the table row has click handlers.
+
+Debug / Diagnose Checklist (do these first)
+
+Check if the calendar icon click is being swallowed by:
+
+row onClick
+
+parent pointer-events: none
+
+event bubbling
+
+overlay z-index
+
+Ensure the icon uses:
+
+onClick={(e) => { e.stopPropagation(); ... } }
+
+and is a real <button> with accessible focus
+
+Verify date picker component is mounted/rendered:
+
+confirm state toggles
+
+confirm DOM appears
+
+confirm z-index is above table
+
+If using a popover/menu component, ensure:
+
+correct portal usage (render to body)
+
+z-index high enough
+
+not clipped by overflow: hidden on table container
+
+Implementation Guidance (preferred)
+
+Make the calendar icon a dedicated button.
+
+On click:
+
+stopPropagation()
+
+open a controlled date picker UI
+
+On date select:
+
+call the existing update endpoint (or create a minimal one) that updates creativeCadenceDate for that client
+
+update local state so the table updates instantly
+
+Acceptance Criteria
+
+Clicking the calendar icon always opens a date picker.
+
+Selecting a date always saves and updates the UI.
+
+The existing “click → modal → Yes updates to today” flow remains unchanged and works exactly as before.
