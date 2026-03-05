@@ -81,7 +81,8 @@ export async function registerRoutes(
       if (!client) {
         return res.status(404).json({ error: "Client not found" });
       }
-      res.json(client);
+      const { lastCreativeLaunchDate, creativeCadenceUpdatedAt, ...publicClient } = client;
+      res.json(publicClient);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch client" });
     }
@@ -179,6 +180,23 @@ export async function registerRoutes(
     } catch (error) {
       console.error("Failed to update showLeadBudget:", error);
       res.status(500).json({ error: "Failed to update setting" });
+    }
+  });
+
+  app.patch("/api/clients/:id/creative-cadence", async (req, res) => {
+    try {
+      const { date } = req.body;
+      if (date !== null && (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date))) {
+        return res.status(400).json({ error: "date must be YYYY-MM-DD string or null" });
+      }
+      await storage.updateClient(req.params.id, {
+        lastCreativeLaunchDate: date,
+        creativeCadenceUpdatedAt: new Date(),
+      });
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Failed to update creative cadence:", error);
+      res.status(500).json({ error: "Failed to update creative cadence" });
     }
   });
 

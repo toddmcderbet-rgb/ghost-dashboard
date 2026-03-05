@@ -90,6 +90,15 @@ export async function updateShowLeadBudget(id: string, showLeadBudget: boolean):
   if (!response.ok) throw new Error("Failed to update setting");
 }
 
+export async function updateCreativeCadence(id: string, date: string | null): Promise<void> {
+  const response = await fetch(`${API_BASE}/clients/${id}/creative-cadence`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date }),
+  });
+  if (!response.ok) throw new Error("Failed to update creative cadence");
+}
+
 // Admin overview metrics
 export interface OverviewMetrics {
   totalLeads: number;

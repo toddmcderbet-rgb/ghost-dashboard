@@ -16,6 +16,8 @@ export const clients = pgTable("clients", {
   balance: decimal("balance", { precision: 10, scale: 2 }).notNull().default("0"),
   leadBudgetCents: integer("lead_budget_cents").notNull().default(0),
   showLeadBudget: boolean("show_lead_budget").notNull().default(true),
+  lastCreativeLaunchDate: varchar("last_creative_launch_date", { length: 10 }),
+  creativeCadenceUpdatedAt: timestamp("creative_cadence_updated_at"),
 });
 
 export const clientsRelations = relations(clients, ({ many }) => ({

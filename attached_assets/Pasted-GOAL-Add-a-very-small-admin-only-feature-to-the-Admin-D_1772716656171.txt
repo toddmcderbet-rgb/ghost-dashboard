@@ -1,0 +1,78 @@
+GOAL
+Add a very small admin-only feature to the Admin Dashboard → Overview page → Client Roster table.
+
+This is a SIMPLE tracking field and must NOT affect any existing lead, billing, revenue, credits, budgets, month filtering, or other analytics. Do not modify any existing calculations or features outside the “Client Roster” table UI + the new stored field described below.
+
+WHERE
+Admin Dashboard (internal only) → Overview → Client Roster section.
+In the Client Roster table, REPLACE the existing “Balance” column with a new column called “Creative Cadence”.
+
+DATA MODEL (single value per client)
+Create a new field on the Client record:
+- lastCreativeLaunchDate (date only, no time)
+This is ONE value per client.
+
+Defaults:
+- Existing clients should show this as BLANK if no date is set.
+
+Timezone:
+- When setting “today’s date” via the confirmation action, it MUST use the admin’s timezone (the same timezone used elsewhere for the admin). Store a date-only value.
+
+ADMIN-ONLY / SECURITY REQUIREMENTS
+- This feature is ADMIN-ONLY and must NOT be visible anywhere on client dashboards.
+- Do NOT expose this value in any client-facing endpoints or public dashboard payloads.
+- This should only be readable/writable by admin-authenticated sessions.
+
+UI / UX REQUIREMENTS
+1) Table Column
+- Replace the “Balance” column with “Creative Cadence”.
+- Display format: date only (ex: “Mar 5, 2026”). If null, show blank.
+
+2) Quick Update Interaction (one-click + confirm)
+- In each row, make the Creative Cadence cell clickable (or include a clear small action button inside the cell).
+- On click, open a confirmation modal:
+  Title: “Update Creative Cadence”
+  Body: “Did you just launch new creatives for this client?”
+  Buttons:
+   - YES → sets lastCreativeLaunchDate to TODAY (admin timezone), saves, updates table immediately.
+   - NO → closes modal, does nothing.
+
+3) Manual Override (calendar icon)
+- Next to the displayed date (or in the cell actions area), add a small calendar icon.
+- Clicking the calendar icon opens a date picker.
+- Admin can select ANY date (past or future).
+- On selection, save lastCreativeLaunchDate to the chosen date and update table immediately.
+
+AUDIT TRAIL (your best judgment)
+Implement a lightweight audit trail (admin-only, not client-facing). Use your best judgment, but keep it simple:
+- Store updatedAt + updatedByAdminId (or equivalent) for lastCreativeLaunchDate changes.
+- This should not require building a new UI page; just persist the fields.
+
+SORTING (IMPORTANT)
+- Allow sorting Client Roster by “Creative Cadence”.
+- Default sorting behavior (recommended):
+   Sort ascending by lastCreativeLaunchDate (oldest first) so clients needing new creatives bubble to the top.
+- Null/blank dates should sort to the top as well (so “never set” clients appear first).
+- Ensure clicking the column header toggles ascending/descending like other sortable columns.
+
+NON-GOALS / DO NOT TOUCH
+- Do NOT change anything related to:
+  lead delivery,
+  lead pricing,
+  lead budget,
+  credited leads,
+  lead credits,
+  revenue/profit calculations,
+  month selector logic,
+  charts,
+  any client dashboard features,
+  any existing admin overview metrics.
+This is purely a new admin-only field + UI inside the Client Roster table.
+
+DONE CHECKLIST
+- Column replaced and labeled “Creative Cadence”
+- Blank by default for existing clients
+- Click → confirm modal → YES sets today (admin timezone), NO does nothing
+- Calendar icon opens date picker (past + future allowed) and saves selected date
+- Sorted by Creative Cadence (nulls first) + sortable header toggles
+- Admin-only; not exposed to clients; no other features changed

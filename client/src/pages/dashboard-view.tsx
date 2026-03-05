@@ -40,7 +40,7 @@ import { Link } from "wouter";
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget, updateCreativeCadence } from "@/lib/api";
 import { toast } from "sonner";
 import { format, eachDayOfInterval, startOfDay } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
@@ -97,6 +97,8 @@ export default function DashboardView() {
   const [pendingPrice, setPendingPrice] = useState("");
   const [addingBudgetClientId, setAddingBudgetClientId] = useState<string | null>(null);
   const [budgetAmount, setBudgetAmount] = useState("");
+  const [creativeCadenceConfirmId, setCreativeCadenceConfirmId] = useState<string | null>(null);
+  const [sortByCreativeCadence, setSortByCreativeCadence] = useState<"asc" | "desc" | null>("asc");
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -148,6 +150,15 @@ export default function DashboardView() {
       toast.success("Budget updated");
       setAddingBudgetClientId(null);
       setBudgetAmount("");
+    },
+  });
+
+  const creativeCadenceMutation = useMutation({
+    mutationFn: ({ id, date }: { id: string; date: string | null }) => updateCreativeCadence(id, date),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["clients"] });
+      toast.success("Creative cadence updated");
+      setCreativeCadenceConfirmId(null);
     },
   });
 
@@ -241,8 +252,16 @@ export default function DashboardView() {
     client.company.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  // Sort by status: active first, then paused, then inactive
   const sortedClients = [...filteredClients].sort((a, b) => {
+    if (sortByCreativeCadence) {
+      const aDate = a.lastCreativeLaunchDate || "";
+      const bDate = b.lastCreativeLaunchDate || "";
+      if (!aDate && !bDate) return 0;
+      if (!aDate) return sortByCreativeCadence === "asc" ? -1 : 1;
+      if (!bDate) return sortByCreativeCadence === "asc" ? 1 : -1;
+      const cmp = aDate.localeCompare(bDate);
+      return sortByCreativeCadence === "asc" ? cmp : -cmp;
+    }
     const statusOrder = { active: 0, paused: 1, inactive: 2 };
     return statusOrder[a.status as keyof typeof statusOrder] - statusOrder[b.status as keyof typeof statusOrder];
   });
@@ -574,7 +593,20 @@ export default function DashboardView() {
                 <TableHead className="text-right">Leads</TableHead>
                 <TableHead className="text-right">Spent</TableHead>
                 <TableHead className="text-right">Ad Spend</TableHead>
-                <TableHead className="text-right">Balance</TableHead>
+                <TableHead className="text-right">
+                  <button
+                    onClick={() => {
+                      if (sortByCreativeCadence === null) setSortByCreativeCadence("asc");
+                      else if (sortByCreativeCadence === "asc") setSortByCreativeCadence("desc");
+                      else setSortByCreativeCadence(null);
+                    }}
+                    className="inline-flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
+                    data-testid="button-sort-creative-cadence"
+                  >
+                    Creative Cadence
+                    {sortByCreativeCadence === "asc" ? " ↑" : sortByCreativeCadence === "desc" ? " ↓" : ""}
+                  </button>
+                </TableHead>
                 <TableHead className="text-right">Budget</TableHead>
                 <TableHead className="text-center">Show Budget</TableHead>
                 <TableHead className="text-right">Action</TableHead>
@@ -634,13 +666,30 @@ export default function DashboardView() {
                     </div>
                   </TableCell>
                   <TableCell className="text-right">
-                    <button 
-                      onClick={() => openResetDialog(client.id)}
-                      className="font-mono text-muted-foreground hover:text-primary transition-colors cursor-pointer"
-                      data-testid={`button-balance-${client.id}`}
-                    >
-                      ${parseFloat(client.balance).toLocaleString()}
-                    </button>
+                    <div className="flex items-center justify-end gap-1">
+                      <button
+                        onClick={() => setCreativeCadenceConfirmId(client.id)}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                        data-testid={`button-cadence-${client.id}`}
+                      >
+                        {client.lastCreativeLaunchDate
+                          ? format(new Date(client.lastCreativeLaunchDate + "T12:00:00"), "MMM d, yyyy")
+                          : "—"}
+                      </button>
+                      <label className="cursor-pointer text-muted-foreground hover:text-primary transition-colors" data-testid={`button-cadence-calendar-${client.id}`}>
+                        <Calendar className="w-3.5 h-3.5" />
+                        <input
+                          type="date"
+                          className="sr-only"
+                          value={client.lastCreativeLaunchDate || ""}
+                          onChange={(e) => {
+                            if (e.target.value) {
+                              creativeCadenceMutation.mutate({ id: client.id, date: e.target.value });
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                   </TableCell>
                   <TableCell className="text-right">
                     {addingBudgetClientId === client.id ? (
@@ -721,6 +770,33 @@ export default function DashboardView() {
             <AlertDialogCancel data-testid="button-cancel-reset">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleResetBalance} className="bg-destructive hover:bg-destructive/90" data-testid="button-confirm-reset">
               Reset Balance
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Creative Cadence Confirmation Modal */}
+      <AlertDialog open={!!creativeCadenceConfirmId} onOpenChange={(open) => !open && setCreativeCadenceConfirmId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Update Creative Cadence</AlertDialogTitle>
+            <AlertDialogDescription>
+              Did you just launch new creatives for this client?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cadence-no">No</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (creativeCadenceConfirmId) {
+                  const today = format(new Date(), "yyyy-MM-dd");
+                  creativeCadenceMutation.mutate({ id: creativeCadenceConfirmId, date: today });
+                }
+              }}
+              className="bg-primary hover:bg-primary/90"
+              data-testid="button-cadence-yes"
+            >
+              Yes
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
