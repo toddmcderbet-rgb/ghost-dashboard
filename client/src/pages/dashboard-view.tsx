@@ -42,7 +42,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget, updateCreativeCadence } from "@/lib/api";
 import { toast } from "sonner";
-import { format, eachDayOfInterval, startOfDay } from "date-fns";
+import { format, eachDayOfInterval, startOfDay, differenceInDays } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
 
 type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
@@ -669,7 +669,15 @@ export default function DashboardView() {
                     <div className="flex items-center justify-end gap-1">
                       <button
                         onClick={() => setCreativeCadenceConfirmId(client.id)}
-                        className="text-sm text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                        className={`text-sm transition-colors cursor-pointer ${
+                          (() => {
+                            if (!client.lastCreativeLaunchDate) return "text-muted-foreground hover:text-primary";
+                            const daysOld = Math.max(0, differenceInDays(new Date(), new Date(client.lastCreativeLaunchDate + "T12:00:00")));
+                            if (daysOld <= 7) return "text-green-400 hover:text-green-300";
+                            if (daysOld <= 14) return "text-yellow-400 hover:text-yellow-300";
+                            return "text-red-400 hover:text-red-300";
+                          })()
+                        }`}
                         data-testid={`button-cadence-${client.id}`}
                       >
                         {client.lastCreativeLaunchDate
