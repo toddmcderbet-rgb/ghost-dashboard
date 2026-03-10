@@ -557,7 +557,6 @@ export async function submitInternalLandingForm(slug: string, data: {
   qualified: boolean;
   name?: string;
   phone?: string;
-  timezone?: string;
 }): Promise<{ success: boolean; submissionId: string; qualified: boolean }> {
   const endpoint = slug 
     ? `${API_BASE}/internal-landing/public/${slug}/submit`

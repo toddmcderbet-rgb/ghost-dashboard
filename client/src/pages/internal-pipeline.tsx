@@ -141,7 +141,7 @@ function LeadCard({
       >
         <CardContent className="p-3">
           {/* Lead info - constrained height with overflow hidden */}
-          <div style={{ maxHeight: '100px', overflow: 'hidden' }}>
+          <div style={{ maxHeight: '80px', overflow: 'hidden' }}>
             <div className="flex items-start justify-between gap-2">
               <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden' }}>
                 <div className="flex items-center gap-2 mb-1">
@@ -172,14 +172,6 @@ function LeadCard({
                     </span>
                   </div>
                 )}
-                <div className="flex items-center gap-2 text-xs text-neutral-500">
-                  <Clock className="w-3 h-3" style={{ flexShrink: 0 }} />
-                  <span 
-                    style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}
-                  >
-                    {lead.timezone || "N/A"}
-                  </span>
-                </div>
               </div>
               <div className="flex flex-col items-end gap-1" style={{ flexShrink: 0 }}>
                 {lead.timerStatus === "running" && lead.nextFireAt && (
@@ -697,10 +689,6 @@ export default function InternalPipeline() {
         <DialogContent className="bg-neutral-900 border-neutral-800 max-w-lg">
           <DialogHeader>
             <DialogTitle>Message History - {selectedLead?.fullName}</DialogTitle>
-            <p className="text-xs text-neutral-500 mt-1">
-              <Clock className="w-3 h-3 inline mr-1" />
-              {selectedLead?.timezone || "N/A"}
-            </p>
           </DialogHeader>
           <ScrollArea className="max-h-[400px]">
             {messageLogs.length === 0 ? (
