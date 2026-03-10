@@ -264,11 +264,11 @@ export default function ClientOnboarding() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="radius">Radius Of Targeting (In Miles | 30 Minimum) *</Label>
+                      <Label htmlFor="radius">Radius Of Targeting (In Miles | 40 Minimum) *</Label>
                       <Input 
                         id="radius" 
                         type="number" 
-                        min="30"
+                        min="40"
                         placeholder="Ex. 50" 
                         value={formData.radius}
                         onChange={(e) => updateField("radius", e.target.value)}

@@ -1,0 +1,143 @@
+REPLIT PROMPT — Fix Client Onboarding Redirect + Signature Audit Visibility
+
+ONLY fix these onboarding issues. Do NOT change any other features, layouts, pricing logic, proposal logic, or unrelated flows.
+
+Context
+
+The Client Onboarding Form flow is mostly working, but two issues need to be fixed:
+
+ISSUE 1 — Post-Onboarding Redirect is not happening correctly
+
+After the client completes the onboarding flow, they should be redirected to the Post-Onboarding Redirect URL that already exists in the admin settings under Client Onboarding Form → Post-Onboarding Redirect URL.
+
+Correct desired behavior:
+
+Client completes Step 1: Business Details
+
+Client completes Step 2: Sign & Activate
+
+Signature is successfully submitted and stored
+
+Show a brief 1-second success state with copy like:
+
+Contract successfully submitted
+
+Redirecting you to complete payment...
+
+Then immediately redirect them to the existing Post-Onboarding Redirect URL
+
+Payment completion happens on Stripe after that redirect, not before
+
+Important:
+
+The redirect URL source of truth already exists in the onboarding admin settings.
+
+Do not create a new redirect field or new source of truth.
+
+Just honor the existing saved value.
+
+ISSUE 2 — Onboarding signatures need to be visible in backend client applications
+
+In the backend under Client Applications, I want each application row to have a signature icon (one per row).
+Clicking that icon should open a signature detail view matching the existing Proposal Signature flow.
+
+Use the existing Proposal Signatures flow as the direct reference for:
+
+modal / drawer design
+
+displayed fields
+
+“View Signature” behavior
+
+signature detail view layout
+
+The client application signature detail should show:
+
+Signer name
+
+Date signed
+
+IP address
+
+Signed at / timestamp
+
+Signature image
+
+Any other existing audit data already captured (user agent, referer, etc.) if available
+
+It should feel functionally the same as the Proposal Signatures detail UI
+
+Important:
+
+The onboarding signatures already appear to exist in the database, but they are currently not exposed in the backend UI.
+
+If any onboarding signature fields are not being persisted correctly, fix that minimally — but do not redesign the flow.
+
+ISSUE 3 — Signature must be required before Step 2 can submit
+
+The onboarding form must not allow Step 2 to be submitted without a signature.
+
+Required behavior:
+
+Signature is required
+
+If no signature is present, block submission
+
+Show the same kind of required validation behavior used in the proposal flow (or equivalent)
+
+Do not allow the onboarding contract to proceed without a valid signature
+
+Scope Protection (VERY IMPORTANT)
+
+ONLY address:
+
+Post-onboarding redirect after successful signature submission
+
+Signature icon + signature detail visibility in backend client applications
+
+Signature required validation on onboarding Step 2
+
+Do NOT change:
+
+Proposal flow
+
+Stripe flow
+
+Pricing logic
+
+Onboarding layout
+
+Client dashboard
+
+Application approval logic
+
+Status logic
+
+Any unrelated UI or backend code
+
+Implementation Guidance
+
+Reuse the existing Proposal Signatures data model / UI pattern / modal behavior wherever possible
+
+Reuse the existing onboarding redirect URL field already saved in admin settings
+
+Keep all changes incremental and backwards-compatible
+
+Do not refactor unrelated systems
+
+Acceptance Criteria
+Redirect
+
+After Step 2 signature submission succeeds, show 1-second success message, then redirect to the saved Post-Onboarding Redirect URL
+
+Signature required
+
+Step 2 cannot be submitted without a signature
+
+Backend signature visibility
+
+Each client application row has a signature icon
+
+Clicking it opens a detail view matching proposal signature behavior
+
+Displays signer, signed date, IP, timestamp, signature image, and audit details if available
