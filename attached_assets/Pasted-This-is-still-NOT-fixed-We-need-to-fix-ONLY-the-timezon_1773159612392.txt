@@ -1,0 +1,142 @@
+This is still NOT fixed.
+
+We need to fix ONLY the timezone display for the Internal Leads section.
+
+Important scope restriction
+
+This task is ONLY for INTERNAL LEADS.
+
+Do NOT touch:
+
+client leads
+
+client dashboards
+
+lead budgets
+
+lead credits
+
+pricing
+
+proposal system
+
+onboarding system
+
+any other lead database
+
+any unrelated backend logic
+
+This is strictly about the Internal Leads UI and the timezone field for those leads.
+
+Current problem
+
+The internal lead capture flow is working:
+
+/takeoff loads
+
+leads submit
+
+leads appear in Internal Leads
+
+phone numbers are contacted
+
+However, the timezone is still not displaying anywhere in:
+
+Pipeline card view
+
+List view
+
+We need to make sure the timezone is actually shown on the front-end UI.
+
+Required behavior
+1) Pipeline Card View
+
+On the Internal Leads pipeline card, display the submitted lead’s timezone.
+
+Placement options:
+
+Preferred: directly underneath the Service line (where “Test” is showing now)
+
+Acceptable alternative: next to the phone number in a slightly different muted color
+
+Format:
+
+Show the raw timezone string only
+
+Example:
+
+America/New_York
+
+America/Chicago
+
+America/Los_Angeles
+
+If timezone is missing for older leads:
+
+Show N/A
+
+2) List View
+
+In the Internal Leads List View, add a dedicated column for timezone.
+
+Placement:
+
+Next to the phone column
+
+Column label:
+
+Timezone
+
+Display:
+
+Show the raw timezone string only
+
+If old lead has no timezone saved, show N/A
+
+Data rule
+
+New leads going forward should use the stored timezone if it exists
+
+Older leads that do not have timezone data should simply display N/A
+
+Do NOT try to backfill old leads
+
+Do NOT use IP lookups
+
+Do NOT invent timezone values for older leads
+
+What to verify
+
+Please check and confirm:
+
+The timezone field exists on the INTERNAL lead record
+
+The timezone field is being read by the pipeline card UI
+
+The timezone field is being read by the list view UI
+
+If the field is null, render N/A
+
+Scope constraints
+
+ONLY update timezone display for Internal Leads
+
+Do not change submission behavior unless absolutely required
+
+Do not change automation logic
+
+Do not change pipeline logic
+
+Do not change anything unrelated
+
+Acceptance criteria
+
+This is fixed when:
+
+A newly submitted internal lead shows timezone in the pipeline card
+
+A newly submitted internal lead shows timezone in the list view
+
+Older internal leads with no timezone display N/A
+
+Nothing else in the app changes
