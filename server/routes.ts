@@ -1002,7 +1002,9 @@ export async function registerRoutes(
     try {
       console.log("[client-submissions] Received payload keys:", Object.keys(req.body));
       const validatedData = insertClientSubmissionSchema.parse(req.body);
-      const submission = await storage.createClientSubmission(validatedData);
+      const ipAddress = (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+      const userAgent = req.headers["user-agent"] || null;
+      const submission = await storage.createClientSubmission({ ...validatedData, ipAddress, userAgent });
       console.log("[client-submissions] Created submission:", submission.id);
       res.status(201).json(submission);
     } catch (error: any) {

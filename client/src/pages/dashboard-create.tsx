@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { 
   Table, 
   TableBody, 
@@ -16,7 +16,7 @@ import {
   TableHeader, 
   TableRow 
 } from "@/components/ui/table";
-import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight, Search, Calendar, Phone, Mail, Briefcase, MessageSquare } from "lucide-react";
+import { Plus, Copy, Settings, Clock, CheckCircle2, XCircle, User, Globe, Trash2, Files, Eye, Link2, Power, PowerOff, Loader2, ChevronDown, ChevronRight, Search, Calendar, Phone, Mail, Briefcase, MessageSquare, Pen, Monitor } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClientSubmissions, getAllForms, updateClientSubmissionStatus, createForm, approveClientSubmission, deleteForm, duplicateForm, getAllClients, getAllExternalIntegrations, createExternalIntegration, updateExternalIntegration, deleteExternalIntegration, getExternalIntegrationById, saveFieldMapping, getAppSetting, setAppSetting, getAllDemoRequests, searchDemoRequests, deleteDemoRequest, getAllInternalLandingPages, createInternalLandingPage, updateInternalLandingPage, deleteInternalLandingPage } from "@/lib/api";
-import type { ExternalIntegration } from "@shared/schema";
+import type { ExternalIntegration, ClientSubmission } from "@shared/schema";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { format } from "date-fns";
@@ -54,6 +54,7 @@ export default function DashboardCreate() {
   const [redirectUrl, setRedirectUrl] = useState("");
   const [redirectUrlError, setRedirectUrlError] = useState("");
   const [redirectUrlSaved, setRedirectUrlSaved] = useState(false);
+  const [viewingSubmissionSignature, setViewingSubmissionSignature] = useState<ClientSubmission | null>(null);
 
   const { data: submissions = [] } = useQuery({
     queryKey: ["clientSubmissions"],
@@ -549,6 +550,15 @@ export default function DashboardCreate() {
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setViewingSubmissionSignature(submission)}
+                                data-testid={`button-view-signature-${submission.id}`}
+                                title="View Signature"
+                              >
+                                <Pen className="w-3.5 h-3.5" />
+                              </Button>
                               {submission.status === "pending" && (
                                 <>
                                   <Button 
@@ -581,6 +591,90 @@ export default function DashboardCreate() {
                 )}
               </CardContent>
             </Card>
+
+            {/* Onboarding Signature Audit Dialog */}
+            <Dialog open={!!viewingSubmissionSignature} onOpenChange={(open) => !open && setViewingSubmissionSignature(null)}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>Signature Audit Details</DialogTitle>
+                  <DialogDescription>Complete signature record and audit trail for this onboarding submission.</DialogDescription>
+                </DialogHeader>
+                {viewingSubmissionSignature && (
+                  <div className="space-y-6 py-4">
+                    {viewingSubmissionSignature.signatureImage && (
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <Pen className="w-4 h-4" />
+                          Signature Image
+                        </Label>
+                        <div className="border rounded-lg p-4 bg-white">
+                          <img
+                            src={viewingSubmissionSignature.signatureImage}
+                            alt="Signature"
+                            className="max-h-32 mx-auto"
+                            data-testid="img-submission-signature"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <User className="w-4 h-4" />
+                          Signer Name
+                        </Label>
+                        <div className="bg-muted p-3 rounded-lg font-medium" data-testid="text-signer-name">
+                          {viewingSubmissionSignature.signatureText}
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <Calendar className="w-4 h-4" />
+                          Date Signed
+                        </Label>
+                        <div className="bg-muted p-3 rounded-lg" data-testid="text-signer-date">
+                          {viewingSubmissionSignature.signatureDate || "Not provided"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <Clock className="w-4 h-4" />
+                          Signed At (Server Time)
+                        </Label>
+                        <div className="bg-muted p-3 rounded-lg text-sm" data-testid="text-signed-at">
+                          {format(new Date(viewingSubmissionSignature.createdAt), "MMMM d, yyyy 'at' h:mm:ss a")}
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <Globe className="w-4 h-4" />
+                          IP Address
+                        </Label>
+                        <div className="bg-muted p-3 rounded-lg font-mono text-sm" data-testid="text-ip-address">
+                          {viewingSubmissionSignature.ipAddress || "Not captured"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {viewingSubmissionSignature.userAgent && (
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2 text-sm font-medium">
+                          <Monitor className="w-4 h-4" />
+                          User Agent
+                        </Label>
+                        <div className="bg-muted p-3 rounded-lg text-xs font-mono break-all" data-testid="text-user-agent">
+                          {viewingSubmissionSignature.userAgent}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </DialogContent>
+            </Dialog>
 
             {/* Book-a-Demo Requests Table */}
             <DemoRequestsTable />

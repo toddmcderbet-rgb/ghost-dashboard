@@ -191,6 +191,8 @@ export const clientSubmissions = pgTable("client_submissions", {
   signatureDate: text("signature_date"),
   signatureImage: text("signature_image"),
   smsConsent: boolean("sms_consent").notNull().default(false),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
   status: varchar("status", { length: 20 }).notNull().default("pending"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

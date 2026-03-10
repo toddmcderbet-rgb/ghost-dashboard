@@ -44,16 +44,8 @@ export default function ClientOnboarding() {
   const submitMutation = useMutation({
     mutationFn: createClientSubmission,
     onSuccess: () => {
-      console.log("[Onboarding] Submission successful, redirectUrl:", redirectUrl);
+      console.log("[Onboarding] Submission successful");
       setIsSubmitted(true);
-      if (redirectUrl && typeof redirectUrl === "string" && redirectUrl.trim()) {
-        console.log("[Onboarding] Redirecting to:", redirectUrl);
-        setTimeout(() => {
-          window.location.href = redirectUrl;
-        }, 3000);
-      } else {
-        console.log("[Onboarding] No redirect URL configured");
-      }
     },
     onError: (error: any) => {
       console.error("[Onboarding] Submission failed:", error);
@@ -130,25 +122,36 @@ export default function ClientOnboarding() {
     setSignatureErrors(prev => ({ ...prev, signature: undefined }));
   };
 
+  useEffect(() => {
+    if (isSubmitted && redirectUrl && typeof redirectUrl === "string" && redirectUrl.trim()) {
+      const timer = setTimeout(() => {
+        window.location.href = redirectUrl;
+      }, 1000);
+      return () => clearTimeout(timer);
+    }
+  }, [isSubmitted, redirectUrl]);
+
   const isStep1Valid = formData.name && formData.phone && formData.email && formData.centralAddress && formData.radius;
   const isStep2Valid = formData.signatureText.trim().length > 0 && formData.signatureDate && formData.signatureImage;
 
   if (isSubmitted) {
+    const hasRedirect = redirectUrl && typeof redirectUrl === "string" && redirectUrl.trim();
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-4 animate-in fade-in zoom-in duration-500">
           <div className="w-16 h-16 bg-green-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
             <CheckCircle2 className="w-8 h-8 text-green-500" />
           </div>
-          <h1 className="text-3xl font-bold">Application Received!</h1>
-          <p className="text-muted-foreground">
-            Thank you for signing up with Ghost Leads. We'll review your application and get in touch within 24-48 hours.
-          </p>
-          <div className="pt-4 p-4 bg-yellow-500/10 rounded-lg border border-yellow-500/20">
-            <p className="text-sm text-yellow-300">
-              <strong>Reminder:</strong> You'll be redirected to complete payment for your first lead order shortly.
+          <h1 className="text-3xl font-bold">Contract Successfully Submitted</h1>
+          {hasRedirect ? (
+            <p className="text-muted-foreground">
+              Redirecting you to complete payment...
             </p>
-          </div>
+          ) : (
+            <p className="text-muted-foreground">
+              Thank you for signing up with Ghost Leads. We'll review your application and get in touch within 24-48 hours.
+            </p>
+          )}
         </div>
       </div>
     );
