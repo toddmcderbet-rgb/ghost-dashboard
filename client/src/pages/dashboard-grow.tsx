@@ -185,6 +185,12 @@ function LeadCard({
                     </span>
                   </div>
                 )}
+                <div className="flex items-center gap-2 text-xs text-neutral-500">
+                  <Globe className="w-3 h-3" style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
+                    {lead.timezone || "N/A"}
+                  </span>
+                </div>
               </div>
               <div className="flex flex-col items-end gap-1" style={{ flexShrink: 0 }}>
                 {lead.timerStatus === "running" && lead.nextFireAt && (
@@ -898,6 +904,7 @@ export default function DashboardGrow() {
                       <TableHead>Page</TableHead>
                       <TableHead>Name</TableHead>
                       <TableHead>Phone</TableHead>
+                      <TableHead>Timezone</TableHead>
                       <TableHead>Revenue Range</TableHead>
                       <TableHead>Niche</TableHead>
                       <TableHead>Status</TableHead>
@@ -934,6 +941,7 @@ export default function DashboardGrow() {
                             <span className="text-muted-foreground text-xs italic">--</span>
                           )}
                         </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">{sub.timezone || "N/A"}</TableCell>
                         <TableCell className="text-sm">{sub.revenueRange || "--"}</TableCell>
                         <TableCell>
                           <span className="text-sm line-clamp-1">{sub.nicheText || "--"}</span>
