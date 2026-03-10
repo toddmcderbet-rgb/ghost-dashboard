@@ -2335,6 +2335,7 @@ export async function registerRoutes(
               phone: normalizedPhone,
               revenueRange: revenueRange || null,
               serviceType: nicheText || null,
+              timezone: req.body.timezone || null,
               sourcePage: `/takeoff/${req.params.slug || page.slug || "default"}`,
               submissionId: submission.id,
               stage: "OPT_IN",

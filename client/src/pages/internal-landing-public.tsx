@@ -222,6 +222,7 @@ export default function InternalLandingPublic() {
       qualified: true,
       name,
       phone,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     }),
     onSuccess: () => {
       setStep("success");
