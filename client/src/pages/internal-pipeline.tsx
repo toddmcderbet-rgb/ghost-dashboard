@@ -99,19 +99,6 @@ const STAGE_CONFIG: Record<string, { label: string; color: string; description: 
   CLOSED: { label: "Closed", color: "bg-neutral-600", description: "Deal closed", isSequence: false },
 };
 
-function formatTimezone(tz: string | null): string | null {
-  if (!tz) return null;
-  try {
-    const fmt = new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "shortOffset" });
-    const parts = fmt.formatToParts(new Date());
-    const offsetPart = parts.find(p => p.type === "timeZoneName")?.value || "";
-    const utcOffset = offsetPart.replace("GMT", "UTC");
-    return `${utcOffset} • ${tz}`;
-  } catch {
-    return tz;
-  }
-}
-
 const SEQUENCE_STAGES = ["OPT_IN", "FOLLOW_UP_1", "FOLLOW_UP_2", "FOLLOW_UP_3", "FOLLOW_UP_4", "FOLLOW_UP_5", "FINAL_FOLLOW_UP", "COLD_LEAD"];
 const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"];
 
@@ -191,7 +178,7 @@ function LeadCard({
                     <span 
                       style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}
                     >
-                      {formatTimezone(lead.timezone)}
+                      {lead.timezone}
                     </span>
                   </div>
                 )}
@@ -715,7 +702,7 @@ export default function InternalPipeline() {
             {selectedLead?.timezone && (
               <p className="text-xs text-neutral-500 mt-1">
                 <Clock className="w-3 h-3 inline mr-1" />
-                {formatTimezone(selectedLead.timezone)}
+                {selectedLead.timezone}
               </p>
             )}
           </DialogHeader>
