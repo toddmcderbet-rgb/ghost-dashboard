@@ -1,0 +1,133 @@
+Current status
+
+The core lead capture flow is still working correctly:
+
+The /takeoff landing page is loading
+
+I am able to submit myself as a lead
+
+The lead is being created
+
+The phone number is being contacted properly
+
+So the main internal lead flow is not broken.
+
+What is NOT working
+
+In the Internal Leads section, both:
+
+Card view
+
+List view
+
+are not showing the timezone at all, in either preview or published.
+
+The timezone feature was supposed to:
+
+capture the lead’s timezone on submission
+
+store it on the internal lead record
+
+display it in the Internal Leads UI
+
+Right now, the timezone is not appearing anywhere.
+
+Goal
+
+Diagnose why timezone is not being shown and fix only this feature.
+
+We need to verify:
+
+Is the timezone actually being captured on /takeoff submission?
+
+Is it being saved to the internal lead record in the database?
+
+If yes, why is it not being rendered in:
+
+Internal Leads card view
+
+Internal Leads list view
+
+If no, fix the capture/storage path so it works correctly
+
+Scope constraints (VERY IMPORTANT)
+
+Do NOT change anything else
+
+Do NOT change lead routing
+
+Do NOT change automations
+
+Do NOT change pipeline logic
+
+Do NOT change scoring
+
+Do NOT change form structure
+
+Do NOT change /takeoff layout
+
+Do NOT touch anything unrelated
+
+Only fix:
+
+timezone capture
+
+timezone storage
+
+timezone rendering in Internal Leads UI
+
+Display requirement
+
+Timezone should appear:
+
+in card view
+
+in list view
+
+Format should simply display their timezone only.
+
+Examples:
+
+America/New_York
+
+America/Chicago
+
+America/Los_Angeles
+
+Do NOT display UTC offset.
+Do NOT prepend or append extra timezone formatting.
+Just show the raw timezone string cleanly and subtly.
+
+What to investigate
+
+Please trace the full flow:
+
+Frontend submission
+
+Confirm /takeoff is actually sending timezone with the lead submission
+
+Backend lead creation
+
+Confirm the server accepts and stores timezone on the internal lead record
+
+DB field
+
+Confirm the timezone field is present and populated for new leads
+
+UI rendering
+
+Confirm card view and list view are reading the timezone field and rendering it correctly
+
+Acceptance criteria
+
+This is fixed when:
+
+A new internal lead submitted through /takeoff stores a timezone
+
+That timezone is visible in Internal Leads card view
+
+That timezone is visible in Internal Leads list view
+
+It displays only the timezone string
+
+Everything else continues working exactly as before

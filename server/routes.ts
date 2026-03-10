@@ -281,17 +281,21 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Lead does not belong to this client" });
       }
       
-      // When client marks a lead as credited, also update the lead's actual status
-      // This mirrors the admin "mark as Credited" behavior
+      const leadPriceCents = lead.finalLeadPrice
+        ? Math.round(parseFloat(lead.finalLeadPrice) * 100)
+        : lead.price
+          ? Math.round(parseFloat(lead.price) * 100)
+          : 0;
+
       if (isCredited && lead.status !== "Credited") {
         await storage.updateLead(leadId, { status: "Credited" });
-
-        // Adjust budget: refund the lead price since it's now credited
-        const leadPriceCents = lead.finalLeadPrice
-          ? Math.round(parseFloat(lead.finalLeadPrice) * 100)
-          : 0;
         if (leadPriceCents > 0) {
           await storage.updateClientLeadBudget(clientId, leadPriceCents);
+        }
+      } else if (isCredited === false && lead.status === "Credited") {
+        await storage.updateLead(leadId, { status: "Delivered" });
+        if (leadPriceCents > 0) {
+          await storage.updateClientLeadBudget(clientId, -leadPriceCents);
         }
       }
 
@@ -885,7 +889,11 @@ export async function registerRoutes(
         const wasCredited = currentLead.status === "Credited";
         const isNowCredited = status !== undefined ? status === "Credited" : wasCredited;
 
-        const oldPriceCents = currentLead.finalLeadPrice ? Math.round(parseFloat(currentLead.finalLeadPrice) * 100) : 0;
+        const oldPriceCents = currentLead.finalLeadPrice
+          ? Math.round(parseFloat(currentLead.finalLeadPrice) * 100)
+          : currentLead.price
+            ? Math.round(parseFloat(currentLead.price) * 100)
+            : 0;
         const newPriceCents = finalLeadPrice !== undefined ? Math.round(parseFloat(finalLeadPrice) * 100) : oldPriceCents;
 
         const oldBillable = wasCredited ? 0 : oldPriceCents;
@@ -2231,6 +2239,7 @@ export async function registerRoutes(
               phone: normalizedPhone,
               revenueRange: revenueRange || null,
               serviceType: nicheText || null,
+              timezone: req.body.timezone || null,
               sourcePage: `/takeoff/default`,
               submissionId: submission.id,
               stage: "OPT_IN",
