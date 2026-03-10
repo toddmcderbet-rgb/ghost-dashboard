@@ -450,6 +450,7 @@ export const internalLandingSubmissions = pgTable("internal_landing_submissions"
   userAgent: text("user_agent"),
   referrer: text("referrer"),
   acceptLanguage: text("accept_language"),
+  timezone: text("timezone"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

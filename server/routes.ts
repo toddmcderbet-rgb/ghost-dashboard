@@ -2159,7 +2159,7 @@ export async function registerRoutes(
       if (!page) {
         return res.status(404).json({ error: "Landing page not found" });
       }
-      const { revenueRange, nicheText, qualified, name, phone } = req.body;
+      const { revenueRange, nicheText, qualified, name, phone, timezone } = req.body;
       if (!revenueRange || !nicheText || qualified === undefined) {
         return res.status(400).json({ error: "Missing required fields" });
       }
@@ -2177,6 +2177,7 @@ export async function registerRoutes(
         userAgent: req.headers["user-agent"] || null,
         referrer: req.headers["referer"] || null,
         acceptLanguage: req.headers["accept-language"] || null,
+        timezone: timezone || null,
       });
 
       // Fire tracking beacon if configured
@@ -2231,6 +2232,7 @@ export async function registerRoutes(
               phone: normalizedPhone,
               revenueRange: revenueRange || null,
               serviceType: nicheText || null,
+              timezone: timezone || null,
               sourcePage: `/takeoff/default`,
               submissionId: submission.id,
               stage: "OPT_IN",
@@ -2263,7 +2265,7 @@ export async function registerRoutes(
       if (!page) {
         return res.status(404).json({ error: "Landing page not found" });
       }
-      const { revenueRange, nicheText, qualified, name, phone } = req.body;
+      const { revenueRange, nicheText, qualified, name, phone, timezone } = req.body;
       if (!revenueRange || !nicheText || qualified === undefined) {
         return res.status(400).json({ error: "Missing required fields" });
       }
@@ -2281,6 +2283,7 @@ export async function registerRoutes(
         userAgent: req.headers["user-agent"] || null,
         referrer: req.headers["referer"] || null,
         acceptLanguage: req.headers["accept-language"] || null,
+        timezone: timezone || null,
       });
 
       // Fire tracking beacon if configured
@@ -2335,6 +2338,7 @@ export async function registerRoutes(
               phone: normalizedPhone,
               revenueRange: revenueRange || null,
               serviceType: nicheText || null,
+              timezone: timezone || null,
               sourcePage: `/takeoff/${req.params.slug || page.slug || "default"}`,
               submissionId: submission.id,
               stage: "OPT_IN",

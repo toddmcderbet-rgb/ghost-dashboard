@@ -1,0 +1,91 @@
+GOAL
+Make timezone visibly appear in the INTERNAL LEADS UI for:
+1. Pipeline card view
+2. List view
+
+If old leads do not have timezone data, simply show:
+N/A
+
+IMPORTANT SCOPE
+This task is ONLY for INTERNAL LEADS.
+Do NOT touch:
+- client leads
+- client dashboards
+- lead budgets
+- lead credits
+- pricing
+- onboarding
+- proposals
+- automations
+- any unrelated tables or systems
+
+This is only about INTERNAL LEADS and /takeoff submissions.
+
+DIFFERENT IMPLEMENTATION DIRECTION
+Do NOT spend time trying to be clever or perfectly normalized.
+
+Take the MOST DIRECT PATH:
+- Capture timezone on /takeoff submit using browser timezone
+- Save timezone into the exact data source used by the INTERNAL LEADS pipeline card view
+- Save timezone into the exact data source used by the INTERNAL LEADS list view
+- Then render it directly in both views
+
+If those two views currently read from different datasets/tables, that is fine:
+persist timezone into both places for new submissions so the UI can display it reliably.
+
+TIMEZONE FORMAT
+Display ONLY the raw timezone string, for example:
+- America/New_York
+- America/Chicago
+- America/Los_Angeles
+
+Do NOT display UTC offsets.
+Do NOT do IP lookups.
+Do NOT backfill old leads.
+Old leads without timezone should display:
+N/A
+
+CAPTURE METHOD
+On /takeoff form submission, capture timezone using:
+Intl.DateTimeFormat().resolvedOptions().timeZone
+
+This must not slow page load.
+No extra API calls.
+No heavy external services.
+
+DISPLAY REQUIREMENTS
+
+1) Pipeline Card View
+Show timezone on the internal leads pipeline card.
+Place it:
+- preferably underneath the service line
+- or next to the phone number in muted styling if needed
+
+If timezone missing:
+- show N/A
+
+2) List View
+Add/display timezone in the Internal Leads list view.
+Place it:
+- as its own Timezone column next to Phone
+
+If timezone missing:
+- show N/A
+
+DO NOT INVESTIGATE BROADLY
+Do NOT start exploring other systems.
+Do NOT refactor.
+Do NOT work on unrelated bugfixes.
+
+JUST DO THIS:
+1. Capture timezone on submit
+2. Persist it into the records used by card view + list view
+3. Render it in both places
+4. Show N/A for old leads
+
+ACCEPTANCE CRITERIA
+This is complete only when:
+- A newly submitted internal lead shows timezone in the pipeline card
+- The same newly submitted internal lead shows timezone in the list view
+- Older leads show N/A
+- No unrelated feature is changed
