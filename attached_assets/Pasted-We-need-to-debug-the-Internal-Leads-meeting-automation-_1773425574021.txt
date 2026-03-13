@@ -1,0 +1,140 @@
+We need to debug the Internal Leads meeting automation. This is a bugfix only.
+
+Current behavior
+
+We recently fixed the bug where the meeting card was instantly progressing through every reminder stage. That part appears improved — the card now stays in the correct stage.
+
+However, the main issue is still NOT fixed:
+
+When a meeting is set, the initial confirmation SMS is still not sending
+
+The card moves into Confirmation Sent, but the message is not actually delivered
+
+This does not appear to be a Zapier-side issue
+
+The lead card is also showing Paused, which may be blocking the send logic
+
+Also, if I set a meeting again for the same lead, I need that lead to be able to re-enter the meeting workflow fully
+
+What to debug
+1. Initial confirmation SMS is not sending
+
+When I set a meeting:
+
+the confirmation webhook / confirmation message should fire immediately
+
+but it is currently not sending
+
+We need to find exactly why:
+
+is the send function not being called?
+
+is the lead being treated as paused/ineligible?
+
+is the webhook suppressed because of prior state?
+
+is the stage being updated without the send succeeding?
+
+2. Paused status may be interfering
+
+The lead card still shows Paused even after being placed into the meeting workflow.
+
+Please verify whether the existing paused flag / paused logic is preventing the confirmation message from being sent.
+
+Important:
+
+We do not want to remove or redesign paused behavior globally
+
+We only need to make sure the meeting confirmation flow works correctly even if the lead was previously paused
+
+If the meeting flow requires overriding/resetting pause state for that automation, do it only for this meeting automation path
+
+3. Re-entering the workflow must work
+
+If I set a meeting for a lead, then later set another meeting again for that same lead, I want that person to be able to re-enter the meeting workflow cleanly.
+
+That means:
+
+the workflow should reset properly
+
+old meeting automation state should not block the new one
+
+confirmation should send again for the new meeting
+
+all meeting reminder logic should use the newest meeting date/time/link
+
+Please verify that re-entering the workflow fully resets:
+
+meeting automation state
+
+reminder flags/statuses
+
+confirmation send eligibility
+
+Required behavior
+
+When a meeting is set:
+
+Save the new meeting date/time + link
+
+Reset any previous meeting automation state for that lead
+
+Ensure the lead is eligible for meeting confirmation send
+
+Fire the confirmation message immediately
+
+Only then place/update the lead in the appropriate meeting stage
+
+Scope constraints
+
+This is ONLY for Internal Leads meeting automation.
+
+Do NOT touch:
+
+client lead delivery
+
+lead budgets
+
+lead credits
+
+external leads
+
+onboarding
+
+proposal system
+
+unrelated SMS automations
+
+general paused pipeline behavior outside this exact meeting automation flow
+
+What I need back
+
+Please report back clearly with:
+
+Whether the confirmation send function is actually being called
+
+Whether the lead’s paused state is blocking the send
+
+Whether re-entering the meeting workflow was not fully resetting state
+
+What exact change was made to allow:
+
+immediate confirmation send
+
+proper re-entry into the workflow
+
+correct handling of paused leads in this meeting flow
+
+Acceptance criteria
+
+This is fixed when:
+
+Setting a meeting sends the initial confirmation SMS immediately
+
+The lead can be re-entered into the meeting workflow multiple times
+
+The latest meeting replaces the previous one
+
+The paused badge / paused logic does not silently block the confirmation send for this meeting automation path
+
+No unrelated systems are changed

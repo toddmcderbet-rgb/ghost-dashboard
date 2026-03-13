@@ -200,10 +200,16 @@ function LeadCard({
                     {isOverdue ? "Overdue" : formatDistanceToNow(new Date(lead.nextFireAt), { addSuffix: true })}
                   </Badge>
                 )}
-                {lead.timerStatus === "paused" && (
+                {lead.timerStatus === "paused" && !MEETING_STAGES.includes(lead.stage) && (
                   <Badge variant="outline" className="text-[10px] border-yellow-500 text-yellow-400 whitespace-nowrap">
                     <Pause className="w-2 h-2 mr-1" />
                     Paused
+                  </Badge>
+                )}
+                {MEETING_STAGES.includes(lead.stage) && (
+                  <Badge variant="outline" className="text-[10px] border-cyan-500 text-cyan-400 whitespace-nowrap">
+                    <Clock className="w-2 h-2 mr-1" />
+                    Meeting
                   </Badge>
                 )}
                 {lead.isSending && (

@@ -2508,7 +2508,7 @@ export async function registerRoutes(
     }
   });
 
-  // Schedule meeting for a lead (move to MEETING_SCHEDULED, automation takes over)
+  // Schedule meeting for a lead — sends confirmation SMS immediately, then timer handles the rest
   app.post("/api/internal-pipeline/leads/:id/meeting", async (req, res) => {
     try {
       const { meetingDateStr, meetingTimeStr, meetingLink } = req.body;
@@ -2517,42 +2517,20 @@ export async function registerRoutes(
       }
 
       // Convert ET date/time to proper UTC
-      // meetingDateStr = "2026-03-15", meetingTimeStr = "14:30"
-      // We construct a date string and interpret it in America/New_York timezone
       const etDateTimeStr = `${meetingDateStr}T${meetingTimeStr}:00`;
       
       // Use Intl to find the ET offset for this specific date/time
-      const tempDate = new Date(etDateTimeStr + "Z"); // treat as UTC temporarily
       const etFormatter = new Intl.DateTimeFormat("en-US", {
         timeZone: "America/New_York",
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit", second: "2-digit",
         hour12: false,
       });
-      
-      // Find UTC offset for America/New_York on this date
-      // Create a reference point and find what ET shows vs UTC
-      const jan = new Date(tempDate.getFullYear(), 0, 1);
-      const jul = new Date(tempDate.getFullYear(), 6, 1);
-      const janOffset = jan.getTimezoneOffset();
-      const julOffset = jul.getTimezoneOffset();
-      
-      // Determine if date is in EDT or EST by checking the target date
-      // EDT (UTC-4) is active roughly Mar second Sun to Nov first Sun
-      // EST (UTC-5) is active the rest of the year
-      const targetMonth = parseInt(meetingDateStr.split("-")[1]);
-      const targetDay = parseInt(meetingDateStr.split("-")[2]);
-      
-      // Simple DST check: create date in UTC and check ET representation
       const checkDate = new Date(`${meetingDateStr}T12:00:00Z`);
       const etParts = etFormatter.formatToParts(checkDate);
       const etHour = parseInt(etParts.find(p => p.type === "hour")?.value || "0");
-      // If UTC 12:00 shows as 8:00 ET, offset is -4 (EDT). If 7:00, offset is -5 (EST).
-      const utcHour = 12;
-      const etOffsetHours = etHour - utcHour; // will be -4 or -5
+      const etOffsetHours = etHour - 12; // -4 (EDT) or -5 (EST)
       
-      // Now construct proper UTC time: ET time minus offset = UTC time
-      // If meeting is at 2:30 PM ET (EDT, offset -4): UTC = 14:30 - (-4) = 18:30 UTC
       const [hourStr, minStr] = meetingTimeStr.split(":");
       const meetingHourET = parseInt(hourStr);
       const meetingMinET = parseInt(minStr);
@@ -2564,15 +2542,19 @@ export async function registerRoutes(
 
       console.log(`[Meeting] ET input: ${etDateTimeStr}, ET offset: ${etOffsetHours}h, UTC result: ${meetingTimeUTC.toISOString()}`);
 
+      // Full reset: clear any prior meeting/sending state so re-entry works cleanly
       const lead = await storage.updateInternalLead(req.params.id, {
-        stage: "MEETING_SCHEDULED",
+        stage: "MEETING_CONFIRMATION_SENT",
         stageEnteredAt: now,
         timerStatus: "paused",
         nextFireAt: null,
+        isSending: false,
         meetingScheduledAtET: meetingTimeUTC,
         meetingLink,
         meetingSetAt: now,
-        meetingAutomationStatus: "scheduled",
+        meetingAutomationStatus: "MEETING_CONFIRMATION_SENT",
+        lastSentAt: now,
+        lastSentStage: "MEETING_CONFIRMATION_SENT",
       });
 
       if (!lead) {
@@ -2580,6 +2562,76 @@ export async function registerRoutes(
       }
 
       console.log(`[Meeting] Lead ${lead.fullName} scheduled for meeting at ${meetingTimeUTC.toISOString()} (${etDateTimeStr} ET)`);
+
+      // Send confirmation SMS immediately from endpoint (not timer)
+      const webhookUrlMain = await storage.getPipelineSetting("zapier_webhook_url");
+      const meetingWebhookUrl = await storage.getPipelineSetting("meeting_webhook_url");
+      const webhookUrl = (meetingWebhookUrl && meetingWebhookUrl.trim()) || webhookUrlMain;
+
+      if (webhookUrl) {
+        const template = await storage.getSmsTemplateByStage("MEETING_CONFIRMATION");
+        
+        if (template && template.isActive && template.template) {
+          // Build meeting time strings for token replacement
+          const etTimeStr = meetingTimeUTC.toLocaleString("en-US", {
+            timeZone: "America/New_York",
+            month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+          });
+          
+          let localTimeStr = etTimeStr;
+          if (lead.timezone) {
+            try {
+              localTimeStr = meetingTimeUTC.toLocaleString("en-US", {
+                timeZone: lead.timezone,
+                month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+              });
+            } catch { localTimeStr = etTimeStr; }
+          }
+
+          let messageBody = template.template;
+          messageBody = messageBody.replace(/\{\{first_name\}\}/g, lead.firstName || lead.fullName.split(" ")[0] || "");
+          messageBody = messageBody.replace(/\{\{full_name\}\}/g, lead.fullName || "");
+          messageBody = messageBody.replace(/\{\{meeting_time_et\}\}/g, etTimeStr);
+          messageBody = messageBody.replace(/\{\{meeting_time_local\}\}/g, localTimeStr);
+          messageBody = messageBody.replace(/\{\{meeting_link\}\}/g, meetingLink);
+
+          const messageLog = await storage.createMessageLog({
+            leadId: lead.id,
+            stage: "MEETING_CONFIRMATION_SENT",
+            messageBody,
+            phone: lead.phone,
+            status: "pending",
+          });
+
+          try {
+            const response = await fetch(webhookUrl, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ phone: lead.phone, body: messageBody }),
+            });
+            const responseText = await response.text();
+            
+            await storage.updateMessageLogStatus(
+              messageLog.id,
+              response.ok ? "sent" : "failed",
+              response.status,
+              responseText,
+              response.ok ? undefined : `HTTP ${response.status}`
+            );
+            
+            console.log(`[Meeting] Confirmation SMS sent for ${lead.fullName}: ${response.status}`);
+          } catch (smsError) {
+            const errorMsg = smsError instanceof Error ? smsError.message : "Unknown error";
+            await storage.updateMessageLogStatus(messageLog.id, "failed", undefined, undefined, errorMsg);
+            console.error(`[Meeting] Confirmation SMS error for ${lead.fullName}:`, errorMsg);
+          }
+        } else {
+          console.log(`[Meeting] No active MEETING_CONFIRMATION template, skipping SMS`);
+        }
+      } else {
+        console.log(`[Meeting] No webhook URL configured, skipping confirmation SMS`);
+      }
+
       res.json(lead);
     } catch (error) {
       console.error("Schedule meeting error:", error);
