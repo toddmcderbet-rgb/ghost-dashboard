@@ -2508,6 +2508,124 @@ export async function registerRoutes(
     }
   });
 
+  // Schedule meeting for a lead (move to MEETING_SET + fire webhook)
+  app.post("/api/internal-pipeline/leads/:id/meeting", async (req, res) => {
+    try {
+      const { meetingScheduledAtET, meetingLink } = req.body;
+      if (!meetingScheduledAtET || !meetingLink) {
+        return res.status(400).json({ error: "meetingScheduledAtET and meetingLink are required" });
+      }
+
+      const now = new Date();
+      const meetingTime = new Date(meetingScheduledAtET);
+
+      const lead = await storage.updateInternalLead(req.params.id, {
+        stage: "MEETING_SET",
+        stageEnteredAt: now,
+        timerStatus: "paused",
+        nextFireAt: null,
+        meetingScheduledAtET: meetingTime,
+        meetingLink,
+        meetingSetAt: now,
+      });
+
+      if (!lead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+
+      // Build webhook payload with meeting templates
+      const meetingTemplates = await Promise.all([
+        storage.getSmsTemplateByStage("MEETING_CONFIRMATION"),
+        storage.getSmsTemplateByStage("MEETING_DAY_REMINDER"),
+        storage.getSmsTemplateByStage("MEETING_ONE_HOUR"),
+        storage.getSmsTemplateByStage("MEETING_FIVE_MIN"),
+      ]);
+
+      // Format meeting time in ET for display
+      const etTimeStr = meetingTime.toLocaleString("en-US", {
+        timeZone: "America/New_York",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      });
+
+      // Calculate local time if lead has timezone
+      let localTimeStr = etTimeStr;
+      if (lead.timezone) {
+        try {
+          localTimeStr = meetingTime.toLocaleString("en-US", {
+            timeZone: lead.timezone,
+            month: "short",
+            day: "numeric",
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+          });
+        } catch {
+          localTimeStr = etTimeStr;
+        }
+      }
+
+      // Replace meeting tokens in templates
+      const replaceMeetingTokens = (template: string) => {
+        let result = template;
+        result = result.replace(/\{\{first_name\}\}/g, lead.firstName || lead.fullName.split(" ")[0] || "");
+        result = result.replace(/\{\{full_name\}\}/g, lead.fullName || "");
+        result = result.replace(/\{\{meeting_time_et\}\}/g, etTimeStr);
+        result = result.replace(/\{\{meeting_time_local\}\}/g, localTimeStr);
+        result = result.replace(/\{\{meeting_link\}\}/g, meetingLink);
+        return result;
+      };
+
+      const templatePayloads: Record<string, string> = {};
+      for (const tmpl of meetingTemplates) {
+        if (tmpl && tmpl.isActive && tmpl.template) {
+          templatePayloads[tmpl.stage] = replaceMeetingTokens(tmpl.template);
+        }
+      }
+
+      // Fire webhook to Zapier with meeting data
+      const webhookUrlSetting = await storage.getPipelineSetting("zapier_webhook_url");
+      const meetingWebhookSetting = await storage.getPipelineSetting("meeting_webhook_url");
+      const webhookUrl = meetingWebhookSetting?.value || webhookUrlSetting?.value;
+
+      if (webhookUrl) {
+        const payload = {
+          type: "meeting_set",
+          leadName: lead.fullName,
+          firstName: lead.firstName || lead.fullName.split(" ")[0],
+          phone: lead.phone,
+          meetingTimeET: etTimeStr,
+          meetingTimeLocal: localTimeStr,
+          meetingTimeISO: meetingTime.toISOString(),
+          meetingLink,
+          leadTimezone: lead.timezone || null,
+          templates: templatePayloads,
+        };
+
+        try {
+          const response = await fetch(webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          console.log(`[Meeting] Webhook sent for ${lead.fullName}: ${response.status}`);
+        } catch (webhookError) {
+          console.error("[Meeting] Webhook error:", webhookError);
+        }
+      } else {
+        console.log("[Meeting] No webhook URL configured, skipping webhook");
+      }
+
+      res.json(lead);
+    } catch (error) {
+      console.error("Schedule meeting error:", error);
+      res.status(500).json({ error: "Failed to schedule meeting" });
+    }
+  });
+
   // Get message logs for a lead
   app.get("/api/internal-pipeline/leads/:id/messages", async (req, res) => {
     try {

@@ -1,0 +1,185 @@
+✅ REPLIT PROMPT — INTERNAL LEADS MEETING SET FEATURE
+
+We are building a new feature ONLY for the Internal Leads pipeline.
+
+🚨 IMPORTANT RULES
+
+DO NOT modify anything related to client leads delivery system
+
+DO NOT modify lead credit logic
+
+DO NOT modify client pipelines
+
+DO NOT modify external lead databases
+
+This feature applies ONLY to the Internal Leads pipeline
+
+🎯 Feature: Meeting Stage + Automated Meeting SMS Flow
+1. Create new pipeline stage
+
+Inside the Internal Leads Pipeline, add a new stage:
+
+Stage name:
+Meeting Set
+
+Placement:
+To the right of the existing Paused stage.
+
+Leads moved here represent prospects who booked a meeting.
+
+2. Modify Move Action → Add Meeting Flow
+
+When clicking Move on an Internal Lead card, add new option:
+
+Move to → Meeting Set
+
+When selected:
+
+Open a modal with:
+
+Field 1 — Meeting Date & Time
+
+Admin selects date + time
+
+Time is always interpreted and stored as Eastern Time
+
+Use date-time picker UI
+
+Field 2 — Meeting Link
+
+Text input
+
+Required
+
+Example: Google Meet link
+
+Buttons
+
+Cancel
+
+Confirm Meeting
+
+3. On Confirm Meeting — System Behavior
+
+When confirmed:
+
+System must:
+
+Move lead to Meeting Set stage
+
+Store on internal lead record:
+
+meetingScheduledAtET (timestamp)
+
+meetingLink
+
+meetingSetAt (timestamp)
+
+Trigger existing Zapier webhook flow
+
+Use SAME webhook architecture already used for follow-up SMS automation
+
+Do NOT build new scheduling engine in app
+
+Do NOT create new SMS sending logic
+
+Webhook payload must include:
+
+lead name
+
+phone
+
+meeting time (ET)
+
+meeting link
+
+lead timezone (if exists)
+
+4. SMS Reminder Flow (Handled by Zapier)
+
+GhostLeads app only triggers webhook.
+
+Zapier handles:
+
+1️⃣ Immediate message:
+
+Hey, it was great chatting with you.
+Looking forward to our meeting at {LOCAL_TIME}.
+({ET_TIME} Eastern)
+Here is the link: {LINK}
+
+2️⃣ Morning of meeting — 9:00 AM ET
+
+Friendly reminder our meeting is later today at {LOCAL_TIME} ({ET_TIME} Eastern)
+
+3️⃣ One hour before
+
+Just a heads up our meeting is in one hour.
+
+4️⃣ Five minutes before
+
+See you in a few minutes.
+Here is the link again: {LINK}
+
+5. Timezone Handling
+
+Meeting is ALWAYS stored in ET internally
+
+If lead has timezone → include LOCAL TIME in webhook payload
+
+If timezone missing → send ET only
+
+No blocking behavior
+
+6. Editing Meeting
+
+If admin sets a meeting again for same lead:
+
+Overwrite stored meeting data
+
+Trigger webhook again
+
+Previous reminder schedule should be considered replaced
+
+7. SMS Templates Section
+
+Add new editable templates in Internal Leads → SMS Templates
+
+Create 4 templates:
+
+Meeting Confirmation
+
+Meeting Day Reminder
+
+One Hour Reminder
+
+Five Minute Reminder
+
+These must be:
+
+editable
+
+saved in DB
+
+used in webhook payload
+
+8. UI Notes
+
+Meeting stage cards behave same as other pipeline cards
+
+No change to analytics
+
+No change to lead scoring
+
+No change to delivery logic
+
+No change to external pipelines
+
+✅ End Goal
+
+Admin can:
+
+Move lead → Meeting Set
+Enter meeting time + link
+System fires webhook
+Zapier handles full reminder sequenc

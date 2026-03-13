@@ -62,6 +62,9 @@ type InternalLead = {
   lastSentAt: string | null;
   lastSentStage: string | null;
   isSending: boolean;
+  meetingScheduledAtET: string | null;
+  meetingLink: string | null;
+  meetingSetAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -97,6 +100,13 @@ type PipelineSetting = {
   updatedAt: string;
 };
 
+const MEETING_TEMPLATE_STAGES: Record<string, { label: string; color: string }> = {
+  MEETING_CONFIRMATION: { label: "Meeting Confirmation", color: "bg-cyan-500" },
+  MEETING_DAY_REMINDER: { label: "Meeting Day Reminder", color: "bg-cyan-400" },
+  MEETING_ONE_HOUR: { label: "One Hour Reminder", color: "bg-cyan-400" },
+  MEETING_FIVE_MIN: { label: "Five Minute Reminder", color: "bg-cyan-400" },
+};
+
 const STAGE_CONFIG: Record<string, { label: string; color: string; description: string; isSequence: boolean }> = {
   OPT_IN: { label: "Opt In", color: "bg-blue-500", description: "Just submitted", isSequence: true },
   FOLLOW_UP_1: { label: "Follow Up 1", color: "bg-purple-500", description: "30s after opt-in", isSequence: true },
@@ -108,22 +118,25 @@ const STAGE_CONFIG: Record<string, { label: string; color: string; description: 
   COLD_LEAD: { label: "Cold Lead", color: "bg-gray-500", description: "Sequence complete", isSequence: true },
   MANUAL_FOLLOW_UP: { label: "Manual Follow Up", color: "bg-yellow-500", description: "Paused - manual action", isSequence: false },
   PRIORITY_LEAD: { label: "Priority Lead", color: "bg-green-500", description: "Paused - high priority", isSequence: false },
+  MEETING_SET: { label: "Meeting Set", color: "bg-cyan-500", description: "Meeting booked", isSequence: false },
   CLOSED: { label: "Closed", color: "bg-neutral-600", description: "Deal closed", isSequence: false },
 };
 
 const SEQUENCE_STAGES = ["OPT_IN", "FOLLOW_UP_1", "FOLLOW_UP_2", "FOLLOW_UP_3", "FOLLOW_UP_4", "FOLLOW_UP_5", "FINAL_FOLLOW_UP", "COLD_LEAD"];
-const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"];
+const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "MEETING_SET", "CLOSED"];
 
 function LeadCard({ 
   lead, 
   onMoveStage, 
   onDelete, 
-  onViewMessages 
+  onViewMessages,
+  onMeetingSet 
 }: { 
   lead: InternalLead; 
   onMoveStage: (leadId: string, stage: string) => void;
   onDelete: (leadId: string) => void;
   onViewMessages: (lead: InternalLead) => void;
+  onMeetingSet: (lead: InternalLead) => void;
 }) {
   const [showMoveMenu, setShowMoveMenu] = useState(false);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
@@ -261,7 +274,11 @@ function LeadCard({
                         className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2"
                         onClick={(e) => {
                           e.stopPropagation();
-                          onMoveStage(lead.id, stage);
+                          if (stage === "MEETING_SET") {
+                            onMeetingSet(lead);
+                          } else {
+                            onMoveStage(lead.id, stage);
+                          }
                           setShowMoveMenu(false);
                         }}
                         data-testid={`move-to-${stage}-${lead.id}`}
@@ -358,13 +375,15 @@ function StageColumn({
   leads, 
   onMoveStage,
   onDelete,
-  onViewMessages
+  onViewMessages,
+  onMeetingSet
 }: { 
   stage: string; 
   leads: InternalLead[];
   onMoveStage: (leadId: string, stage: string) => void;
   onDelete: (leadId: string) => void;
   onViewMessages: (lead: InternalLead) => void;
+  onMeetingSet: (lead: InternalLead) => void;
 }) {
   const config = STAGE_CONFIG[stage] || { label: stage, color: "bg-gray-500", description: "", isSequence: true };
   const stageLeads = leads.filter(l => l.stage === stage);
@@ -393,6 +412,7 @@ function StageColumn({
               onMoveStage={onMoveStage}
               onDelete={onDelete}
               onViewMessages={onViewMessages}
+              onMeetingSet={onMeetingSet}
             />
           ))}
           {stageLeads.length === 0 && (
@@ -417,6 +437,11 @@ export default function DashboardGrow() {
   const [showMessagesDialog, setShowMessagesDialog] = useState(false);
   const [showAddLeadDialog, setShowAddLeadDialog] = useState(false);
   const [newLeadData, setNewLeadData] = useState({ fullName: "", phone: "", serviceType: "" });
+  const [showMeetingDialog, setShowMeetingDialog] = useState(false);
+  const [meetingLead, setMeetingLead] = useState<InternalLead | null>(null);
+  const [meetingDate, setMeetingDate] = useState("");
+  const [meetingTime, setMeetingTime] = useState("");
+  const [meetingLink, setMeetingLink] = useState("");
 
   const { data: submissions = [], isLoading: submissionsLoading } = useQuery({
     queryKey: ["internalLandingSubmissions"],
@@ -522,6 +547,30 @@ export default function DashboardGrow() {
     },
   });
 
+  const meetingMutation = useMutation({
+    mutationFn: async ({ leadId, meetingScheduledAtET, meetingLink }: { leadId: string; meetingScheduledAtET: string; meetingLink: string }) => {
+      const response = await fetch(`/api/internal-pipeline/leads/${leadId}/meeting`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ meetingScheduledAtET, meetingLink }),
+      });
+      if (!response.ok) throw new Error("Failed to schedule meeting");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["internal-pipeline-leads"] });
+      toast({ title: "Meeting scheduled successfully" });
+      setShowMeetingDialog(false);
+      setMeetingLead(null);
+      setMeetingDate("");
+      setMeetingTime("");
+      setMeetingLink("");
+    },
+    onError: () => {
+      toast({ title: "Failed to schedule meeting", variant: "destructive" });
+    },
+  });
+
   const updateTemplateMutation = useMutation({
     mutationFn: async ({ stage, template, isActive }: { stage: string; template: string; isActive?: boolean }) => {
       const response = await fetch(`/api/internal-pipeline/templates/${stage}`, {
@@ -573,6 +622,24 @@ export default function DashboardGrow() {
   const handleViewMessages = (lead: InternalLead) => {
     setSelectedLead(lead);
     setShowMessagesDialog(true);
+  };
+
+  const handleMeetingSetOpen = (lead: InternalLead) => {
+    setMeetingLead(lead);
+    setMeetingDate("");
+    setMeetingTime("");
+    setMeetingLink(lead.meetingLink || "");
+    setShowMeetingDialog(true);
+  };
+
+  const handleConfirmMeeting = () => {
+    if (!meetingLead || !meetingDate || !meetingTime || !meetingLink) return;
+    const etDateTime = `${meetingDate}T${meetingTime}:00`;
+    meetingMutation.mutate({
+      leadId: meetingLead.id,
+      meetingScheduledAtET: new Date(etDateTime).toISOString(),
+      meetingLink,
+    });
   };
 
   const webhookUrl = settings.find(s => s.key === "zapier_webhook_url")?.value || "";
@@ -718,6 +785,7 @@ export default function DashboardGrow() {
                           onMoveStage={handleMoveStage}
                           onDelete={handleDelete}
                           onViewMessages={handleViewMessages}
+                          onMeetingSet={handleMeetingSetOpen}
                         />
                       ))}
                     </div>
@@ -733,6 +801,7 @@ export default function DashboardGrow() {
                           onMoveStage={handleMoveStage}
                           onDelete={handleDelete}
                           onViewMessages={handleViewMessages}
+                          onMeetingSet={handleMeetingSetOpen}
                         />
                       ))}
                     </div>
@@ -752,6 +821,12 @@ export default function DashboardGrow() {
                     <Badge variant="secondary">{"{{service_type}}"}</Badge>
                     <Badge variant="secondary">{"{{phone}}"}</Badge>
                   </div>
+                  <p className="text-sm text-neutral-400 mt-3 mb-2">Meeting template tokens:</p>
+                  <div className="flex gap-2 flex-wrap">
+                    <Badge variant="secondary" className="border-cyan-800">{"{{meeting_time_et}}"}</Badge>
+                    <Badge variant="secondary" className="border-cyan-800">{"{{meeting_time_local}}"}</Badge>
+                    <Badge variant="secondary" className="border-cyan-800">{"{{meeting_link}}"}</Badge>
+                  </div>
                 </div>
                 
                 {templatesLoading ? (
@@ -766,7 +841,7 @@ export default function DashboardGrow() {
                   </div>
                 ) : (
                   templates.map(template => {
-                    const config = STAGE_CONFIG[template.stage];
+                    const config = STAGE_CONFIG[template.stage] || MEETING_TEMPLATE_STAGES[template.stage];
                     return (
                       <Card key={template.id} className="bg-neutral-900 border-neutral-800">
                         <CardHeader className="pb-2">
@@ -840,6 +915,32 @@ export default function DashboardGrow() {
                       Create a Zap that receives this webhook and sends SMS. Payload: {"{ phone, body }"}
                     </p>
                     <TestWebhookButton webhookUrl={webhookUrl} />
+                  </CardContent>
+                </Card>
+                <Card className="bg-neutral-900 border-neutral-800">
+                  <CardHeader>
+                    <CardTitle className="text-base">Meeting Webhook URL</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <Input
+                      placeholder="https://hooks.zapier.com/hooks/catch/..."
+                      className="bg-neutral-800 border-neutral-700"
+                      value={settings.find(s => s.key === "meeting_webhook_url")?.value || ""}
+                      onChange={(e) => {
+                        const newSettings = settings.map(s => 
+                          s.key === "meeting_webhook_url" ? { ...s, value: e.target.value } : s
+                        );
+                        queryClient.setQueryData(["internal-pipeline-settings"], newSettings);
+                      }}
+                      onBlur={(e) => updateSettingMutation.mutate({ 
+                        key: "meeting_webhook_url", 
+                        value: e.target.value 
+                      })}
+                      data-testid="meeting-webhook-url-input"
+                    />
+                    <p className="text-xs text-neutral-500 mt-2">
+                      Separate webhook for meeting reminders. Falls back to SMS webhook if empty.
+                    </p>
                   </CardContent>
                 </Card>
               </div>
@@ -1063,6 +1164,66 @@ export default function DashboardGrow() {
                 <Plus className="w-4 h-4 mr-2" />
               )}
               Add Lead
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showMeetingDialog} onOpenChange={setShowMeetingDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Schedule Meeting — {meetingLead?.fullName}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Meeting Date & Time (Eastern Time)</Label>
+              <div className="grid grid-cols-2 gap-2 mt-1">
+                <Input
+                  type="date"
+                  value={meetingDate}
+                  onChange={(e) => setMeetingDate(e.target.value)}
+                  data-testid="meeting-date"
+                />
+                <Input
+                  type="time"
+                  value={meetingTime}
+                  onChange={(e) => setMeetingTime(e.target.value)}
+                  data-testid="meeting-time"
+                />
+              </div>
+              <p className="text-xs text-neutral-500 mt-1">Time is interpreted as Eastern Time</p>
+            </div>
+            <div>
+              <Label>Meeting Link *</Label>
+              <Input
+                value={meetingLink}
+                onChange={(e) => setMeetingLink(e.target.value)}
+                placeholder="https://meet.google.com/..."
+                data-testid="meeting-link"
+              />
+            </div>
+            {meetingLead?.timezone && (
+              <div className="bg-neutral-900 rounded-lg p-3 border border-neutral-800">
+                <p className="text-xs text-neutral-400">
+                  Lead timezone: <span className="text-white">{meetingLead.timezone}</span>
+                </p>
+                <p className="text-xs text-neutral-500 mt-1">Local time will be included in the SMS reminders.</p>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowMeetingDialog(false)}>Cancel</Button>
+            <Button
+              onClick={handleConfirmMeeting}
+              disabled={!meetingDate || !meetingTime || !meetingLink || meetingMutation.isPending}
+              data-testid="confirm-meeting"
+            >
+              {meetingMutation.isPending ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Clock className="w-4 h-4 mr-2" />
+              )}
+              Confirm Meeting
             </Button>
           </DialogFooter>
         </DialogContent>

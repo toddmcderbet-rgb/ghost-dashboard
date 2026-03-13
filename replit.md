@@ -70,6 +70,7 @@ The project is organized into `client/` (React frontend), `server/` (Express bac
 
 ## Recent Changes
 
+- **Mar 13, 2026**: Added Meeting Set pipeline stage and automated meeting SMS flow. New `MEETING_SET` pause stage in Internal Leads Pipeline. When moving a lead to Meeting Set, admin selects date/time (interpreted as Eastern Time) and meeting link via modal. System stores `meetingScheduledAtET`, `meetingLink`, `meetingSetAt` on the lead record and fires a Zapier webhook with lead info, meeting time (ET + local if timezone known), meeting link, and all 4 editable meeting SMS templates (Confirmation, Day Reminder, One Hour, Five Minute). Separate `meeting_webhook_url` setting available (falls back to main webhook). Re-setting a meeting overwrites previous data and re-fires webhook. DB columns added via direct SQL.
 - **Mar 5, 2026**: Added Creative Cadence column to Client Roster (replaces Balance column). New DB fields: lastCreativeLaunchDate (varchar), creativeCadenceUpdatedAt (timestamp). One-click confirm modal sets today's date, calendar icon for manual date override, sortable column (nulls first ascending). Admin-only, stripped from public client endpoint.
 - **Feb 25, 2026**: Fixed lead credit bug on client dashboard - Use Lead Credit now updates lead status to "Credited" in DB and adjusts budget (previously only updated metadata). Added month selector to client dashboard for filtering leads by month.
 - **Feb 25, 2026**: Added "Leads Delivered Over Time" chart to Admin Overview page, scoped to selected month, excludes Credited leads.
