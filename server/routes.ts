@@ -2542,6 +2542,22 @@ export async function registerRoutes(
 
       console.log(`[Meeting] ET input: ${etDateTimeStr}, ET offset: ${etOffsetHours}h, UTC result: ${meetingTimeUTC.toISOString()}`);
 
+      // Preflight: verify template and webhook exist BEFORE moving the lead
+      const webhookUrlMain = await storage.getPipelineSetting("zapier_webhook_url");
+      const meetingWebhookUrl = await storage.getPipelineSetting("meeting_webhook_url");
+      const webhookUrl = (meetingWebhookUrl && meetingWebhookUrl.trim()) || webhookUrlMain;
+
+      if (!webhookUrl) {
+        console.error(`[Meeting] No webhook URL configured, cannot send confirmation SMS`);
+        return res.status(400).json({ error: "No webhook URL configured. Cannot schedule meeting without SMS capability." });
+      }
+
+      const template = await storage.getSmsTemplateByStage("MEETING_CONFIRMATION");
+      if (!template || !template.isActive || !template.template) {
+        console.error(`[Meeting] No active MEETING_CONFIRMATION template found. Cannot schedule meeting.`);
+        return res.status(400).json({ error: "Meeting Confirmation SMS template is missing or inactive. Please add it under SMS Templates first." });
+      }
+
       // Full reset: clear any prior meeting/sending state so re-entry works cleanly
       const lead = await storage.updateInternalLead(req.params.id, {
         stage: "MEETING_CONFIRMATION_SENT",
@@ -2563,73 +2579,58 @@ export async function registerRoutes(
 
       console.log(`[Meeting] Lead ${lead.fullName} scheduled for meeting at ${meetingTimeUTC.toISOString()} (${etDateTimeStr} ET)`);
 
-      // Send confirmation SMS immediately from endpoint (not timer)
-      const webhookUrlMain = await storage.getPipelineSetting("zapier_webhook_url");
-      const meetingWebhookUrl = await storage.getPipelineSetting("meeting_webhook_url");
-      const webhookUrl = (meetingWebhookUrl && meetingWebhookUrl.trim()) || webhookUrlMain;
-
-      if (webhookUrl) {
-        const template = await storage.getSmsTemplateByStage("MEETING_CONFIRMATION");
-        
-        if (template && template.isActive && template.template) {
-          // Build meeting time strings for token replacement
-          const etTimeStr = meetingTimeUTC.toLocaleString("en-US", {
-            timeZone: "America/New_York",
+      // Send confirmation SMS immediately (template + webhook already verified above)
+      const etTimeStr = meetingTimeUTC.toLocaleString("en-US", {
+        timeZone: "America/New_York",
+        month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+      });
+      
+      let localTimeStr = etTimeStr;
+      if (lead.timezone) {
+        try {
+          localTimeStr = meetingTimeUTC.toLocaleString("en-US", {
+            timeZone: lead.timezone,
             month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
           });
-          
-          let localTimeStr = etTimeStr;
-          if (lead.timezone) {
-            try {
-              localTimeStr = meetingTimeUTC.toLocaleString("en-US", {
-                timeZone: lead.timezone,
-                month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
-              });
-            } catch { localTimeStr = etTimeStr; }
-          }
+        } catch { localTimeStr = etTimeStr; }
+      }
 
-          let messageBody = template.template;
-          messageBody = messageBody.replace(/\{\{first_name\}\}/g, lead.firstName || lead.fullName.split(" ")[0] || "");
-          messageBody = messageBody.replace(/\{\{full_name\}\}/g, lead.fullName || "");
-          messageBody = messageBody.replace(/\{\{meeting_time_et\}\}/g, etTimeStr);
-          messageBody = messageBody.replace(/\{\{meeting_time_local\}\}/g, localTimeStr);
-          messageBody = messageBody.replace(/\{\{meeting_link\}\}/g, meetingLink);
+      let messageBody = template.template;
+      messageBody = messageBody.replace(/\{\{first_name\}\}/g, lead.firstName || lead.fullName.split(" ")[0] || "");
+      messageBody = messageBody.replace(/\{\{full_name\}\}/g, lead.fullName || "");
+      messageBody = messageBody.replace(/\{\{meeting_time_et\}\}/g, etTimeStr);
+      messageBody = messageBody.replace(/\{\{meeting_time_local\}\}/g, localTimeStr);
+      messageBody = messageBody.replace(/\{\{meeting_link\}\}/g, meetingLink);
 
-          const messageLog = await storage.createMessageLog({
-            leadId: lead.id,
-            stage: "MEETING_CONFIRMATION_SENT",
-            messageBody,
-            phone: lead.phone,
-            status: "pending",
-          });
+      const messageLog = await storage.createMessageLog({
+        leadId: lead.id,
+        stage: "MEETING_CONFIRMATION_SENT",
+        messageBody,
+        phone: lead.phone,
+        status: "pending",
+      });
 
-          try {
-            const response = await fetch(webhookUrl, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ phone: lead.phone, body: messageBody }),
-            });
-            const responseText = await response.text();
-            
-            await storage.updateMessageLogStatus(
-              messageLog.id,
-              response.ok ? "sent" : "failed",
-              response.status,
-              responseText,
-              response.ok ? undefined : `HTTP ${response.status}`
-            );
-            
-            console.log(`[Meeting] Confirmation SMS sent for ${lead.fullName}: ${response.status}`);
-          } catch (smsError) {
-            const errorMsg = smsError instanceof Error ? smsError.message : "Unknown error";
-            await storage.updateMessageLogStatus(messageLog.id, "failed", undefined, undefined, errorMsg);
-            console.error(`[Meeting] Confirmation SMS error for ${lead.fullName}:`, errorMsg);
-          }
-        } else {
-          console.log(`[Meeting] No active MEETING_CONFIRMATION template, skipping SMS`);
-        }
-      } else {
-        console.log(`[Meeting] No webhook URL configured, skipping confirmation SMS`);
+      try {
+        const response = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: lead.phone, body: messageBody }),
+        });
+        const responseText = await response.text();
+        
+        await storage.updateMessageLogStatus(
+          messageLog.id,
+          response.ok ? "sent" : "failed",
+          response.status,
+          responseText,
+          response.ok ? undefined : `HTTP ${response.status}`
+        );
+        
+        console.log(`[Meeting] Confirmation SMS sent for ${lead.fullName}: ${response.status}`);
+      } catch (smsError) {
+        const errorMsg = smsError instanceof Error ? smsError.message : "Unknown error";
+        await storage.updateMessageLogStatus(messageLog.id, "failed", undefined, undefined, errorMsg);
+        console.error(`[Meeting] Confirmation SMS error for ${lead.fullName}:`, errorMsg);
       }
 
       res.json(lead);

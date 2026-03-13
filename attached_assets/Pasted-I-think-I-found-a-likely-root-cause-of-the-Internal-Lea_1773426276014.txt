@@ -1,0 +1,47 @@
+I think I found a likely root cause of the Internal Leads meeting automation issue.
+
+In PREVIEW mode, under Internal Leads → SMS Templates, I can see the meeting templates:
+- Meeting Confirmation
+- Meeting Day Reminder
+- Five Minute Reminder
+- One Hour Reminder
+
+But in PRODUCTION, those meeting templates are not appearing there.
+
+This may be why the meeting confirmation SMS is not sending:
+the meeting automation may be trying to load SMS templates that exist in preview/dev but do not exist in production, so the webhook/message payload may not be getting built.
+
+Please debug this exact issue.
+
+STRICT SCOPE
+Only work on the Internal Leads meeting automation / Internal Leads SMS templates.
+Do NOT touch:
+- client leads
+- budgets
+- credits
+- onboarding
+- proposals
+- external lead systems
+- unrelated SMS templates
+
+What to verify:
+1. Are the meeting SMS templates actually present in the PRODUCTION database?
+2. Is the meeting automation loading its SMS copy from the production Internal Leads SMS Templates table/settings?
+3. If those templates are missing in prod, is that causing the confirmation webhook/message payload to fail?
+4. If template lookup fails, is the app silently moving the lead stage anyway?
+
+What I need fixed:
+- Ensure the meeting templates exist and are accessible in PRODUCTION
+- Ensure the meeting confirmation flow can successfully load the correct template in production
+- Ensure missing template records do not silently fail without visibility
+- If the message cannot be built, do NOT move the lead into “Confirmation Sent”
+
+What I need back:
+- Confirm whether the production DB was missing the meeting templates
+- Confirm whether the automation depends on them
+- Confirm the exact fix used to make production load them correctly
+
+Acceptance criteria:
+- In production, Internal Leads → SMS Templates shows the meeting templates
+- Setting a meeting in production successfully sends the confirmation SMS
+- The lead only moves to “Confirmation Sent” if the confirmation message/webhook actually succeeds

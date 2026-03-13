@@ -277,26 +277,32 @@ async function seedInternalPipelineDefaults() {
   try {
     const { storage } = await import("./storage");
     
-    // Check if templates already exist
     const existingTemplates = await storage.getAllSmsTemplates();
-    if (existingTemplates.length === 0) {
-      log("Seeding default SMS templates...");
-      const defaultTemplates = [
-        { stage: "OPT_IN", template: "Hey {{first_name}} it's Gunther from Ghost Media 👋 Saw you're interested in leads for your {{service_type}} business. When's a good time for a quick call?" },
-        { stage: "FOLLOW_UP_1", template: "Hey {{first_name}}, just following up! Ready to chat about getting you exclusive leads?" },
-        { stage: "FOLLOW_UP_2", template: "Hi {{first_name}}, I know you're busy running your {{service_type}} business. Just wanted to check if you had a few minutes to discuss lead generation." },
-        { stage: "FOLLOW_UP_3", template: "Hey {{first_name}}, still interested in growing your {{service_type}} business with exclusive leads? Let me know!" },
-        { stage: "FOLLOW_UP_4", template: "Hi {{first_name}}, I don't want to bug you but wanted to make sure you saw my messages about lead generation for {{service_type}}. Any interest?" },
-        { stage: "FOLLOW_UP_5", template: "Last check-in {{first_name}}! If you're interested in leads for your {{service_type}} business, just reply here. If not, no worries!" },
-        { stage: "FINAL_FOLLOW_UP", template: "Hey {{first_name}}, it's been a while! Just wanted to reach out one more time about leads for your {{service_type}} business. Still interested?" },
-      ];
-      
-      for (const tmpl of defaultTemplates) {
+    const existingStages = new Set(existingTemplates.map(t => t.stage));
+
+    const allDefaultTemplates = [
+      { stage: "OPT_IN", template: "Hey {{first_name}} it's Gunther from Ghost Media 👋 Saw you're interested in leads for your {{service_type}} business. When's a good time for a quick call?" },
+      { stage: "FOLLOW_UP_1", template: "Hey {{first_name}}, just following up! Ready to chat about getting you exclusive leads?" },
+      { stage: "FOLLOW_UP_2", template: "Hi {{first_name}}, I know you're busy running your {{service_type}} business. Just wanted to check if you had a few minutes to discuss lead generation." },
+      { stage: "FOLLOW_UP_3", template: "Hey {{first_name}}, still interested in growing your {{service_type}} business with exclusive leads? Let me know!" },
+      { stage: "FOLLOW_UP_4", template: "Hi {{first_name}}, I don't want to bug you but wanted to make sure you saw my messages about lead generation for {{service_type}}. Any interest?" },
+      { stage: "FOLLOW_UP_5", template: "Last check-in {{first_name}}! If you're interested in leads for your {{service_type}} business, just reply here. If not, no worries!" },
+      { stage: "FINAL_FOLLOW_UP", template: "Hey {{first_name}}, it's been a while! Just wanted to reach out one more time about leads for your {{service_type}} business. Still interested?" },
+      { stage: "MEETING_CONFIRMATION", template: "Hey {{first_name}}, it was great chatting with you. Looking forward to our meeting at {{meeting_time_local}}. ({{meeting_time_et}} Eastern)\nHere is the link: {{meeting_link}}" },
+      { stage: "MEETING_DAY_REMINDER", template: "Hey {{first_name}}, friendly reminder our meeting is later today at {{meeting_time_local}} ({{meeting_time_et}} Eastern)" },
+      { stage: "MEETING_ONE_HOUR", template: "Hey {{first_name}}, just a heads up our meeting is in one hour." },
+      { stage: "MEETING_FIVE_MIN", template: "Hey {{first_name}}, see you in a few minutes.\nHere is the link again: {{meeting_link}}" },
+    ];
+
+    const missingTemplates = allDefaultTemplates.filter(t => !existingStages.has(t.stage));
+    if (missingTemplates.length > 0) {
+      log(`Seeding ${missingTemplates.length} missing SMS templates: ${missingTemplates.map(t => t.stage).join(", ")}`);
+      for (const tmpl of missingTemplates) {
         await storage.updateSmsTemplate(tmpl.stage, tmpl.template, true);
       }
-      log("Default SMS templates seeded successfully");
+      log("Missing SMS templates seeded successfully");
     } else {
-      log("SMS templates already exist, skipping seed");
+      log("All SMS templates present, skipping seed");
     }
     
     // Check if settings already exist
