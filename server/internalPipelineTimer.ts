@@ -3,6 +3,7 @@ import {
   STAGE_DURATIONS, 
   STAGE_TRANSITIONS, 
   PAUSE_STAGES,
+  MEETING_STAGES,
   type InternalLead 
 } from "@shared/schema";
 
@@ -14,6 +15,34 @@ function replaceTokens(template: string, lead: InternalLead): string {
   result = result.replace(/\{\{full_name\}\}/g, lead.fullName || "");
   result = result.replace(/\{\{service_type\}\}/g, lead.serviceType || "landscaping");
   result = result.replace(/\{\{phone\}\}/g, lead.phone || "");
+  return result;
+}
+
+function replaceMeetingTokens(template: string, lead: InternalLead): string {
+  let result = replaceTokens(template, lead);
+  
+  if (lead.meetingScheduledAtET) {
+    const meetingTime = new Date(lead.meetingScheduledAtET);
+    const etTimeStr = meetingTime.toLocaleString("en-US", {
+      timeZone: "America/New_York",
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+    });
+    
+    let localTimeStr = etTimeStr;
+    if (lead.timezone) {
+      try {
+        localTimeStr = meetingTime.toLocaleString("en-US", {
+          timeZone: lead.timezone,
+          month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true,
+        });
+      } catch { localTimeStr = etTimeStr; }
+    }
+    
+    result = result.replace(/\{\{meeting_time_et\}\}/g, etTimeStr);
+    result = result.replace(/\{\{meeting_time_local\}\}/g, localTimeStr);
+  }
+  
+  result = result.replace(/\{\{meeting_link\}\}/g, lead.meetingLink || "");
   return result;
 }
 
@@ -120,25 +149,142 @@ async function transitionToNextStage(lead: InternalLead): Promise<void> {
   console.log(`[InternalPipeline] Lead ${lead.id} transitioned to ${nextStage}, next fire at ${nextFireAt?.toISOString() || "never"}`);
 }
 
+async function sendMeetingStageMessage(
+  lead: InternalLead,
+  templateStage: string,
+  nextStage: string,
+  webhookUrl: string
+): Promise<void> {
+  await storage.setLeadSending(lead.id, true);
+  
+  try {
+    const template = await storage.getSmsTemplateByStage(templateStage);
+    
+    if (template && template.isActive && template.template) {
+      const messageBody = replaceMeetingTokens(template.template, lead);
+      
+      const messageLog = await storage.createMessageLog({
+        leadId: lead.id,
+        stage: nextStage,
+        messageBody,
+        phone: lead.phone,
+        status: "pending",
+      });
+      
+      const result = await sendSmsViaZapier(webhookUrl, lead.phone, messageBody);
+      
+      await storage.updateMessageLogStatus(
+        messageLog.id,
+        result.success ? "sent" : "failed",
+        result.statusCode,
+        result.response,
+        result.error
+      );
+    } else {
+      console.log(`[MeetingPipeline] No active template for ${templateStage}, skipping send`);
+    }
+    
+    const now = new Date();
+    await storage.updateInternalLead(lead.id, {
+      stage: nextStage,
+      stageEnteredAt: now,
+      lastSentAt: now,
+      lastSentStage: nextStage,
+      meetingAutomationStatus: nextStage,
+    });
+    
+    console.log(`[MeetingPipeline] Lead ${lead.id} moved to ${nextStage}`);
+  } catch (error) {
+    console.error(`[MeetingPipeline] Error processing lead ${lead.id}:`, error);
+  } finally {
+    await storage.setLeadSending(lead.id, false);
+  }
+}
+
+async function processMeetingLeads(webhookUrl: string): Promise<void> {
+  const allLeads = await storage.getAllInternalLeads();
+  const meetingLeads = allLeads.filter(
+    l => MEETING_STAGES.includes(l.stage as any) && !l.isSending && l.meetingScheduledAtET
+  );
+  
+  if (meetingLeads.length === 0) return;
+  
+  const now = new Date();
+  
+  for (const lead of meetingLeads) {
+    const meetingTime = new Date(lead.meetingScheduledAtET!);
+    const msUntilMeeting = meetingTime.getTime() - now.getTime();
+    
+    if (lead.stage === "MEETING_SCHEDULED") {
+      await sendMeetingStageMessage(lead, "MEETING_CONFIRMATION", "MEETING_CONFIRMATION_SENT", webhookUrl);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      continue;
+    }
+    
+    if (lead.stage === "MEETING_CONFIRMATION_SENT") {
+      const meetingDateET = meetingTime.toLocaleDateString("en-US", { timeZone: "America/New_York" });
+      const todayET = now.toLocaleDateString("en-US", { timeZone: "America/New_York" });
+      const currentHourET = parseInt(now.toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }));
+      
+      if (meetingDateET === todayET && currentHourET >= 9) {
+        await sendMeetingStageMessage(lead, "MEETING_DAY_REMINDER", "MEETING_DAY_REMINDER_SENT", webhookUrl);
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      continue;
+    }
+    
+    if (lead.stage === "MEETING_DAY_REMINDER_SENT") {
+      if (msUntilMeeting <= 60 * 60 * 1000) {
+        await sendMeetingStageMessage(lead, "MEETING_ONE_HOUR", "MEETING_1HR_REMINDER_SENT", webhookUrl);
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      continue;
+    }
+    
+    if (lead.stage === "MEETING_1HR_REMINDER_SENT") {
+      if (msUntilMeeting <= 5 * 60 * 1000) {
+        await sendMeetingStageMessage(lead, "MEETING_FIVE_MIN", "MEETING_5MIN_REMINDER_SENT", webhookUrl);
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+      continue;
+    }
+    
+    if (lead.stage === "MEETING_5MIN_REMINDER_SENT") {
+      if (msUntilMeeting <= 0) {
+        const nowTs = new Date();
+        await storage.updateInternalLead(lead.id, {
+          stage: "MEETING_COMPLETED",
+          stageEnteredAt: nowTs,
+          meetingAutomationStatus: "MEETING_COMPLETED",
+        });
+        console.log(`[MeetingPipeline] Lead ${lead.id} moved to MEETING_COMPLETED`);
+      }
+      continue;
+    }
+  }
+}
+
 async function tick(): Promise<void> {
   try {
     const webhookUrl = await storage.getPipelineSetting("zapier_webhook_url");
+    const meetingWebhookUrl = await storage.getPipelineSetting("meeting_webhook_url");
+    const effectiveMeetingUrl = (meetingWebhookUrl && meetingWebhookUrl.trim()) || webhookUrl;
     
-    if (!webhookUrl) {
-      return;
+    if (webhookUrl) {
+      const leadsToFire = await storage.getLeadsReadyToFire();
+      
+      if (leadsToFire.length > 0) {
+        console.log(`[InternalPipeline] Processing ${leadsToFire.length} leads ready to fire`);
+        
+        for (const lead of leadsToFire) {
+          await processLead(lead, webhookUrl);
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+      }
     }
     
-    const leadsToFire = await storage.getLeadsReadyToFire();
-    
-    if (leadsToFire.length === 0) {
-      return;
-    }
-    
-    console.log(`[InternalPipeline] Processing ${leadsToFire.length} leads ready to fire`);
-    
-    for (const lead of leadsToFire) {
-      await processLead(lead, webhookUrl);
-      await new Promise(resolve => setTimeout(resolve, 500));
+    if (effectiveMeetingUrl) {
+      await processMeetingLeads(effectiveMeetingUrl);
     }
     
   } catch (error) {

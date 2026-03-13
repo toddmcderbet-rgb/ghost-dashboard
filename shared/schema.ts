@@ -510,8 +510,13 @@ export const INTERNAL_LEAD_STAGES = {
   COLD_LEAD: "COLD_LEAD",
   MANUAL_FOLLOW_UP: "MANUAL_FOLLOW_UP",
   PRIORITY_LEAD: "PRIORITY_LEAD",
-  MEETING_SET: "MEETING_SET",
   CLOSED: "CLOSED",
+  MEETING_SCHEDULED: "MEETING_SCHEDULED",
+  MEETING_CONFIRMATION_SENT: "MEETING_CONFIRMATION_SENT",
+  MEETING_DAY_REMINDER_SENT: "MEETING_DAY_REMINDER_SENT",
+  MEETING_1HR_REMINDER_SENT: "MEETING_1HR_REMINDER_SENT",
+  MEETING_5MIN_REMINDER_SENT: "MEETING_5MIN_REMINDER_SENT",
+  MEETING_COMPLETED: "MEETING_COMPLETED",
 } as const;
 
 export type InternalLeadStage = typeof INTERNAL_LEAD_STAGES[keyof typeof INTERNAL_LEAD_STAGES];
@@ -524,7 +529,13 @@ export const SEQUENCE_STAGES: InternalLeadStage[] = [
 
 // Pause/control stages (automation OFF, timers paused)
 export const PAUSE_STAGES: InternalLeadStage[] = [
-  "MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "MEETING_SET", "CLOSED"
+  "MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"
+];
+
+// Meeting automation stages (independent group)
+export const MEETING_STAGES: InternalLeadStage[] = [
+  "MEETING_SCHEDULED", "MEETING_CONFIRMATION_SENT", "MEETING_DAY_REMINDER_SENT",
+  "MEETING_1HR_REMINDER_SENT", "MEETING_5MIN_REMINDER_SENT", "MEETING_COMPLETED"
 ];
 
 // Stage timer durations in milliseconds (from the moment a lead enters that stage)
@@ -573,6 +584,7 @@ export const internalLeads = pgTable("internal_leads", {
   meetingScheduledAtET: timestamp("meeting_scheduled_at_et"),
   meetingLink: text("meeting_link"),
   meetingSetAt: timestamp("meeting_set_at"),
+  meetingAutomationStatus: varchar("meeting_automation_status", { length: 30 }),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

@@ -1,0 +1,169 @@
+We need to rebuild the Meeting automation flow for Internal Leads ONLY.
+
+🚨 VERY IMPORTANT
+
+Do NOT modify ANY client lead delivery pipelines
+
+Do NOT modify credit logic
+
+Do NOT modify external lead databases
+
+This feature is ONLY for Internal Leads pipeline
+
+Do NOT place Meeting stages inside the Paused group
+
+Meeting flow must be its own independent stage group
+
+🎯 GOAL
+
+Create a dedicated Meeting Automation Pipeline Section
+to the right side of the existing pipeline columns.
+
+This section represents automated meeting follow-up stages.
+
+🧱 NEW PIPELINE STRUCTURE
+
+Add a new stage group titled:
+
+📅 Meetings
+
+Inside this group create stages:
+
+1️⃣ Meeting Scheduled
+2️⃣ Confirmation Sent
+3️⃣ Day-Of Reminder Sent
+4️⃣ 1-Hour Reminder Sent
+5️⃣ 5-Minute Reminder Sent
+6️⃣ Meeting Completed (optional future use)
+
+These stages must visually behave like normal pipeline columns.
+
+🔄 MOVE ACTION BEHAVIOR
+
+When clicking Move → Set Meeting
+
+Open modal:
+
+Fields:
+
+Meeting Date + Time
+
+Always interpreted and stored as Eastern Time
+
+Meeting Link (required)
+
+On confirm:
+
+System must:
+
+Move card to Meeting Scheduled stage
+
+Store:
+
+meetingScheduledAtET
+
+meetingLink
+
+meetingAutomationStatus = "scheduled"
+
+Immediately trigger existing Zapier webhook
+(same architecture as existing SMS follow-ups)
+
+📲 AUTOMATION FLOW BEHAVIOR
+
+After webhook fires:
+
+System must automatically move stages when messages are triggered.
+
+Stage transitions:
+
+Immediately after scheduling:
+
+Send Confirmation SMS
+
+Move card → Confirmation Sent
+
+At 9:00 AM ET same meeting day:
+
+Send Reminder SMS
+
+Move card → Day-Of Reminder Sent
+
+1 hour before meeting:
+
+Send Reminder SMS
+
+Move card → 1-Hour Reminder Sent
+
+5 minutes before meeting:
+
+Send Reminder SMS
+
+Move card → 5-Minute Reminder Sent
+
+All message sending must:
+
+Use existing webhook system
+
+Not create new SMS infrastructure
+
+🕒 TIMEZONE LOGIC
+
+Meeting time stored internally as ET
+
+Payload must include:
+
+ET time
+
+Lead timezone (if available)
+
+Zapier handles local time formatting
+
+✏️ EDITING MEETING
+
+If admin sets a new meeting:
+
+Overwrite stored meeting time + link
+
+Reset automation flow
+
+Move card back to Meeting Scheduled
+
+Trigger webhook again
+
+🧩 SMS TEMPLATE CONTROL
+
+In Internal Leads → SMS Templates
+
+Add editable templates:
+
+Meeting Confirmation
+
+Day-Of Reminder
+
+1-Hour Reminder
+
+5-Minute Reminder
+
+System uses these templates in webhook payload.
+
+🚫 DO NOT
+
+Do not attach meeting flow to Paused stages
+
+Do not affect existing pipeline timers
+
+Do not affect analytics
+
+Do not affect client leads
+
+Do not affect budget logic
+
+✅ END RESULT
+
+When admin sets meeting:
+
+→ card moves into Meetings section
+→ SMS confirmation fires instantly
+→ system auto-advances through reminder stages
+→ admin visually sees meeting lifecycle

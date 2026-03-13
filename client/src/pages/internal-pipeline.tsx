@@ -53,6 +53,7 @@ type InternalLead = {
   meetingScheduledAtET: string | null;
   meetingLink: string | null;
   meetingSetAt: string | null;
+  meetingAutomationStatus: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -95,23 +96,29 @@ const MEETING_TEMPLATE_STAGES: Record<string, { label: string; color: string }> 
   MEETING_FIVE_MIN: { label: "Five Minute Reminder", color: "bg-cyan-400" },
 };
 
-const STAGE_CONFIG: Record<string, { label: string; color: string; description: string; isSequence: boolean }> = {
-  OPT_IN: { label: "Opt In", color: "bg-blue-500", description: "Just submitted", isSequence: true },
-  FOLLOW_UP_1: { label: "Follow Up 1", color: "bg-purple-500", description: "30s after opt-in", isSequence: true },
-  FOLLOW_UP_2: { label: "Follow Up 2", color: "bg-purple-400", description: "+25 hours", isSequence: true },
-  FOLLOW_UP_3: { label: "Follow Up 3", color: "bg-purple-300", description: "+47 hours", isSequence: true },
-  FOLLOW_UP_4: { label: "Follow Up 4", color: "bg-orange-400", description: "+23 hours", isSequence: true },
-  FOLLOW_UP_5: { label: "Follow Up 5", color: "bg-orange-500", description: "+24 hours", isSequence: true },
-  FINAL_FOLLOW_UP: { label: "Final Follow Up", color: "bg-red-400", description: "+30 days", isSequence: true },
-  COLD_LEAD: { label: "Cold Lead", color: "bg-gray-500", description: "Sequence complete", isSequence: true },
-  MANUAL_FOLLOW_UP: { label: "Manual Follow Up", color: "bg-yellow-500", description: "Paused - manual action", isSequence: false },
-  PRIORITY_LEAD: { label: "Priority Lead", color: "bg-green-500", description: "Paused - high priority", isSequence: false },
-  MEETING_SET: { label: "Meeting Set", color: "bg-cyan-500", description: "Meeting booked", isSequence: false },
-  CLOSED: { label: "Closed", color: "bg-neutral-600", description: "Deal closed", isSequence: false },
+const STAGE_CONFIG: Record<string, { label: string; color: string; description: string; group: "sequence" | "pause" | "meeting" }> = {
+  OPT_IN: { label: "Opt In", color: "bg-blue-500", description: "Just submitted", group: "sequence" },
+  FOLLOW_UP_1: { label: "Follow Up 1", color: "bg-purple-500", description: "30s after opt-in", group: "sequence" },
+  FOLLOW_UP_2: { label: "Follow Up 2", color: "bg-purple-400", description: "+25 hours", group: "sequence" },
+  FOLLOW_UP_3: { label: "Follow Up 3", color: "bg-purple-300", description: "+47 hours", group: "sequence" },
+  FOLLOW_UP_4: { label: "Follow Up 4", color: "bg-orange-400", description: "+23 hours", group: "sequence" },
+  FOLLOW_UP_5: { label: "Follow Up 5", color: "bg-orange-500", description: "+24 hours", group: "sequence" },
+  FINAL_FOLLOW_UP: { label: "Final Follow Up", color: "bg-red-400", description: "+30 days", group: "sequence" },
+  COLD_LEAD: { label: "Cold Lead", color: "bg-gray-500", description: "Sequence complete", group: "sequence" },
+  MANUAL_FOLLOW_UP: { label: "Manual Follow Up", color: "bg-yellow-500", description: "Paused - manual action", group: "pause" },
+  PRIORITY_LEAD: { label: "Priority Lead", color: "bg-green-500", description: "Paused - high priority", group: "pause" },
+  CLOSED: { label: "Closed", color: "bg-neutral-600", description: "Deal closed", group: "pause" },
+  MEETING_SCHEDULED: { label: "Meeting Scheduled", color: "bg-cyan-500", description: "Awaiting confirmation SMS", group: "meeting" },
+  MEETING_CONFIRMATION_SENT: { label: "Confirmation Sent", color: "bg-cyan-400", description: "Confirmation sent, awaiting day-of", group: "meeting" },
+  MEETING_DAY_REMINDER_SENT: { label: "Day-Of Reminder", color: "bg-teal-400", description: "Day-of reminder sent", group: "meeting" },
+  MEETING_1HR_REMINDER_SENT: { label: "1-Hour Reminder", color: "bg-teal-500", description: "1-hour reminder sent", group: "meeting" },
+  MEETING_5MIN_REMINDER_SENT: { label: "5-Min Reminder", color: "bg-emerald-500", description: "5-min reminder sent", group: "meeting" },
+  MEETING_COMPLETED: { label: "Meeting Completed", color: "bg-emerald-600", description: "Meeting time passed", group: "meeting" },
 };
 
 const SEQUENCE_STAGES = ["OPT_IN", "FOLLOW_UP_1", "FOLLOW_UP_2", "FOLLOW_UP_3", "FOLLOW_UP_4", "FOLLOW_UP_5", "FINAL_FOLLOW_UP", "COLD_LEAD"];
-const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "MEETING_SET", "CLOSED"];
+const PAUSE_STAGES = ["MANUAL_FOLLOW_UP", "PRIORITY_LEAD", "CLOSED"];
+const MEETING_STAGES = ["MEETING_SCHEDULED", "MEETING_CONFIRMATION_SENT", "MEETING_DAY_REMINDER_SENT", "MEETING_1HR_REMINDER_SENT", "MEETING_5MIN_REMINDER_SENT", "MEETING_COMPLETED"];
 
 function LeadCard({ 
   lead, 
@@ -253,25 +260,32 @@ function LeadCard({
                     zIndex: 9999 
                   }}
                 >
-                  {Object.entries(STAGE_CONFIG).map(([stage, config]) => (
-                    stage !== lead.stage && (
+                  {Object.entries(STAGE_CONFIG)
+                    .filter(([stage]) => stage !== lead.stage && !MEETING_STAGES.includes(stage))
+                    .map(([stage, config]) => (
                       <button
                         key={stage}
                         className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2"
                         onClick={() => {
-                          if (stage === "MEETING_SET") {
-                            onMeetingSet(lead);
-                          } else {
-                            onMoveStage(lead.id, stage);
-                          }
+                          onMoveStage(lead.id, stage);
                           setShowMoveMenu(false);
                         }}
                       >
                         <span className={`w-2 h-2 rounded-full ${config.color}`} />
                         {config.label}
                       </button>
-                    )
-                  ))}
+                    ))}
+                  <div className="border-t border-neutral-700 my-1" />
+                  <button
+                    className="w-full text-left px-2 py-1 text-xs hover:bg-neutral-700 rounded flex items-center gap-2 text-cyan-400"
+                    onClick={() => {
+                      onMeetingSet(lead);
+                      setShowMoveMenu(false);
+                    }}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-cyan-500" />
+                    Set Meeting
+                  </button>
                 </div>
               )}
             </div>
@@ -297,7 +311,7 @@ function StageColumn({
   onViewMessages: (lead: InternalLead) => void;
   onMeetingSet: (lead: InternalLead) => void;
 }) {
-  const config = STAGE_CONFIG[stage] || { label: stage, color: "bg-gray-500", description: "", isSequence: true };
+  const config = STAGE_CONFIG[stage] || { label: stage, color: "bg-gray-500", description: "", group: "sequence" as const };
   const stageLeads = leads.filter(l => l.stage === stage);
 
   return (
@@ -634,11 +648,27 @@ export default function InternalPipeline() {
                       />
                     ))}
                   </div>
-                  <div className="flex gap-3">
+                  <div className="flex gap-3 pr-4 border-r border-neutral-800">
                     <div className="text-xs text-neutral-500 writing-mode-vertical transform rotate-180 flex items-center justify-center px-2">
                       PAUSE STAGES
                     </div>
                     {PAUSE_STAGES.map(stage => (
+                      <StageColumn 
+                        key={stage} 
+                        stage={stage} 
+                        leads={leads}
+                        onMoveStage={handleMoveStage}
+                        onDelete={handleDelete}
+                        onViewMessages={handleViewMessages}
+                        onMeetingSet={handleMeetingSetOpen}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex gap-3">
+                    <div className="text-xs text-cyan-500 writing-mode-vertical transform rotate-180 flex items-center justify-center px-2">
+                      MEETINGS
+                    </div>
+                    {MEETING_STAGES.map(stage => (
                       <StageColumn 
                         key={stage} 
                         stage={stage} 
