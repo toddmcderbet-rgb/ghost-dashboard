@@ -201,6 +201,28 @@ async function sendMeetingStageMessage(
   }
 }
 
+function getMeetingDayReminderTimeUTC(meetingTimeUTC: Date): Date {
+  // Day-of reminder fires at 9:00 AM ET on the meeting day
+  // Convert meeting time to ET date, then find 9 AM ET on that day in UTC
+  const meetingDateET = meetingTimeUTC.toLocaleDateString("en-US", { timeZone: "America/New_York" });
+  const [month, day, year] = meetingDateET.split("/");
+  const dateStr = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+  
+  // Find ET offset on this date using the same method as the endpoint
+  const etFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit", hour12: false,
+  });
+  const checkDate = new Date(`${dateStr}T12:00:00Z`);
+  const etHour = parseInt(etFormatter.format(checkDate));
+  const etOffsetHours = etHour - 12; // -4 (EDT) or -5 (EST)
+  
+  // 9 AM ET in UTC = 9 - etOffsetHours (e.g., 9 - (-4) = 13:00 UTC for EDT)
+  const reminderUTC = new Date(`${dateStr}T00:00:00Z`);
+  reminderUTC.setUTCHours(9 - etOffsetHours, 0, 0, 0);
+  return reminderUTC;
+}
+
 async function processMeetingLeads(webhookUrl: string): Promise<void> {
   const allLeads = await storage.getAllInternalLeads();
   const meetingLeads = allLeads.filter(
@@ -212,28 +234,57 @@ async function processMeetingLeads(webhookUrl: string): Promise<void> {
   const now = new Date();
   
   for (const lead of meetingLeads) {
-    const meetingTime = new Date(lead.meetingScheduledAtET!);
-    const msUntilMeeting = meetingTime.getTime() - now.getTime();
+    const meetingTimeUTC = new Date(lead.meetingScheduledAtET!);
+    const msUntilMeeting = meetingTimeUTC.getTime() - now.getTime();
     
+    // Guard: require minimum 2 seconds between stage transitions to prevent fast-forwarding
+    if (lead.stageEnteredAt) {
+      const stageAge = now.getTime() - new Date(lead.stageEnteredAt).getTime();
+      if (stageAge < 5000) continue; // skip if entered stage less than 5s ago
+    }
+    
+    // STAGE: MEETING_SCHEDULED → send confirmation immediately
     if (lead.stage === "MEETING_SCHEDULED") {
       await sendMeetingStageMessage(lead, "MEETING_CONFIRMATION", "MEETING_CONFIRMATION_SENT", webhookUrl);
       await new Promise(resolve => setTimeout(resolve, 500));
       continue;
     }
     
+    // STAGE: MEETING_CONFIRMATION_SENT → wait until 9 AM ET on meeting day
     if (lead.stage === "MEETING_CONFIRMATION_SENT") {
-      const meetingDateET = meetingTime.toLocaleDateString("en-US", { timeZone: "America/New_York" });
-      const todayET = now.toLocaleDateString("en-US", { timeZone: "America/New_York" });
-      const currentHourET = parseInt(now.toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }));
+      const dayOfReminderUTC = getMeetingDayReminderTimeUTC(meetingTimeUTC);
       
-      if (meetingDateET === todayET && currentHourET >= 9) {
+      // Only fire if we've reached or passed 9 AM ET on the meeting day
+      if (now.getTime() >= dayOfReminderUTC.getTime()) {
+        // But skip if meeting is already past (don't send day-of for past meetings)
+        if (msUntilMeeting <= 0) {
+          console.log(`[MeetingPipeline] Meeting already passed for lead ${lead.id}, skipping to MEETING_COMPLETED`);
+          await storage.updateInternalLead(lead.id, {
+            stage: "MEETING_COMPLETED",
+            stageEnteredAt: now,
+            meetingAutomationStatus: "MEETING_COMPLETED",
+          });
+          continue;
+        }
         await sendMeetingStageMessage(lead, "MEETING_DAY_REMINDER", "MEETING_DAY_REMINDER_SENT", webhookUrl);
         await new Promise(resolve => setTimeout(resolve, 500));
       }
       continue;
     }
     
+    // STAGE: MEETING_DAY_REMINDER_SENT → wait until 1 hour before meeting
     if (lead.stage === "MEETING_DAY_REMINDER_SENT") {
+      // If meeting already passed, skip to completed
+      if (msUntilMeeting <= 0) {
+        console.log(`[MeetingPipeline] Meeting already passed for lead ${lead.id}, skipping to MEETING_COMPLETED`);
+        await storage.updateInternalLead(lead.id, {
+          stage: "MEETING_COMPLETED",
+          stageEnteredAt: now,
+          meetingAutomationStatus: "MEETING_COMPLETED",
+        });
+        continue;
+      }
+      // Fire when 1 hour or less remains
       if (msUntilMeeting <= 60 * 60 * 1000) {
         await sendMeetingStageMessage(lead, "MEETING_ONE_HOUR", "MEETING_1HR_REMINDER_SENT", webhookUrl);
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -241,7 +292,17 @@ async function processMeetingLeads(webhookUrl: string): Promise<void> {
       continue;
     }
     
+    // STAGE: MEETING_1HR_REMINDER_SENT → wait until 5 minutes before meeting
     if (lead.stage === "MEETING_1HR_REMINDER_SENT") {
+      if (msUntilMeeting <= 0) {
+        console.log(`[MeetingPipeline] Meeting already passed for lead ${lead.id}, skipping to MEETING_COMPLETED`);
+        await storage.updateInternalLead(lead.id, {
+          stage: "MEETING_COMPLETED",
+          stageEnteredAt: now,
+          meetingAutomationStatus: "MEETING_COMPLETED",
+        });
+        continue;
+      }
       if (msUntilMeeting <= 5 * 60 * 1000) {
         await sendMeetingStageMessage(lead, "MEETING_FIVE_MIN", "MEETING_5MIN_REMINDER_SENT", webhookUrl);
         await new Promise(resolve => setTimeout(resolve, 500));
@@ -249,12 +310,12 @@ async function processMeetingLeads(webhookUrl: string): Promise<void> {
       continue;
     }
     
+    // STAGE: MEETING_5MIN_REMINDER_SENT → wait until meeting time passes
     if (lead.stage === "MEETING_5MIN_REMINDER_SENT") {
       if (msUntilMeeting <= 0) {
-        const nowTs = new Date();
         await storage.updateInternalLead(lead.id, {
           stage: "MEETING_COMPLETED",
-          stageEnteredAt: nowTs,
+          stageEnteredAt: now,
           meetingAutomationStatus: "MEETING_COMPLETED",
         });
         console.log(`[MeetingPipeline] Lead ${lead.id} moved to MEETING_COMPLETED`);

@@ -564,11 +564,11 @@ export default function DashboardGrow() {
   });
 
   const meetingMutation = useMutation({
-    mutationFn: async ({ leadId, meetingScheduledAtET, meetingLink }: { leadId: string; meetingScheduledAtET: string; meetingLink: string }) => {
+    mutationFn: async ({ leadId, meetingDateStr, meetingTimeStr, meetingLink }: { leadId: string; meetingDateStr: string; meetingTimeStr: string; meetingLink: string }) => {
       const response = await fetch(`/api/internal-pipeline/leads/${leadId}/meeting`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ meetingScheduledAtET, meetingLink }),
+        body: JSON.stringify({ meetingDateStr, meetingTimeStr, meetingLink }),
       });
       if (!response.ok) throw new Error("Failed to schedule meeting");
       return response.json();
@@ -650,10 +650,10 @@ export default function DashboardGrow() {
 
   const handleConfirmMeeting = () => {
     if (!meetingLead || !meetingDate || !meetingTime || !meetingLink) return;
-    const etDateTime = `${meetingDate}T${meetingTime}:00`;
     meetingMutation.mutate({
       leadId: meetingLead.id,
-      meetingScheduledAtET: new Date(etDateTime).toISOString(),
+      meetingDateStr: meetingDate,
+      meetingTimeStr: meetingTime,
       meetingLink,
     });
   };

@@ -2511,20 +2511,65 @@ export async function registerRoutes(
   // Schedule meeting for a lead (move to MEETING_SCHEDULED, automation takes over)
   app.post("/api/internal-pipeline/leads/:id/meeting", async (req, res) => {
     try {
-      const { meetingScheduledAtET, meetingLink } = req.body;
-      if (!meetingScheduledAtET || !meetingLink) {
-        return res.status(400).json({ error: "meetingScheduledAtET and meetingLink are required" });
+      const { meetingDateStr, meetingTimeStr, meetingLink } = req.body;
+      if (!meetingDateStr || !meetingTimeStr || !meetingLink) {
+        return res.status(400).json({ error: "meetingDateStr, meetingTimeStr, and meetingLink are required" });
       }
 
+      // Convert ET date/time to proper UTC
+      // meetingDateStr = "2026-03-15", meetingTimeStr = "14:30"
+      // We construct a date string and interpret it in America/New_York timezone
+      const etDateTimeStr = `${meetingDateStr}T${meetingTimeStr}:00`;
+      
+      // Use Intl to find the ET offset for this specific date/time
+      const tempDate = new Date(etDateTimeStr + "Z"); // treat as UTC temporarily
+      const etFormatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/New_York",
+        year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit",
+        hour12: false,
+      });
+      
+      // Find UTC offset for America/New_York on this date
+      // Create a reference point and find what ET shows vs UTC
+      const jan = new Date(tempDate.getFullYear(), 0, 1);
+      const jul = new Date(tempDate.getFullYear(), 6, 1);
+      const janOffset = jan.getTimezoneOffset();
+      const julOffset = jul.getTimezoneOffset();
+      
+      // Determine if date is in EDT or EST by checking the target date
+      // EDT (UTC-4) is active roughly Mar second Sun to Nov first Sun
+      // EST (UTC-5) is active the rest of the year
+      const targetMonth = parseInt(meetingDateStr.split("-")[1]);
+      const targetDay = parseInt(meetingDateStr.split("-")[2]);
+      
+      // Simple DST check: create date in UTC and check ET representation
+      const checkDate = new Date(`${meetingDateStr}T12:00:00Z`);
+      const etParts = etFormatter.formatToParts(checkDate);
+      const etHour = parseInt(etParts.find(p => p.type === "hour")?.value || "0");
+      // If UTC 12:00 shows as 8:00 ET, offset is -4 (EDT). If 7:00, offset is -5 (EST).
+      const utcHour = 12;
+      const etOffsetHours = etHour - utcHour; // will be -4 or -5
+      
+      // Now construct proper UTC time: ET time minus offset = UTC time
+      // If meeting is at 2:30 PM ET (EDT, offset -4): UTC = 14:30 - (-4) = 18:30 UTC
+      const [hourStr, minStr] = meetingTimeStr.split(":");
+      const meetingHourET = parseInt(hourStr);
+      const meetingMinET = parseInt(minStr);
+      
+      const meetingTimeUTC = new Date(`${meetingDateStr}T00:00:00Z`);
+      meetingTimeUTC.setUTCHours(meetingHourET - etOffsetHours, meetingMinET, 0, 0);
+
       const now = new Date();
-      const meetingTime = new Date(meetingScheduledAtET);
+
+      console.log(`[Meeting] ET input: ${etDateTimeStr}, ET offset: ${etOffsetHours}h, UTC result: ${meetingTimeUTC.toISOString()}`);
 
       const lead = await storage.updateInternalLead(req.params.id, {
         stage: "MEETING_SCHEDULED",
         stageEnteredAt: now,
         timerStatus: "paused",
         nextFireAt: null,
-        meetingScheduledAtET: meetingTime,
+        meetingScheduledAtET: meetingTimeUTC,
         meetingLink,
         meetingSetAt: now,
         meetingAutomationStatus: "scheduled",
@@ -2534,7 +2579,7 @@ export async function registerRoutes(
         return res.status(404).json({ error: "Lead not found" });
       }
 
-      console.log(`[Meeting] Lead ${lead.fullName} scheduled for meeting at ${meetingTime.toISOString()}`);
+      console.log(`[Meeting] Lead ${lead.fullName} scheduled for meeting at ${meetingTimeUTC.toISOString()} (${etDateTimeStr} ET)`);
       res.json(lead);
     } catch (error) {
       console.error("Schedule meeting error:", error);

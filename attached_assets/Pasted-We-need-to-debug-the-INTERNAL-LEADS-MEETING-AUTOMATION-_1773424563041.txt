@@ -1,0 +1,91 @@
+We need to debug the INTERNAL LEADS MEETING AUTOMATION scheduling logic.
+
+This is NOT a Zapier issue.
+This is NOT a feature request.
+This is a strict bugfix.
+
+CURRENT BUG
+When a meeting is set on an internal lead:
+
+Expected behavior:
+1. Confirmation message webhook should fire immediately.
+2. Lead should move into “Confirmation Sent”.
+3. Future reminder messages should be scheduled based on the meeting datetime:
+   - Day-of reminder at 9:00 AM (lead’s local timezone)
+   - 1-hour reminder before meeting
+   - 5-minute reminder before meeting
+4. Lead should move through stages ONLY when those scheduled reminders are actually triggered.
+
+Actual behavior:
+- Lead is being pushed instantly through ALL reminder stages.
+- No timing delays are being respected.
+- Webhook confirmation message is not reliably firing.
+- This suggests the scheduler / delayed job logic is broken or not being used.
+
+SCOPE (VERY IMPORTANT)
+ONLY debug the INTERNAL LEADS meeting automation.
+DO NOT touch:
+- client leads system
+- lead credits
+- budgets
+- onboarding
+- external pipelines
+- unrelated SMS automations
+
+STRICT DEBUG TASKS
+
+Please trace the exact flow when a meeting is set:
+
+1. Where is meetingScheduledAtET stored?
+2. After meeting is set, what function schedules reminder jobs?
+3. Are delayed jobs being created (queue / cron / timeout / scheduler)?
+4. Are reminder stage transitions happening based on:
+   - real scheduled execution
+   OR
+   - immediate synchronous logic?
+5. Why is the lead instantly moving into:
+   - Day-Of Reminder
+   - 1-Hour Reminder
+   - 5-Min Reminder?
+
+We need confirmation of whether:
+- the scheduler is missing
+- the delay calculation is wrong (e.g. negative time → triggers immediately)
+- timezone conversion is wrong
+- the system is comparing ET time to server UTC incorrectly
+- or stage transitions are being triggered on meeting creation instead of reminder execution
+
+REQUIRED FIX
+
+Meeting automation must work like this:
+
+ON MEETING SET:
+- send confirmation webhook immediately
+- move lead → Confirmation Sent
+
+THEN schedule delayed jobs:
+- job A → run at meetingDate 9:00 AM (local timezone)
+- job B → run at meetingDateTime minus 1 hour
+- job C → run at meetingDateTime minus 5 minutes
+
+ONLY when each job executes:
+- send webhook
+- move lead to the corresponding stage
+
+DO NOT move stages ahead of time.
+
+IMPORTANT EDGE CASE
+If scheduled time is already in the past:
+- skip that reminder
+- DO NOT fast-forward all stages
+
+WHAT I NEED BACK
+Please report:
+
+- which file handles meeting automation scheduling
+- whether delayed jobs are actually being created
+- how timezone is being converted
+- why reminders are executing immediately
+- and what exact fix is implemented
+
+Goal: make meeting reminders truly time-based and reliable.
