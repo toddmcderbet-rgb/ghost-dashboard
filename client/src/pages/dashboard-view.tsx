@@ -819,7 +819,7 @@ export default function DashboardView() {
                         />
                         <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={() => {
                           const dollars = parseFloat(budgetAmount);
-                          if (!isNaN(dollars) && dollars > 0) {
+                          if (!isNaN(dollars) && dollars !== 0) {
                             budgetMutation.mutate({ id: client.id, deltaCents: Math.round(dollars * 100) });
                           }
                         }} data-testid={`button-save-budget-${client.id}`}>
