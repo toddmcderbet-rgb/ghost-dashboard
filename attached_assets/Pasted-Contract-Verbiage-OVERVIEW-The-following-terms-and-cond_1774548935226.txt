@@ -1,0 +1,24 @@
+Contract Verbiage
+
+OVERVIEW
+The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties. Clients are billed per qualified lead delivered. A qualified lead includes, at minimum: Name, Phone number, A prospect actively requesting services relevant to the Client.
+
++ PAYMENT POLICY
+Ghost Leads operates on a pay-per-lead pricing model. Lead pricing varies by market, channel, competition, and performance, and typically ranges between $75–$150 per qualified lead. Lead pricing may vary at Ghost Leads’ discretion based on market conditions, performance, and campaign requirements.
+To commence services, the Client submits an initial $150 onboarding payment. This payment is not a setup fee and is applied in full as lead credit toward the Client’s first delivered leads. If no leads are delivered, this onboarding payment is fully refundable.
+
++ LEAD BILLING STRUCTURE
+Leads are delivered instantly, exclusively assigned to the Client, and are never shared or resold. Charges are processed automatically through Stripe. Ghost Leads does not guarantee conversion, appointment booking, or project completion. A lead is considered valid upon delivery if it meets the qualification criteria, regardless of the Client’s ability to contact, close, or convert the prospect. All charges for delivered leads that meet the qualification criteria are final. Refunds are not issued for delivered leads.
+There are no monthly retainers, long-term contracts, or minimum commitments.
+
++ AD SPEND & PERFORMANCE
+Ghost Leads covers advertising spend as part of its performance-based model. External factors such as platform policy changes, competition, seasonality, and performance fluctuations may affect lead volume, cost, and delivery consistency.
+Ghost Leads reserves the right to adjust pacing, pause campaigns, or revise lead pricing within the stated range as needed. Performance, volume, and delivery consistency are not guaranteed.
+
++ RIGHTS & OWNERSHIP
+Ghost Leads retains ownership of all creative assets, advertising systems, tracking infrastructure, and internal tooling used to generate leads. Clients are granted usage rights solely for the purpose of receiving leads during active campaigns. Assets and systems may not be resold, duplicated, or redistributed without written consent.
+
++ RUN TIME
+The Client may pause or request changes to campaigns at any time with reasonable notice.
+Ghost Leads reserves the right to pause or stop campaigns due to performance, compliance issues, or platform restrictions.
+Once leads are delivered, charges are final. To maintain consistent lead delivery, the Client agrees to maintain a minimum lead budget of $150 within the Ghost Leads platform. The Client authorizes Ghost Leads to automatically charge the payment method on file to replenish the lead budget as needed to ensure uninterrupted service and consistent lead flow.

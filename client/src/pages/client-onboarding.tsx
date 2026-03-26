@@ -336,7 +336,7 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">OVERVIEW</h3>
                         <p className="text-muted-foreground text-xs">
-                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties.
+                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties. Clients are billed per qualified lead delivered. A qualified lead includes, at minimum: Name, Phone number, A prospect actively requesting services relevant to the Client.
                         </p>
                       </div>
                       <div>
@@ -348,7 +348,7 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ LEAD BILLING STRUCTURE</h3>
                         <p className="text-muted-foreground text-xs">
-                          Clients are billed per qualified lead delivered. A qualified lead includes, at minimum: a name, phone number, and a prospect actively requesting services relevant to the Client. Leads are <strong>delivered instantly, exclusively assigned to the Client, and are never shared or resold</strong>. Charges are processed automatically through Stripe. Ghost Leads does not guarantee conversion, appointment booking, or project completion. A lead is considered valid upon delivery if it meets the qualification criteria, regardless of the Client's ability to contact, close, or convert the prospect. <strong>All charges for delivered leads that meet the qualification criteria are final.</strong> Refund requests for delivered leads that meet qualification criteria will not be honored. There are <strong>no monthly retainers, long-term contracts, or minimum commitments</strong>.
+                          Leads are <strong>delivered instantly, exclusively assigned to the Client, and are never shared or resold</strong>. Charges are processed automatically through Stripe. Ghost Leads does not guarantee conversion, appointment booking, or project completion. A lead is considered valid upon delivery if it meets the qualification criteria, regardless of the Client's ability to contact, close, or convert the prospect. <strong>All charges for delivered leads that meet the qualification criteria are final.</strong> Refund requests for delivered leads that meet qualification criteria will not be honored. There are <strong>no monthly retainers, long-term contracts, or minimum commitments</strong>.
                         </p>
                       </div>
                       <div>
