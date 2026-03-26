@@ -346,13 +346,13 @@ export default function ClientOnboarding() {
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ LEAD BILLING STRUCTURE</h3>
                         <p className="text-muted-foreground text-xs">
-                          Leads are <strong>delivered instantly, exclusively assigned to the Client, and are never shared or resold</strong>. Charges are processed automatically through Stripe. Ghost Leads does not guarantee conversion, appointment booking, or project completion. A lead is considered valid upon delivery if it meets the qualification criteria, regardless of the Client's ability to contact, close, or convert the prospect. <strong>All charges for delivered leads that meet the qualification criteria are final.</strong> Refund requests for delivered leads that meet qualification criteria will not be honored. There are <strong>no monthly retainers, long-term contracts, or minimum commitments</strong>.
+                          Leads are <strong>delivered instantly, exclusively assigned to the Client, and are never shared or resold</strong>. Charges are processed automatically through Stripe. Ghost Leads does not guarantee conversion, appointment booking, or project completion. A lead is considered valid upon delivery if it meets the qualification criteria, regardless of the Client's ability to contact, close, or convert the prospect. <strong>All charges for delivered leads that meet the qualification criteria are final.</strong> Refund requests for delivered leads that meet qualification criteria will not be honored.
                         </p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ RIGHTS & OWNERSHIP</h3>
                         <p className="text-muted-foreground text-xs">
-                          Ghost Leads retains ownership of all creative assets, advertising systems, tracking infrastructure, and internal tooling used to generate leads. Clients are granted usage rights solely for the purpose of receiving leads during active campaigns. Assets and systems may not be resold, duplicated, or redistributed without written consent.
+                          Ghost Leads retains ownership of all creative assets, advertising systems, tracking infrastructure, and internal tooling used to generate leads. Clients are granted usage rights solely for the purpose of receiving leads during active campaigns. Assets and systems may not be resold, duplicated, or redistributed without written consent. There are <strong>no monthly retainers, long-term contracts, or minimum commitments</strong>.
                         </p>
                       </div>
                       <div>
