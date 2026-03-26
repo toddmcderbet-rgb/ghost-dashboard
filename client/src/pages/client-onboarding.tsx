@@ -335,9 +335,7 @@ export default function ClientOnboarding() {
                     <div className="grid md:grid-cols-2 gap-6 text-sm">
                       <div>
                         <h3 className="font-bold text-primary mb-2">OVERVIEW</h3>
-                        <p className="text-muted-foreground text-xs">
-                          The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties. Clients are billed per qualified lead delivered. A qualified lead includes, at minimum: Name, Phone number, A prospect actively requesting services relevant to the Client.
-                        </p>
+                        <p className="text-muted-foreground text-xs">The following terms and conditions outline the agreement between the Client and Ghost Leads regarding performance-based lead generation services. By signing below, both parties acknowledge their understanding and acceptance of these terms. This agreement establishes transparency, clear expectations, and protects the interests of both parties. Clients are billed per qualified lead delivered. A qualified lead includes, at minimum: Name, Phone number, A prospect actively requesting services from the Client.</p>
                       </div>
                       <div>
                         <h3 className="font-bold text-primary mb-2">+ PAYMENT POLICY</h3>
