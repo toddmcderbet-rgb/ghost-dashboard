@@ -107,11 +107,35 @@ export interface OverviewMetrics {
   totalAdSpend: number;
   totalProfit: number;
   activeClients: number;
+  vaPayroll: number;
+  softwareStack: number;
 }
 
 export async function getOverviewMetrics(month: string): Promise<OverviewMetrics> {
   const response = await fetch(`${API_BASE}/admin/overview-metrics?month=${month}`);
   if (!response.ok) throw new Error("Failed to fetch overview metrics");
+  return response.json();
+}
+
+export interface MonthlyFinancials {
+  month: string;
+  vaPayroll: string;
+  softwareStack: string;
+}
+
+export async function getMonthlyFinancials(month: string): Promise<MonthlyFinancials> {
+  const response = await fetch(`${API_BASE}/admin/monthly-financials?month=${month}`);
+  if (!response.ok) throw new Error("Failed to fetch monthly financials");
+  return response.json();
+}
+
+export async function updateMonthlyFinancials(month: string, data: { vaPayroll?: number; softwareStack?: number }): Promise<MonthlyFinancials> {
+  const response = await fetch(`${API_BASE}/admin/monthly-financials?month=${month}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error("Failed to update monthly financials");
   return response.json();
 }
 

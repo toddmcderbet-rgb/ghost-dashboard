@@ -86,7 +86,9 @@ import {
   type InsertScraperMessageLog,
   type InsertAccountFactoryJob,
   monthlyAdSpend,
-  type MonthlyAdSpend
+  monthlyFinancials,
+  type MonthlyAdSpend,
+  type MonthlyFinancials
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -1235,6 +1237,34 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  // Monthly Financials (VA Payroll + Software Stack)
+  async getMonthlyFinancials(month: string): Promise<MonthlyFinancials | undefined> {
+    const [record] = await db.select().from(monthlyFinancials).where(eq(monthlyFinancials.month, month));
+    return record || undefined;
+  }
+
+  async upsertMonthlyFinancials(month: string, data: { vaPayroll?: number; softwareStack?: number }): Promise<MonthlyFinancials> {
+    const existing = await this.getMonthlyFinancials(month);
+    if (existing) {
+      const updateData: Record<string, string> = {};
+      if (data.vaPayroll !== undefined) updateData.vaPayroll = String(data.vaPayroll);
+      if (data.softwareStack !== undefined) updateData.softwareStack = String(data.softwareStack);
+      const [updated] = await db.update(monthlyFinancials)
+        .set(updateData)
+        .where(eq(monthlyFinancials.month, month))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(monthlyFinancials)
+      .values({
+        month,
+        vaPayroll: String(data.vaPayroll ?? 0),
+        softwareStack: String(data.softwareStack ?? 0),
+      })
+      .returning();
+    return created;
+  }
+
   // Monthly overview metrics aggregation
   async getMonthlyOverviewMetrics(month: string): Promise<{
     totalLeads: number;
@@ -1243,6 +1273,8 @@ export class DatabaseStorage implements IStorage {
     totalAdSpend: number;
     totalProfit: number;
     activeClients: number;
+    vaPayroll: number;
+    softwareStack: number;
   }> {
     const startDate = new Date(`${month}-01T00:00:00.000Z`);
     const [year, mon] = month.split("-").map(Number);
@@ -1277,7 +1309,12 @@ export class DatabaseStorage implements IStorage {
     const adSpendRecords = await this.getAllMonthlyAdSpend(month);
     const totalAdSpend = adSpendRecords.reduce((sum, r) => sum + parseFloat(r.amount || "0"), 0);
 
-    const totalProfit = totalRevenue - totalAdSpend;
+    // Monthly financials: VA Payroll + Software Stack
+    const financials = await this.getMonthlyFinancials(month);
+    const vaPayroll = financials ? parseFloat(financials.vaPayroll || "0") : 0;
+    const softwareStack = financials ? parseFloat(financials.softwareStack || "0") : 0;
+
+    const totalProfit = totalRevenue - totalAdSpend - vaPayroll - softwareStack;
 
     // Active clients: clients with at least 1 billable delivered lead in this month
     const clientIdsWithLeads = new Set(
@@ -1285,7 +1322,7 @@ export class DatabaseStorage implements IStorage {
     );
     const activeClients = clientIdsWithLeads.size;
 
-    return { totalLeads, totalRevenue, avgLeadCost, totalAdSpend, totalProfit, activeClients };
+    return { totalLeads, totalRevenue, avgLeadCost, totalAdSpend, totalProfit, activeClients, vaPayroll, softwareStack };
   }
 }
 

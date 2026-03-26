@@ -937,6 +937,47 @@ export async function registerRoutes(
     }
   });
 
+  // Admin: Monthly Financials (VA Payroll + Software Stack)
+  app.get("/api/admin/monthly-financials", async (req, res) => {
+    try {
+      const month = (req.query.month as string) || new Date().toISOString().slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ error: "Invalid month format. Use YYYY-MM" });
+      }
+      const record = await storage.getMonthlyFinancials(month);
+      res.json(record || { month, vaPayroll: "0", softwareStack: "0" });
+    } catch (error) {
+      console.error("Monthly financials fetch error:", error);
+      res.status(500).json({ error: "Failed to fetch monthly financials" });
+    }
+  });
+
+  app.patch("/api/admin/monthly-financials", async (req, res) => {
+    try {
+      const month = (req.query.month as string) || new Date().toISOString().slice(0, 7);
+      if (!/^\d{4}-\d{2}$/.test(month)) {
+        return res.status(400).json({ error: "Invalid month format. Use YYYY-MM" });
+      }
+      const { vaPayroll, softwareStack } = req.body;
+      const data: { vaPayroll?: number; softwareStack?: number } = {};
+      if (vaPayroll !== undefined) {
+        const v = parseFloat(vaPayroll);
+        if (isNaN(v) || v < 0) return res.status(400).json({ error: "vaPayroll must be a non-negative number" });
+        data.vaPayroll = v;
+      }
+      if (softwareStack !== undefined) {
+        const v = parseFloat(softwareStack);
+        if (isNaN(v) || v < 0) return res.status(400).json({ error: "softwareStack must be a non-negative number" });
+        data.softwareStack = v;
+      }
+      const record = await storage.upsertMonthlyFinancials(month, data);
+      res.json(record);
+    } catch (error) {
+      console.error("Monthly financials update error:", error);
+      res.status(500).json({ error: "Failed to update monthly financials" });
+    }
+  });
+
   // Admin: Get/Set monthly ad spend for a client
   app.get("/api/admin/monthly-ad-spend", async (req, res) => {
     try {

@@ -40,12 +40,12 @@ import { Link } from "wouter";
 import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveContainer } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget, updateCreativeCadence } from "@/lib/api";
+import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget, updateCreativeCadence, updateMonthlyFinancials } from "@/lib/api";
 import { toast } from "sonner";
 import { format, eachDayOfInterval, startOfDay, differenceInDays } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
 
-type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit";
+type StatKey = "revenue" | "leads" | "avgCost" | "activeClients" | "adSpend" | "profit" | "vaPayroll" | "softwareStack";
 
 function getCurrentMonth() {
   return new Date().toISOString().slice(0, 7);
@@ -80,7 +80,12 @@ export default function DashboardView() {
     activeClients: true,
     adSpend: true,
     profit: true,
+    vaPayroll: true,
+    softwareStack: true,
   });
+  const [editFinancialOpen, setEditFinancialOpen] = useState(false);
+  const [editFinancialKey, setEditFinancialKey] = useState<"vaPayroll" | "softwareStack" | null>(null);
+  const [editFinancialValue, setEditFinancialValue] = useState("");
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   
@@ -171,6 +176,21 @@ export default function DashboardView() {
     },
   });
 
+  const monthlyFinancialsMutation = useMutation({
+    mutationFn: ({ month, data }: { month: string; data: { vaPayroll?: number; softwareStack?: number } }) =>
+      updateMonthlyFinancials(month, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["overviewMetrics", selectedMonth] });
+      toast.success("Saved");
+      setEditFinancialOpen(false);
+      setEditFinancialKey(null);
+      setEditFinancialValue("");
+    },
+    onError: () => {
+      toast.error("Failed to save");
+    },
+  });
+
   const showBudgetMutation = useMutation({
     mutationFn: ({ id, showLeadBudget }: { id: string; showLeadBudget: boolean }) =>
       updateShowLeadBudget(id, showLeadBudget),
@@ -241,6 +261,8 @@ export default function DashboardView() {
   const totalProfit = overviewMetrics?.totalProfit ?? 0;
   const activeClientsCount = overviewMetrics?.activeClients ?? 0;
   const avgLeadCost = overviewMetrics?.avgLeadCost ?? 0;
+  const vaPayrollValue = overviewMetrics?.vaPayroll ?? 0;
+  const softwareStackValue = overviewMetrics?.softwareStack ?? 0;
 
   const getClientMonthlyAdSpend = (clientId: string) => {
     const record = monthlyAdSpendData.find(r => r.clientId === clientId);
@@ -403,12 +425,14 @@ export default function DashboardView() {
   };
 
   const statConfigs = [
-    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: `${formatMonthLabel(selectedMonth)}` },
-    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: `${formatMonthLabel(selectedMonth)}` },
-    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: `$${avgLeadCost.toFixed(2)}`, icon: ArrowUpRight, description: totalLeads > 0 ? `Per billable lead` : "No leads this month" },
-    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "With leads this month" },
-    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(totalAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients" },
-    { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(totalProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue - Ad Spend" },
+    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
+    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
+    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: `$${avgLeadCost.toFixed(2)}`, icon: ArrowUpRight, description: totalLeads > 0 ? `Per billable lead` : "No leads this month", editable: false },
+    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "With leads this month", editable: false },
+    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(totalAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients", editable: false },
+    { key: "vaPayroll" as StatKey, title: "VA Payroll", value: `$${Math.round(vaPayrollValue).toLocaleString()}`, icon: DollarSign, description: "Click to edit", editable: true },
+    { key: "softwareStack" as StatKey, title: "Software Stack", value: `$${Math.round(softwareStackValue).toLocaleString()}`, icon: DollarSign, description: "Click to edit", editable: true },
+    { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(totalProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue − Ad Spend − VA − Software", editable: false },
   ];
 
   const visibleCards = statConfigs.filter(stat => visibleStats[stat.key]);
@@ -560,15 +584,93 @@ export default function DashboardView() {
 
         <div className={`grid gap-4 ${visibleCards.length <= 2 ? "md:grid-cols-2" : visibleCards.length <= 3 ? "md:grid-cols-3" : "md:grid-cols-2 lg:grid-cols-3"}`}>
           {visibleCards.map((stat) => (
-            <StatCard 
-              key={stat.key}
-              title={stat.title} 
-              value={stat.value} 
-              icon={stat.icon}
-              description={stat.description}
-            />
+            stat.editable ? (
+              <div
+                key={stat.key}
+                className="cursor-pointer group"
+                onClick={() => {
+                  const financialKey = stat.key as "vaPayroll" | "softwareStack";
+                  const currentVal = financialKey === "vaPayroll" ? vaPayrollValue : softwareStackValue;
+                  setEditFinancialKey(financialKey);
+                  setEditFinancialValue(String(Math.round(currentVal)));
+                  setEditFinancialOpen(true);
+                }}
+                data-testid={`card-${stat.key}`}
+              >
+                <StatCard
+                  title={stat.title}
+                  value={stat.value}
+                  icon={stat.icon}
+                  description={stat.description}
+                />
+              </div>
+            ) : (
+              <StatCard 
+                key={stat.key}
+                title={stat.title} 
+                value={stat.value} 
+                icon={stat.icon}
+                description={stat.description}
+              />
+            )
           ))}
         </div>
+
+        {/* Edit Financial Dialog */}
+        <Dialog open={editFinancialOpen} onOpenChange={setEditFinancialOpen}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle>
+                {editFinancialKey === "vaPayroll" ? "VA Payroll" : "Software Stack"} — {formatMonthLabel(selectedMonth)}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-2">
+              <div className="space-y-1">
+                <label className="text-sm text-muted-foreground">Amount ($)</label>
+                <Input
+                  type="number"
+                  min="0"
+                  placeholder="0"
+                  value={editFinancialValue}
+                  onChange={(e) => setEditFinancialValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      const amount = parseFloat(editFinancialValue);
+                      if (!isNaN(amount) && amount >= 0 && editFinancialKey) {
+                        monthlyFinancialsMutation.mutate({
+                          month: selectedMonth,
+                          data: { [editFinancialKey]: amount },
+                        });
+                      }
+                    }
+                  }}
+                  autoFocus
+                  data-testid="input-financial-amount"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" onClick={() => setEditFinancialOpen(false)} data-testid="button-cancel-financial">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => {
+                    const amount = parseFloat(editFinancialValue);
+                    if (!isNaN(amount) && amount >= 0 && editFinancialKey) {
+                      monthlyFinancialsMutation.mutate({
+                        month: selectedMonth,
+                        data: { [editFinancialKey]: amount },
+                      });
+                    }
+                  }}
+                  disabled={monthlyFinancialsMutation.isPending}
+                  data-testid="button-save-financial"
+                >
+                  {monthlyFinancialsMutation.isPending ? "Saving..." : "Save"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         <div className="bg-card border border-border rounded-lg shadow-sm">
           <div className="p-6 border-b border-border flex justify-between items-center">

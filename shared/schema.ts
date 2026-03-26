@@ -878,3 +878,15 @@ export const monthlyAdSpend = pgTable("monthly_ad_spend", {
 export const insertMonthlyAdSpendSchema = createInsertSchema(monthlyAdSpend).omit({ id: true });
 export type InsertMonthlyAdSpend = z.infer<typeof insertMonthlyAdSpendSchema>;
 export type MonthlyAdSpend = typeof monthlyAdSpend.$inferSelect;
+
+// Monthly Financials - per-month VA Payroll and Software Stack costs
+export const monthlyFinancials = pgTable("monthly_financials", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  month: varchar("month", { length: 7 }).notNull().unique(), // "YYYY-MM" format
+  vaPayroll: decimal("va_payroll", { precision: 10, scale: 2 }).notNull().default("0"),
+  softwareStack: decimal("software_stack", { precision: 10, scale: 2 }).notNull().default("0"),
+});
+
+export const insertMonthlyFinancialsSchema = createInsertSchema(monthlyFinancials).omit({ id: true });
+export type InsertMonthlyFinancials = z.infer<typeof insertMonthlyFinancialsSchema>;
+export type MonthlyFinancials = typeof monthlyFinancials.$inferSelect;
