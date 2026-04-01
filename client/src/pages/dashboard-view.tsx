@@ -41,6 +41,7 @@ import { AreaChart, Area, XAxis, YAxis, Tooltip as RechartsTooltip, ResponsiveCo
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getAllClients, getAllLeads, updateClientStatus, updateClientAdSpend, updateClientBalance, updateClientLeadBudget, getLeadsByClientId, updateLead, deleteLead, getOverviewMetrics, getMonthlyAdSpend, updateMonthlyAdSpend, updateShowLeadBudget, updateCreativeCadence, updateMonthlyFinancials } from "@/lib/api";
+import { getDemoMetrics, getDemoClients, getDemoChartData, getDemoMonthlyAdSpend } from "@/lib/mock-overview-data";
 import { toast } from "sonner";
 import { format, eachDayOfInterval, startOfDay, differenceInDays } from "date-fns";
 import type { Lead, Client } from "@shared/schema";
@@ -104,6 +105,7 @@ export default function DashboardView() {
   const [budgetAmount, setBudgetAmount] = useState("");
   const [creativeCadenceConfirmId, setCreativeCadenceConfirmId] = useState<string | null>(null);
   const [sortByCreativeCadence, setSortByCreativeCadence] = useState<"asc" | "desc" | null>("asc");
+  const [demoMode, setDemoMode] = useState(false);
 
   // Fetch clients and leads
   const { data: clients = [] } = useQuery({
@@ -264,7 +266,19 @@ export default function DashboardView() {
   const vaPayrollValue = overviewMetrics?.vaPayroll ?? 0;
   const softwareStackValue = overviewMetrics?.softwareStack ?? 0;
 
+  // Demo-mode overrides — never reads from the database
+  const demoData = demoMode ? getDemoMetrics(selectedMonth) : null;
+  const displayRevenue       = demoData?.totalRevenue    ?? totalRevenue;
+  const displayLeads         = demoData?.totalLeads      ?? totalLeads;
+  const displayAdSpend       = demoData?.totalAdSpend    ?? totalAdSpend;
+  const displayProfit        = demoData?.totalProfit     ?? totalProfit;
+  const displayActiveClients = demoData?.activeClients   ?? activeClientsCount;
+  const displayAvgLeadCost   = demoData?.avgLeadCost     ?? avgLeadCost;
+  const displayVaPayroll     = demoData?.vaPayroll       ?? vaPayrollValue;
+  const displaySoftwareStack = demoData?.softwareStack   ?? softwareStackValue;
+
   const getClientMonthlyAdSpend = (clientId: string) => {
+    if (demoMode) return getDemoMonthlyAdSpend(clientId, selectedMonth);
     const record = monthlyAdSpendData.find(r => r.clientId === clientId);
     return record ? parseFloat(record.amount) : 0;
   };
@@ -425,14 +439,14 @@ export default function DashboardView() {
   };
 
   const statConfigs = [
-    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(totalRevenue).toLocaleString()}`, icon: DollarSign, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
-    { key: "leads" as StatKey, title: "Total Leads Delivered", value: totalLeads, icon: Users, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
-    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: `$${avgLeadCost.toFixed(2)}`, icon: ArrowUpRight, description: totalLeads > 0 ? `Per billable lead` : "No leads this month", editable: false },
-    { key: "activeClients" as StatKey, title: "Active Clients", value: activeClientsCount, icon: Activity, description: "With leads this month", editable: false },
-    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(totalAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients", editable: false },
-    { key: "vaPayroll" as StatKey, title: "VA Payroll", value: `$${Math.round(vaPayrollValue).toLocaleString()}`, icon: DollarSign, description: "Click to edit", editable: true },
-    { key: "softwareStack" as StatKey, title: "Software Stack", value: `$${Math.round(softwareStackValue).toLocaleString()}`, icon: DollarSign, description: "Click to edit", editable: true },
-    { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(totalProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue − Ad Spend − VA − Software", editable: false },
+    { key: "revenue" as StatKey, title: "Total Revenue", value: `$${Math.round(displayRevenue).toLocaleString()}`, icon: DollarSign, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
+    { key: "leads" as StatKey, title: "Total Leads Delivered", value: displayLeads, icon: Users, description: `${formatMonthLabel(selectedMonth)}`, editable: false },
+    { key: "avgCost" as StatKey, title: "Avg. Lead Cost", value: `$${displayAvgLeadCost.toFixed(2)}`, icon: ArrowUpRight, description: displayLeads > 0 ? `Per billable lead` : "No leads this month", editable: false },
+    { key: "activeClients" as StatKey, title: "Active Clients", value: displayActiveClients, icon: Activity, description: "With leads this month", editable: false },
+    { key: "adSpend" as StatKey, title: "Total Ad Spend", value: `$${Math.round(displayAdSpend).toLocaleString()}`, icon: TrendingUp, description: "Across all clients", editable: false },
+    { key: "vaPayroll" as StatKey, title: "VA Payroll", value: `$${Math.round(displayVaPayroll).toLocaleString()}`, icon: DollarSign, description: demoMode ? "Demo value" : "Click to edit", editable: !demoMode },
+    { key: "softwareStack" as StatKey, title: "Software Stack", value: `$${Math.round(displaySoftwareStack).toLocaleString()}`, icon: DollarSign, description: demoMode ? "Demo value" : "Click to edit", editable: !demoMode },
+    { key: "profit" as StatKey, title: "Total Profit", value: `$${Math.round(displayProfit).toLocaleString()}`, icon: DollarSign, description: "Revenue − Ad Spend − VA − Software", editable: false },
   ];
 
   const visibleCards = statConfigs.filter(stat => visibleStats[stat.key]);
@@ -461,6 +475,11 @@ export default function DashboardView() {
       };
     });
   }, [leads, selectedMonth]);
+
+  const displayChartData = demoMode ? getDemoChartData(selectedMonth) : overviewChartData;
+  const displayTableClients: typeof sortedClients = demoMode
+    ? (getDemoClients() as unknown as typeof sortedClients)
+    : sortedClients;
 
   return (
     <DashboardLayout>
@@ -499,8 +518,25 @@ export default function DashboardView() {
           </div>
         </div>
 
+        {demoMode && (
+          <div className="flex items-center gap-3 px-4 py-2.5 rounded-lg border border-yellow-500/40 bg-yellow-500/10 text-yellow-400 text-sm font-medium" data-testid="banner-demo-mode">
+            <span className="inline-block w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />
+            Demo Mode — Data is simulated and does not reflect live activity
+          </div>
+        )}
+
         <div className="flex items-center justify-between">
           <div></div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant={demoMode ? "default" : "outline"}
+              size="sm"
+              className={`gap-2 ${demoMode ? "bg-yellow-500 text-black hover:bg-yellow-400" : ""}`}
+              onClick={() => setDemoMode(prev => !prev)}
+              data-testid="button-toggle-demo-mode"
+            >
+              {demoMode ? "Exit Demo" : "Demo Mode"}
+            </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="sm" className="gap-2" data-testid="button-customize-stats">
@@ -530,6 +566,7 @@ export default function DashboardView() {
               </div>
             </DropdownMenuContent>
           </DropdownMenu>
+          </div>
         </div>
 
         <Card className="bg-card border-border">
@@ -539,7 +576,7 @@ export default function DashboardView() {
           <CardContent>
             <div className="h-[200px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={overviewChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <AreaChart data={displayChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="adminLeadGradient" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
@@ -551,7 +588,7 @@ export default function DashboardView() {
                     axisLine={false}
                     tickLine={false}
                     tick={{ fill: '#6b7280', fontSize: 10 }}
-                    interval={Math.max(0, Math.floor(overviewChartData.length / 10))}
+                    interval={Math.max(0, Math.floor(displayChartData.length / 10))}
                   />
                   <YAxis
                     axisLine={false}
@@ -715,7 +752,7 @@ export default function DashboardView() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {sortedClients.map((client) => (
+              {displayTableClients.map((client) => (
                 <TableRow key={client.id} data-testid={`row-client-${client.id}`}>
                   <TableCell>
                     <div className="font-medium" data-testid={`text-client-company-${client.id}`}>{client.company}</div>

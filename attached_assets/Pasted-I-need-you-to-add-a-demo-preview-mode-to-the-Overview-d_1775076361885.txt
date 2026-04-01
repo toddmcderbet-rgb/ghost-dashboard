@@ -1,0 +1,39 @@
+I need you to add a demo/preview mode to the Overview dashboard only. This will show realistic mock data for presentation purposes. It must be completely isolated from the real production database — no fake data should ever be written to or read from the actual database.
+Hard rules before you start:
+
+Do NOT write anything to the production database
+Do NOT modify any existing database queries, schemas, or models
+Do NOT touch any files outside of the Overview dashboard component and its direct dependencies
+All mock data must live in a separate, clearly labeled mock data file (e.g. mock-overview-data.ts)
+The real data must still be accessible — add a toggle button on the Overview page labeled "Demo Mode" that switches between real data and mock data
+
+
+Mock data requirements — must look realistic:
+Time range: Last 4 months (January–April 2026)
+Revenue: Between $40,000–$60,000 total across the 4 months, distributed realistically month over month with some variation (not flat)
+Leads delivered: Realistic number proportional to revenue based on a ~$50/lead average
+Active clients: 6–8 realistic home services clients with names like:
+
+Arizona Tree Pros
+Tampa Bay Landscaping Co.
+Greenscape Solutions
+Premier Tree Service
+SunState Lawn Care
+Desert Kings Landscaping
+Clearwater Outdoor Services
+
+Leads per client: Distributed unevenly and realistically — some clients getting more leads than others
+Avg. lead cost: Around $45–$55
+Ad spend: Realistic agency margins (around 20–30% of revenue)
+Leads Delivered Over Time chart: Show a realistic growth curve across the 4 months with some weekly variance — not a flat line
+
+Implementation:
+
+Create a mock-overview-data.ts file with all the above data hardcoded
+Add a "Demo Mode" toggle button in the top right of the Overview page near the Customize button
+When Demo Mode is ON, the Overview renders from mock-overview-data.ts only
+When Demo Mode is OFF, everything works exactly as it does today
+Demo Mode should default to OFF
+Add a visible banner when Demo Mode is active that says "Demo Mode — Data is simulated and does not reflect live activity"
+
+Do not touch production data, routes, database, or any other page. Overview only.
