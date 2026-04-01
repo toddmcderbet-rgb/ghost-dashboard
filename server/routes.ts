@@ -290,15 +290,21 @@ export async function registerRoutes(
       
       // When client marks a lead as credited, also update the lead's actual status
       // This mirrors the admin "mark as Credited" behavior
-      if (isCredited && lead.status !== "Credited") {
-        await storage.updateLead(leadId, { status: "Credited" });
+      const leadPriceCents = lead.finalLeadPrice
+        ? Math.round(parseFloat(lead.finalLeadPrice) * 100)
+        : 0;
 
-        // Adjust budget: refund the lead price since it's now credited
-        const leadPriceCents = lead.finalLeadPrice
-          ? Math.round(parseFloat(lead.finalLeadPrice) * 100)
-          : 0;
+      if (isCredited && lead.status !== "Credited") {
+        // Crediting: refund the lead price back to budget
+        await storage.updateLead(leadId, { status: "Credited" });
         if (leadPriceCents > 0) {
           await storage.updateClientLeadBudget(clientId, leadPriceCents);
+        }
+      } else if (!isCredited && lead.status === "Credited") {
+        // Un-crediting: revert status and re-subtract the lead price from budget
+        await storage.updateLead(leadId, { status: "Delivered" });
+        if (leadPriceCents > 0) {
+          await storage.updateClientLeadBudget(clientId, -leadPriceCents);
         }
       }
 
