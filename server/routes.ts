@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import path from "path";
 import { storage } from "./storage";
 import { 
   insertClientSchema, 
@@ -53,6 +54,12 @@ export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
+  // Ghost Media static pages
+  const publicDir = path.join(process.cwd(), "server", "public");
+  app.get("/opt-in", (_req, res) => res.sendFile(path.join(publicDir, "opt-in.html")));
+  app.get("/privacy-policy", (_req, res) => res.sendFile(path.join(publicDir, "privacy-policy.html")));
+  app.get("/terms-of-service", (_req, res) => res.sendFile(path.join(publicDir, "terms-of-service.html")));
+
   // Client operations (Admin)
   app.get("/api/clients", async (_req, res) => {
     try {
