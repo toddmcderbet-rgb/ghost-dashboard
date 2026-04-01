@@ -3408,6 +3408,213 @@ export async function registerRoutes(
     }
   });
 
+  // ── Ghost Scraper V2 — Facebook Group Monitor ────────────────────────────
+
+  // Locations
+  app.get("/api/fb/locations", async (_req, res) => {
+    try { res.json(await storage.getAllFbLocations()); }
+    catch { res.status(500).json({ error: "Failed to fetch locations" }); }
+  });
+
+  app.get("/api/fb/locations/:id", async (req, res) => {
+    try {
+      const loc = await storage.getFbLocationById(req.params.id);
+      if (!loc) return res.status(404).json({ error: "Location not found" });
+      res.json(loc);
+    } catch { res.status(500).json({ error: "Failed to fetch location" }); }
+  });
+
+  app.post("/api/fb/locations", async (req, res) => {
+    try { res.status(201).json(await storage.createFbLocation(req.body)); }
+    catch { res.status(500).json({ error: "Failed to create location" }); }
+  });
+
+  app.patch("/api/fb/locations/:id", async (req, res) => {
+    try { res.json(await storage.updateFbLocation(req.params.id, req.body)); }
+    catch { res.status(500).json({ error: "Failed to update location" }); }
+  });
+
+  app.delete("/api/fb/locations/:id", async (req, res) => {
+    try { await storage.deleteFbLocation(req.params.id); res.json({ success: true }); }
+    catch { res.status(500).json({ error: "Failed to delete location" }); }
+  });
+
+  // Clients
+  app.get("/api/fb/locations/:id/clients", async (req, res) => {
+    try { res.json(await storage.getFbClientsByLocation(req.params.id)); }
+    catch { res.status(500).json({ error: "Failed to fetch clients" }); }
+  });
+
+  app.post("/api/fb/locations/:id/clients", async (req, res) => {
+    try {
+      const { services, ...clientData } = req.body;
+      const client = await storage.createFbClient({ ...clientData, locationId: req.params.id });
+      if (services && Array.isArray(services)) {
+        await storage.setFbClientServices(client.id, services);
+      }
+      const clients = await storage.getFbClientsByLocation(req.params.id);
+      res.status(201).json(clients.find(c => c.id === client.id) || client);
+    } catch { res.status(500).json({ error: "Failed to create client" }); }
+  });
+
+  app.patch("/api/fb/clients/:id", async (req, res) => {
+    try {
+      const { services, ...updates } = req.body;
+      const client = await storage.updateFbClient(req.params.id, updates);
+      if (services && Array.isArray(services)) {
+        await storage.setFbClientServices(req.params.id, services);
+      }
+      res.json(client);
+    } catch { res.status(500).json({ error: "Failed to update client" }); }
+  });
+
+  app.delete("/api/fb/clients/:id", async (req, res) => {
+    try { await storage.deleteFbClient(req.params.id); res.json({ success: true }); }
+    catch { res.status(500).json({ error: "Failed to delete client" }); }
+  });
+
+  // Qualification prompt (bot reads this)
+  app.get("/api/fb/qualification-prompt/:clientId", async (req, res) => {
+    try {
+      const client = await storage.getFbClientById(req.params.clientId);
+      if (!client) return res.status(404).json({ error: "Client not found" });
+      res.json({ qualificationDescription: client.qualificationDescription });
+    } catch { res.status(500).json({ error: "Failed to fetch qualification prompt" }); }
+  });
+
+  // Facebook Accounts
+  app.get("/api/fb/locations/:id/accounts", async (req, res) => {
+    try { res.json(await storage.getFbAccountsByLocation(req.params.id)); }
+    catch { res.status(500).json({ error: "Failed to fetch accounts" }); }
+  });
+
+  app.post("/api/fb/locations/:id/accounts", async (req, res) => {
+    try { res.status(201).json(await storage.createFbAccount({ ...req.body, locationId: req.params.id })); }
+    catch { res.status(500).json({ error: "Failed to create account" }); }
+  });
+
+  app.patch("/api/fb/accounts/:id", async (req, res) => {
+    try { res.json(await storage.updateFbAccount(req.params.id, req.body)); }
+    catch { res.status(500).json({ error: "Failed to update account" }); }
+  });
+
+  app.delete("/api/fb/accounts/:id", async (req, res) => {
+    try { await storage.deleteFbAccount(req.params.id); res.json({ success: true }); }
+    catch { res.status(500).json({ error: "Failed to delete account" }); }
+  });
+
+  // Facebook Groups
+  app.get("/api/fb/locations/:id/groups", async (req, res) => {
+    try { res.json(await storage.getFbGroupsByLocation(req.params.id)); }
+    catch { res.status(500).json({ error: "Failed to fetch groups" }); }
+  });
+
+  app.post("/api/fb/locations/:id/groups", async (req, res) => {
+    try {
+      const { urls, name, groupUrl, ...rest } = req.body;
+      if (urls && Array.isArray(urls)) {
+        const groups = urls.map((url: string) => ({
+          locationId: req.params.id,
+          name: url,
+          groupUrl: url,
+          status: "active" as const,
+          leadsFound: 0,
+        }));
+        res.status(201).json(await storage.bulkCreateFbGroups(groups));
+      } else {
+        res.status(201).json(await storage.createFbGroup({ ...rest, name, groupUrl, locationId: req.params.id }));
+      }
+    } catch { res.status(500).json({ error: "Failed to create group(s)" }); }
+  });
+
+  app.patch("/api/fb/groups/:id", async (req, res) => {
+    try { res.json(await storage.updateFbGroup(req.params.id, req.body)); }
+    catch { res.status(500).json({ error: "Failed to update group" }); }
+  });
+
+  app.delete("/api/fb/groups/:id", async (req, res) => {
+    try { await storage.deleteFbGroup(req.params.id); res.json({ success: true }); }
+    catch { res.status(500).json({ error: "Failed to delete group" }); }
+  });
+
+  // Leads — deduplication check
+  app.get("/api/fb/leads/exists", async (req, res) => {
+    try {
+      const postUrl = req.query.postUrl as string;
+      if (!postUrl) return res.status(400).json({ error: "postUrl required" });
+      const existing = await storage.getFbLeadByPostUrl(postUrl);
+      res.json({ exists: !!existing });
+    } catch { res.status(500).json({ error: "Failed to check lead" }); }
+  });
+
+  // Leads — global feed
+  app.get("/api/fb/leads", async (req, res) => {
+    try {
+      const { locationId, clientId, commentStatus } = req.query as Record<string, string>;
+      res.json(await storage.getAllFbLeads({ locationId, clientId, commentStatus }));
+    } catch { res.status(500).json({ error: "Failed to fetch leads" }); }
+  });
+
+  // Leads — per location
+  app.get("/api/fb/locations/:id/leads", async (req, res) => {
+    try { res.json(await storage.getAllFbLeads({ locationId: req.params.id })); }
+    catch { res.status(500).json({ error: "Failed to fetch leads" }); }
+  });
+
+  // Leads — bot pushes new lead
+  app.post("/api/fb/leads", async (req, res) => {
+    try {
+      const existing = await storage.getFbLeadByPostUrl(req.body.postUrl);
+      if (existing) return res.status(409).json({ error: "Lead already exists", leadId: existing.id });
+      res.status(201).json(await storage.createFbLead(req.body));
+    } catch { res.status(500).json({ error: "Failed to create lead" }); }
+  });
+
+  // Leads — bot records a comment
+  app.post("/api/fb/leads/:id/comment", async (req, res) => {
+    try {
+      const { commentNumber, commentText, accountUsed, timestamp } = req.body;
+      const lead = await storage.getFbLeadByPostUrl("");
+      const updates: Record<string, unknown> = { commentStatus: "commented" };
+      if (commentNumber === 1) {
+        updates.comment1Text = commentText;
+        updates.comment1Timestamp = timestamp ? new Date(timestamp) : new Date();
+      } else {
+        updates.comment2Text = commentText;
+        updates.comment2Timestamp = timestamp ? new Date(timestamp) : new Date();
+      }
+      const updated = await storage.updateFbLead(req.params.id, updates as any);
+      await storage.createFbCommentLog({
+        leadId: req.params.id,
+        locationId: updated.locationId,
+        groupName: null,
+        postAuthor: updated.postAuthor,
+        clientId: updated.clientId,
+        accountId: accountUsed || updated.accountId,
+        commentNumber,
+        commentText,
+        postUrl: updated.postUrl,
+      });
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to record comment" }); }
+  });
+
+  // Leads — bot records a failed comment
+  app.post("/api/fb/leads/:id/comment-failed", async (req, res) => {
+    try {
+      const updated = await storage.updateFbLead(req.params.id, { commentStatus: "failed" });
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to update lead" }); }
+  });
+
+  // Comment Logs
+  app.get("/api/fb/comment-logs", async (req, res) => {
+    try {
+      const locationId = req.query.locationId as string | undefined;
+      res.json(await storage.getAllFbCommentLogs(locationId));
+    } catch { res.status(500).json({ error: "Failed to fetch comment logs" }); }
+  });
+
   return httpServer;
 }
 

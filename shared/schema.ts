@@ -890,3 +890,115 @@ export const monthlyFinancials = pgTable("monthly_financials", {
 export const insertMonthlyFinancialsSchema = createInsertSchema(monthlyFinancials).omit({ id: true });
 export type InsertMonthlyFinancials = z.infer<typeof insertMonthlyFinancialsSchema>;
 export type MonthlyFinancials = typeof monthlyFinancials.$inferSelect;
+
+// ============================================
+// GHOST SCRAPER V2 — Facebook Group Monitor
+// ============================================
+
+// Locations — top-level market/city groupings
+export const fbLocations = pgTable("fb_locations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  city: text("city").notNull(),
+  state: varchar("state", { length: 50 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertFbLocationSchema = createInsertSchema(fbLocations).omit({ id: true, createdAt: true });
+export type InsertFbLocation = z.infer<typeof insertFbLocationSchema>;
+export type FbLocation = typeof fbLocations.$inferSelect;
+
+// Clients — companies serving a location
+export const fbClients = pgTable("fb_clients", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  locationId: varchar("location_id").notNull().references(() => fbLocations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  phoneNumber: text("phone_number").notNull().default(""),
+  qualificationDescription: text("qualification_description").notNull().default(""),
+  comment1: text("comment_1").notNull().default(""),
+  comment2: text("comment_2").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+export const insertFbClientSchema = createInsertSchema(fbClients).omit({ id: true, createdAt: true, updatedAt: true });
+export type InsertFbClient = z.infer<typeof insertFbClientSchema>;
+export type FbClient = typeof fbClients.$inferSelect;
+
+// Client Services — service tags per client
+export const fbClientServices = pgTable("fb_client_services", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientId: varchar("client_id").notNull().references(() => fbClients.id, { onDelete: "cascade" }),
+  service: text("service").notNull(),
+});
+export const insertFbClientServiceSchema = createInsertSchema(fbClientServices).omit({ id: true });
+export type InsertFbClientService = z.infer<typeof insertFbClientServiceSchema>;
+export type FbClientService = typeof fbClientServices.$inferSelect;
+
+// Facebook Accounts — accounts used for scraping/commenting per location
+export const fbAccounts = pgTable("fb_accounts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  locationId: varchar("location_id").notNull().references(() => fbLocations.id, { onDelete: "cascade" }),
+  displayName: text("display_name").notNull(),
+  username: text("username").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("active"), // active, paused
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertFbAccountSchema = createInsertSchema(fbAccounts).omit({ id: true, createdAt: true });
+export type InsertFbAccount = z.infer<typeof insertFbAccountSchema>;
+export type FbAccount = typeof fbAccounts.$inferSelect;
+
+// Facebook Groups — monitored groups per location
+export const fbGroups = pgTable("fb_groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  locationId: varchar("location_id").notNull().references(() => fbLocations.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  groupUrl: text("group_url").notNull(),
+  status: varchar("status", { length: 20 }).notNull().default("active"), // active, paused
+  leadsFound: integer("leads_found").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertFbGroupSchema = createInsertSchema(fbGroups).omit({ id: true, createdAt: true });
+export type InsertFbGroup = z.infer<typeof insertFbGroupSchema>;
+export type FbGroup = typeof fbGroups.$inferSelect;
+
+// Facebook Leads — qualified posts found by the bot
+export const fbLeads = pgTable("fb_leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  locationId: varchar("location_id").notNull().references(() => fbLocations.id, { onDelete: "cascade" }),
+  groupId: varchar("group_id").references(() => fbGroups.id, { onDelete: "set null" }),
+  clientId: varchar("client_id").references(() => fbClients.id, { onDelete: "set null" }),
+  accountId: varchar("account_id").references(() => fbAccounts.id, { onDelete: "set null" }),
+  serviceDetected: text("service_detected"),
+  postContent: text("post_content").notNull(),
+  postAuthor: text("post_author"),
+  postUrl: text("post_url").notNull().unique(),
+  postTimestamp: timestamp("post_timestamp"),
+  llmSummary: text("llm_summary"),
+  commentStatus: varchar("comment_status", { length: 20 }).notNull().default("pending"), // pending, commented, failed
+  comment1Text: text("comment_1_text"),
+  comment1Timestamp: timestamp("comment_1_timestamp"),
+  comment2Text: text("comment_2_text"),
+  comment2Timestamp: timestamp("comment_2_timestamp"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertFbLeadSchema = createInsertSchema(fbLeads).omit({ id: true, createdAt: true });
+export type InsertFbLead = z.infer<typeof insertFbLeadSchema>;
+export type FbLead = typeof fbLeads.$inferSelect;
+
+// Facebook Comment Log — every comment the bot has posted
+export const fbCommentLogs = pgTable("fb_comment_logs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leadId: varchar("lead_id").references(() => fbLeads.id, { onDelete: "cascade" }),
+  locationId: varchar("location_id").references(() => fbLocations.id, { onDelete: "set null" }),
+  groupName: text("group_name"),
+  postAuthor: text("post_author"),
+  clientId: varchar("client_id").references(() => fbClients.id, { onDelete: "set null" }),
+  accountId: varchar("account_id").references(() => fbAccounts.id, { onDelete: "set null" }),
+  commentNumber: integer("comment_number").notNull(), // 1 or 2
+  commentText: text("comment_text").notNull(),
+  postUrl: text("post_url"),
+  postedAt: timestamp("posted_at").notNull().defaultNow(),
+});
+export const insertFbCommentLogSchema = createInsertSchema(fbCommentLogs).omit({ id: true, postedAt: true });
+export type InsertFbCommentLog = z.infer<typeof insertFbCommentLogSchema>;
+export type FbCommentLog = typeof fbCommentLogs.$inferSelect;

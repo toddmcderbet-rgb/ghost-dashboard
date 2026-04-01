@@ -16,8 +16,22 @@ import type {
   InsertScraperBot,
   InsertScraperSource,
   InsertScraperCampaign,
-  InsertScraperCampaignStep
+  InsertScraperCampaignStep,
+  FbLocation,
+  FbClient,
+  FbClientService,
+  FbAccount,
+  FbGroup,
+  FbLead,
+  FbCommentLog,
+  InsertFbLocation,
+  InsertFbClient,
+  InsertFbAccount,
+  InsertFbGroup,
+  InsertFbLead
 } from "@shared/schema";
+
+export type { FbLocation, FbClient, FbClientService, FbAccount, FbGroup, FbLead, FbCommentLog };
 
 const API_BASE = "/api";
 
@@ -964,4 +978,121 @@ export async function updateAccountFactorySelectors(selectors: SelectorConfig): 
   });
   if (!response.ok) throw new Error("Failed to update selectors");
   return response.json();
+}
+
+// ── Ghost Scraper V2 — Facebook Group Monitor ────────────────────────────────
+
+export async function getFbLocations(): Promise<FbLocation[]> {
+  const r = await fetch(`${API_BASE}/fb/locations`);
+  if (!r.ok) throw new Error("Failed to fetch locations");
+  return r.json();
+}
+
+export async function createFbLocation(data: Omit<InsertFbLocation, "id">): Promise<FbLocation> {
+  const r = await fetch(`${API_BASE}/fb/locations`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to create location");
+  return r.json();
+}
+
+export async function updateFbLocation(id: string, data: Partial<InsertFbLocation>): Promise<FbLocation> {
+  const r = await fetch(`${API_BASE}/fb/locations/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to update location");
+  return r.json();
+}
+
+export async function deleteFbLocation(id: string): Promise<void> {
+  const r = await fetch(`${API_BASE}/fb/locations/${id}`, { method: "DELETE" });
+  if (!r.ok) throw new Error("Failed to delete location");
+}
+
+export async function getFbClients(locationId: string): Promise<(FbClient & { services: FbClientService[] })[]> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/clients`);
+  if (!r.ok) throw new Error("Failed to fetch clients");
+  return r.json();
+}
+
+export async function createFbClient(locationId: string, data: Omit<InsertFbClient, "locationId"> & { services?: string[] }): Promise<FbClient & { services: FbClientService[] }> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/clients`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to create client");
+  return r.json();
+}
+
+export async function updateFbClient(id: string, data: Partial<InsertFbClient> & { services?: string[] }): Promise<FbClient> {
+  const r = await fetch(`${API_BASE}/fb/clients/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to update client");
+  return r.json();
+}
+
+export async function deleteFbClient(id: string): Promise<void> {
+  const r = await fetch(`${API_BASE}/fb/clients/${id}`, { method: "DELETE" });
+  if (!r.ok) throw new Error("Failed to delete client");
+}
+
+export async function getFbAccounts(locationId: string): Promise<FbAccount[]> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/accounts`);
+  if (!r.ok) throw new Error("Failed to fetch accounts");
+  return r.json();
+}
+
+export async function createFbAccount(locationId: string, data: Omit<InsertFbAccount, "locationId">): Promise<FbAccount> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/accounts`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to create account");
+  return r.json();
+}
+
+export async function updateFbAccount(id: string, data: Partial<InsertFbAccount>): Promise<FbAccount> {
+  const r = await fetch(`${API_BASE}/fb/accounts/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to update account");
+  return r.json();
+}
+
+export async function deleteFbAccount(id: string): Promise<void> {
+  const r = await fetch(`${API_BASE}/fb/accounts/${id}`, { method: "DELETE" });
+  if (!r.ok) throw new Error("Failed to delete account");
+}
+
+export async function getFbGroups(locationId: string): Promise<FbGroup[]> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/groups`);
+  if (!r.ok) throw new Error("Failed to fetch groups");
+  return r.json();
+}
+
+export async function createFbGroup(locationId: string, data: { name: string; groupUrl: string }): Promise<FbGroup> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/groups`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to create group");
+  return r.json();
+}
+
+export async function bulkAddFbGroups(locationId: string, urls: string[]): Promise<FbGroup[]> {
+  const r = await fetch(`${API_BASE}/fb/locations/${locationId}/groups`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ urls }) });
+  if (!r.ok) throw new Error("Failed to add groups");
+  return r.json();
+}
+
+export async function updateFbGroup(id: string, data: Partial<InsertFbGroup>): Promise<FbGroup> {
+  const r = await fetch(`${API_BASE}/fb/groups/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to update group");
+  return r.json();
+}
+
+export async function deleteFbGroup(id: string): Promise<void> {
+  const r = await fetch(`${API_BASE}/fb/groups/${id}`, { method: "DELETE" });
+  if (!r.ok) throw new Error("Failed to delete group");
+}
+
+export async function getFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string }): Promise<FbLead[]> {
+  const params = new URLSearchParams();
+  if (filters?.locationId) params.set("locationId", filters.locationId);
+  if (filters?.clientId) params.set("clientId", filters.clientId);
+  if (filters?.commentStatus) params.set("commentStatus", filters.commentStatus);
+  const r = await fetch(`${API_BASE}/fb/leads?${params}`);
+  if (!r.ok) throw new Error("Failed to fetch leads");
+  return r.json();
+}
+
+export async function getFbCommentLogs(locationId?: string): Promise<FbCommentLog[]> {
+  const url = locationId ? `${API_BASE}/fb/comment-logs?locationId=${locationId}` : `${API_BASE}/fb/comment-logs`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("Failed to fetch comment logs");
+  return r.json();
 }

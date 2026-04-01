@@ -88,7 +88,28 @@ import {
   monthlyAdSpend,
   monthlyFinancials,
   type MonthlyAdSpend,
-  type MonthlyFinancials
+  type MonthlyFinancials,
+  fbLocations,
+  fbClients,
+  fbClientServices,
+  fbAccounts,
+  fbGroups,
+  fbLeads,
+  fbCommentLogs,
+  type FbLocation,
+  type FbClient,
+  type FbClientService,
+  type FbAccount,
+  type FbGroup,
+  type FbLead,
+  type FbCommentLog,
+  type InsertFbLocation,
+  type InsertFbClient,
+  type InsertFbClientService,
+  type InsertFbAccount,
+  type InsertFbGroup,
+  type InsertFbLead,
+  type InsertFbCommentLog
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -276,6 +297,39 @@ export interface IStorage {
   createAccountFactoryJob(job: InsertAccountFactoryJob): Promise<AccountFactoryJob>;
   updateAccountFactoryJob(id: string, updates: Partial<InsertAccountFactoryJob>): Promise<AccountFactoryJob>;
   deleteAccountFactoryJob(id: string): Promise<void>;
+
+  // Ghost Scraper V2 — Facebook Group Monitor
+  getAllFbLocations(): Promise<FbLocation[]>;
+  getFbLocationById(id: string): Promise<FbLocation | undefined>;
+  createFbLocation(loc: InsertFbLocation): Promise<FbLocation>;
+  updateFbLocation(id: string, updates: Partial<InsertFbLocation>): Promise<FbLocation>;
+  deleteFbLocation(id: string): Promise<void>;
+
+  getFbClientsByLocation(locationId: string): Promise<(FbClient & { services: FbClientService[] })[]>;
+  getFbClientById(id: string): Promise<FbClient | undefined>;
+  createFbClient(client: InsertFbClient): Promise<FbClient>;
+  updateFbClient(id: string, updates: Partial<InsertFbClient>): Promise<FbClient>;
+  deleteFbClient(id: string): Promise<void>;
+  setFbClientServices(clientId: string, services: string[]): Promise<void>;
+
+  getFbAccountsByLocation(locationId: string): Promise<FbAccount[]>;
+  createFbAccount(account: InsertFbAccount): Promise<FbAccount>;
+  updateFbAccount(id: string, updates: Partial<InsertFbAccount>): Promise<FbAccount>;
+  deleteFbAccount(id: string): Promise<void>;
+
+  getFbGroupsByLocation(locationId: string): Promise<FbGroup[]>;
+  createFbGroup(group: InsertFbGroup): Promise<FbGroup>;
+  bulkCreateFbGroups(groups: InsertFbGroup[]): Promise<FbGroup[]>;
+  updateFbGroup(id: string, updates: Partial<InsertFbGroup>): Promise<FbGroup>;
+  deleteFbGroup(id: string): Promise<void>;
+
+  getAllFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string }): Promise<FbLead[]>;
+  getFbLeadByPostUrl(postUrl: string): Promise<FbLead | undefined>;
+  createFbLead(lead: InsertFbLead): Promise<FbLead>;
+  updateFbLead(id: string, updates: Partial<InsertFbLead>): Promise<FbLead>;
+
+  getAllFbCommentLogs(locationId?: string): Promise<FbCommentLog[]>;
+  createFbCommentLog(log: InsertFbCommentLog): Promise<FbCommentLog>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1323,6 +1377,148 @@ export class DatabaseStorage implements IStorage {
     const activeClients = clientIdsWithLeads.size;
 
     return { totalLeads, totalRevenue, avgLeadCost, totalAdSpend, totalProfit, activeClients, vaPayroll, softwareStack };
+  }
+
+  // ── Ghost Scraper V2 — Facebook Group Monitor ──────────────────────────────
+
+  async getAllFbLocations(): Promise<FbLocation[]> {
+    return db.select().from(fbLocations).orderBy(asc(fbLocations.name));
+  }
+
+  async getFbLocationById(id: string): Promise<FbLocation | undefined> {
+    const [loc] = await db.select().from(fbLocations).where(eq(fbLocations.id, id));
+    return loc;
+  }
+
+  async createFbLocation(loc: InsertFbLocation): Promise<FbLocation> {
+    const [created] = await db.insert(fbLocations).values(loc).returning();
+    return created;
+  }
+
+  async updateFbLocation(id: string, updates: Partial<InsertFbLocation>): Promise<FbLocation> {
+    const [updated] = await db.update(fbLocations).set(updates).where(eq(fbLocations.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFbLocation(id: string): Promise<void> {
+    await db.delete(fbLocations).where(eq(fbLocations.id, id));
+  }
+
+  async getFbClientsByLocation(locationId: string): Promise<(FbClient & { services: FbClientService[] })[]> {
+    const clients = await db.select().from(fbClients).where(eq(fbClients.locationId, locationId)).orderBy(asc(fbClients.name));
+    const result: (FbClient & { services: FbClientService[] })[] = [];
+    for (const client of clients) {
+      const services = await db.select().from(fbClientServices).where(eq(fbClientServices.clientId, client.id));
+      result.push({ ...client, services });
+    }
+    return result;
+  }
+
+  async getFbClientById(id: string): Promise<FbClient | undefined> {
+    const [client] = await db.select().from(fbClients).where(eq(fbClients.id, id));
+    return client;
+  }
+
+  async createFbClient(client: InsertFbClient): Promise<FbClient> {
+    const [created] = await db.insert(fbClients).values(client).returning();
+    return created;
+  }
+
+  async updateFbClient(id: string, updates: Partial<InsertFbClient>): Promise<FbClient> {
+    const [updated] = await db.update(fbClients).set({ ...updates, updatedAt: new Date() }).where(eq(fbClients.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFbClient(id: string): Promise<void> {
+    await db.delete(fbClients).where(eq(fbClients.id, id));
+  }
+
+  async setFbClientServices(clientId: string, services: string[]): Promise<void> {
+    await db.delete(fbClientServices).where(eq(fbClientServices.clientId, clientId));
+    if (services.length > 0) {
+      await db.insert(fbClientServices).values(services.map(s => ({ clientId, service: s })));
+    }
+  }
+
+  async getFbAccountsByLocation(locationId: string): Promise<FbAccount[]> {
+    return db.select().from(fbAccounts).where(eq(fbAccounts.locationId, locationId)).orderBy(asc(fbAccounts.displayName));
+  }
+
+  async createFbAccount(account: InsertFbAccount): Promise<FbAccount> {
+    const [created] = await db.insert(fbAccounts).values(account).returning();
+    return created;
+  }
+
+  async updateFbAccount(id: string, updates: Partial<InsertFbAccount>): Promise<FbAccount> {
+    const [updated] = await db.update(fbAccounts).set(updates).where(eq(fbAccounts.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFbAccount(id: string): Promise<void> {
+    await db.delete(fbAccounts).where(eq(fbAccounts.id, id));
+  }
+
+  async getFbGroupsByLocation(locationId: string): Promise<FbGroup[]> {
+    return db.select().from(fbGroups).where(eq(fbGroups.locationId, locationId)).orderBy(asc(fbGroups.name));
+  }
+
+  async createFbGroup(group: InsertFbGroup): Promise<FbGroup> {
+    const [created] = await db.insert(fbGroups).values(group).returning();
+    return created;
+  }
+
+  async bulkCreateFbGroups(groups: InsertFbGroup[]): Promise<FbGroup[]> {
+    if (groups.length === 0) return [];
+    return db.insert(fbGroups).values(groups).returning();
+  }
+
+  async updateFbGroup(id: string, updates: Partial<InsertFbGroup>): Promise<FbGroup> {
+    const [updated] = await db.update(fbGroups).set(updates).where(eq(fbGroups.id, id)).returning();
+    return updated;
+  }
+
+  async deleteFbGroup(id: string): Promise<void> {
+    await db.delete(fbGroups).where(eq(fbGroups.id, id));
+  }
+
+  async getAllFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string }): Promise<FbLead[]> {
+    let query = db.select().from(fbLeads).$dynamic();
+    const conditions = [];
+    if (filters?.locationId) conditions.push(eq(fbLeads.locationId, filters.locationId));
+    if (filters?.clientId) conditions.push(eq(fbLeads.clientId, filters.clientId));
+    if (filters?.commentStatus) conditions.push(eq(fbLeads.commentStatus, filters.commentStatus));
+    if (conditions.length > 0) query = query.where(and(...conditions));
+    return query.orderBy(desc(fbLeads.createdAt));
+  }
+
+  async getFbLeadByPostUrl(postUrl: string): Promise<FbLead | undefined> {
+    const [lead] = await db.select().from(fbLeads).where(eq(fbLeads.postUrl, postUrl));
+    return lead;
+  }
+
+  async createFbLead(lead: InsertFbLead): Promise<FbLead> {
+    const [created] = await db.insert(fbLeads).values(lead).returning();
+    if (lead.groupId) {
+      await db.update(fbGroups).set({ leadsFound: sql`${fbGroups.leadsFound} + 1` }).where(eq(fbGroups.id, lead.groupId));
+    }
+    return created;
+  }
+
+  async updateFbLead(id: string, updates: Partial<InsertFbLead>): Promise<FbLead> {
+    const [updated] = await db.update(fbLeads).set(updates).where(eq(fbLeads.id, id)).returning();
+    return updated;
+  }
+
+  async getAllFbCommentLogs(locationId?: string): Promise<FbCommentLog[]> {
+    if (locationId) {
+      return db.select().from(fbCommentLogs).where(eq(fbCommentLogs.locationId, locationId)).orderBy(desc(fbCommentLogs.postedAt));
+    }
+    return db.select().from(fbCommentLogs).orderBy(desc(fbCommentLogs.postedAt));
+  }
+
+  async createFbCommentLog(log: InsertFbCommentLog): Promise<FbCommentLog> {
+    const [created] = await db.insert(fbCommentLogs).values(log).returning();
+    return created;
   }
 }
 

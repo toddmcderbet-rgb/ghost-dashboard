@@ -1,0 +1,161 @@
+WE’RE GOINGTO PURGE AND UPDATE THE GHOST SCRAPER SECTION. ONLY TOUCH THINNGS IN THE GHOST SCRAPER AREA NOTHING ELSE AT ALL!
+
+Build a full-stack internal operations dashboard called Ghost Scraper. My developer will use this dashboard as a way to plug in all of the backend operational things we need to make it work. This dashboard is the control center for a Facebook Group monitoring and lead-engagement bot. The bot scrapes Facebook Groups across multiple local markets (cities), identifies high-intent service-request posts using an LLM, and automatically drops human-sounding comments to generate inbound calls for local service businesses. The dashboard itself is a visualization and configuration tool only — it is not a CRM. Once a lead calls, they are tracked in GoHighLevel (external). This dashboard shows what the bot is doing, lets operators configure everything, and lets the team tune the AI qualification logic over time.
+
+Tech Stack Recommendations
+* Frontend: React + Tailwind CSS (hosted on Replit)
+* Backend: Node.js + Express (or Python + FastAPI — developer's choice)
+* Database: PostgreSQL (via Supabase or Replit's built-in DB) — must be relational to support multi-location, multi-client, multi-account structure
+* Bot Integration: The dashboard exposes a REST API. The scraper/bot (running on a separate VPS) pushes data to the dashboard via webhook/API calls. The dashboard does NOT run the bot — it receives data from it and serves configuration to it.
+* Auth: None required for now — internal tool only
+* Scraper (separate service, not built here): Playwright or Puppeteer on a VPS, Node.js preferred for stability
+
+Core Data Model
+Design the database around this hierarchy:
+
+
+Location (City/Market)
+  └── Clients (Companies serving that market)
+        └── Services (What each client offers + their lead description)
+        └── Phone Numbers (Per client or per service)
+        └── Comment Templates (2-part sequence per client/service)
+  └── Facebook Accounts (2–3 per location, rotated for scraping + commenting)
+  └── Facebook Groups (1–30 per location, monitored on a rolling interval)
+
+Leads (Qualified posts found by the bot)
+  └── Linked to: Location, Group, Facebook Account that commented, Client matched, Service detected
+  └── Fields: post content, post author, post URL, group name, timestamp found, LLM summary of what they're looking for, service type detected, comment status, comment 1 text + timestamp, comment 2 text + timestamp
+
+Bot Comment Log
+  └── Every comment the bot posts, linked to a lead
+  └── Fields: account used, comment text, timestamp, comment number (1 or 2), post URL
+
+Dashboard Structure
+Global Navigation
+* Top nav with:
+    * Locations (main section — one tab/view per location)
+    * Global Activity Feed (all bot activity across all locations)
+    * Settings (global config)
+* A prominent "+ Add New Location" button always visible
+
+Section 1: Locations
+Each location is a city/market (e.g., Tampa, Miami, Houston). Locations are the top-level organizational unit.
+Location Tab / View
+Each location has its own dedicated page/tab containing:
+1A. Location Overview Header
+* Location name, city
+* Number of active Facebook accounts linked
+* Number of Facebook Groups being monitored
+* Number of clients configured
+* Total bot interactions (all time + last 7 days)
+1B. Clients Panel
+Each location can have multiple clients (companies). Each client has:
+* Client name (e.g., "Tri-Men Turf", "John's Pool Company")
+* Services offered — a list of service tags the client handles (e.g., Turf, Pavers, Pools, Irrigation). These are fully custom and editable per client.
+* Phone number — the number the bot will drop in Comment 2. One per client (or optionally per service — leave this configurable).
+* Lead qualification description — a freeform text area where the operator describes exactly what a perfect lead looks like for this client. Example: "Looking for someone actively requesting turf installation or replacement in the Tampa area. They should express urgency or be in the decision phase. Exclude anyone just asking for advice or prices with no real intent to hire." This description is passed to the LLM as part of the qualification prompt. It must be editable at any time and changes take effect on the next scrape cycle.
+* Comment Template — two editable text fields:
+    * Comment 1: e.g., "Oh wow, I actually just had my turf done recently by Tri-Men — they did an amazing job. Let me see if I still have their number!"
+    * Comment 2: e.g., "Here's their number: [PHONE]. They do really great work. They do start at a few thousand dollars but are super premium — worth every penny."
+    * The [PHONE] token is automatically replaced with the client's configured phone number at comment time.
+    * Both comment fields are editable. Changes save immediately.
+* Add/remove clients per location
+1C. Facebook Accounts Panel
+* List of Facebook accounts linked to this location (2–3 max recommended)
+* Each account entry: display name/username, account status (active/paused), date added
+* Ability to add new accounts (username/identifier field — credentials handled separately on the bot/VPS side)
+* Ability to pause or remove an account
+* The bot rotates through active accounts when scraping and commenting
+* Account-to-comment rotation: when the bot decides to comment on a lead, it selects an account at random from the location's active pool
+1D. Facebook Groups Panel
+* List of all Facebook Groups this location monitors
+* Each group entry: group name, group URL, date added, status (active/paused), total leads found from this group
+* Bulk-add: a large text area where the operator can paste a list of Facebook Group URLs (one per line) and add them all at once
+* Individual add: single URL input
+* Ability to pause or remove groups
+* Groups are passed to the bot's scraper as its target list
+1E. Lead Feed (for this location)
+* A scrollable feed of all qualified posts found by the bot for this location
+* Each lead card shows:
+    * Post content (full text of the Facebook post)
+    * Post author (name as seen on FB)
+    * Group name + link to the group
+    * Timestamp post was found
+    * LLM Summary — a short 1–2 sentence description written by the LLM explaining what this person is looking for
+    * Service type detected (e.g., "Turf", "Pavers") — matched to a client's service list
+    * Client matched — which client was selected to respond
+    * Bot comment status: Pending / Commented / Failed
+    * If commented: show Comment 1 text + timestamp, Comment 2 text + timestamp, and which Facebook account was used
+    * Link to original Facebook post
+* Filter by: client, service type, date range, comment status
+* Sorted by most recent first
+
+Section 2: Global Activity Feed
+* A single unified feed showing ALL bot activity across ALL locations
+* Same card format as the location lead feed
+* Filterable by location, client, service type, date
+* Useful for a bird's-eye view of everything the bot is doing
+
+Section 3: Bot Comment Activity Log
+* A dedicated log/table showing every comment the bot has posted across all locations
+* Columns: timestamp, location, group, post author, client used, account used, comment number (1 or 2), comment text, post URL
+* Sortable and filterable
+* Exportable to CSV
+
+Section 4: Add New Location Flow
+A modal or dedicated page that walks through setup step by step:
+Step 1 — Location Basics
+* Location name (e.g., "Tampa")
+* City, State
+Step 2 — Add Clients
+* Add one or more clients
+* For each: name, services (add as tags), phone number, lead qualification description, comment templates
+Step 3 — Link Facebook Accounts
+* Add Facebook account usernames/identifiers that will be used for this location
+Step 4 — Add Facebook Groups
+* Paste a bulk list of Facebook Group URLs OR add individually
+Step 5 — Review & Activate
+* Summary of everything configured
+* Activate location (makes it visible to the bot via API)
+
+Bot Integration API (Backend must expose these endpoints)
+The scraper bot (running on a separate VPS) will call these endpoints:
+Config Endpoints (bot reads these)
+* GET /api/locations — returns all active locations
+* GET /api/locations/:id/groups — returns all active group URLs for a location
+* GET /api/locations/:id/accounts — returns all active Facebook accounts for a location
+* GET /api/locations/:id/clients — returns all clients with their services, phone numbers, qualification prompts, and comment templates
+* GET /api/qualification-prompt/:clientId — returns the current LLM qualification description for a specific client
+Data Push Endpoints (bot writes these)
+* POST /api/leads — bot pushes a new qualified lead
+    * Body: { locationId, groupId, postUrl, postAuthor, postContent, postTimestamp, serviceDetected, clientId, llmSummary }
+* POST /api/leads/:id/comment — bot records that it posted a comment
+    * Body: { commentNumber, commentText, accountUsed, timestamp }
+* POST /api/leads/:id/comment-failed — bot records a failed comment attempt
+Deduplication
+* The backend must track all post URLs that have already been processed
+* Endpoint: GET /api/leads/exists?postUrl=... — returns true/false
+* The bot MUST check this before qualifying or commenting on any post to ensure it never comments twice on the same post
+
+LLM Qualification Logic (for the bot — document here for reference)
+The bot uses this flow when it finds a new post:
+1. Fetch the client's qualificationDescription from the API
+2. Send to LLM (Claude or GPT-4) with a prompt like: "You are a lead qualification assistant. Here is a description of the ideal lead for this business: [qualificationDescription]. Here is a Facebook post: [postContent]. Determine: 1) Is this person likely looking to hire someone for this type of service? 2) What service are they looking for? 3) Write a 1–2 sentence summary of what they want. Respond in JSON: { qualified: true/false, serviceDetected: string, summary: string }" 
+3. If qualified: true, select the matching client based on serviceDetected, select a random active Facebook account for the location, and queue the 2-part comment sequence
+4. Post Comment 1, wait a randomized delay (30–120 seconds), post Comment 2
+5. Push the lead + comment data to the dashboard API
+
+Key Design Requirements
+* Scalability: The data model and UI must support adding unlimited locations, clients, accounts, and groups without any structural changes
+* Editability: Every configuration (qualification prompts, comment templates, phone numbers, services, groups, accounts) must be editable from the dashboard at any time
+* Deduplication: The system must guarantee the bot never comments on the same post twice — enforce this at the database level with a unique constraint on post URLs
+* Real-time feel: The lead feed should auto-refresh or support polling every 60 seconds to show new leads as the bot finds them
+* Clean, dark UI: Internal ops tool. Prioritize clarity, density, and readability. Dark theme preferred.
+
+What Success Looks Like (Phase 1)
+* One location fully configured (Tampa)
+* Bot is scraping groups, qualifying leads, and commenting
+* Dashboard shows every interaction in real time
+* Team can edit qualification prompts and comment templates without touching code
+* Zero duplicate comments
+* Reliable for 7+ days of continuous operation before considering it complete

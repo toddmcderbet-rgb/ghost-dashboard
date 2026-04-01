@@ -1,1455 +1,780 @@
 import { useState } from "react";
-import { useLocation } from "wouter";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
-} from "@/components/ui/table";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { 
-  Plus, 
-  Bot, 
-  Globe, 
-  Search, 
-  MessageSquare, 
-  Zap, 
-  AlertCircle, 
-  CheckCircle2, 
-  Pause, 
-  Trash2, 
-  Settings,
-  X,
-  Eye,
-  Clock,
-  Target,
-  Factory,
-  Play,
-  Loader2,
-  RefreshCw,
-  GraduationCap
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
+import { format } from "date-fns";
+import {
+  MapPin, Users, Facebook, Globe, Plus, Trash2, Pencil, Pause, Play,
+  CheckCircle2, AlertCircle, Clock, Bot, MessageSquare, Activity, List,
+  ChevronRight, X, ExternalLink, RefreshCw
 } from "lucide-react";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { 
-  getAllScraperBots, 
-  createScraperBot, 
-  updateScraperBot, 
-  deleteScraperBot,
-  loginScraperBot,
-  getAllScraperSources,
-  createScraperSource,
-  updateScraperSource,
-  scanScraperSource,
-  deleteScraperSource,
-  getAllScraperLeads,
-  updateScraperLeadStatus,
-  getAllScraperCampaigns,
-  getScraperMessageLogs,
-  getAllAccountFactoryJobs,
-  startAccountFactory,
-  deleteAccountFactoryJob,
-  retryAccountFactoryJob,
-  getAccountFactorySelectors,
-  updateAccountFactorySelectors,
-  type SelectorConfig
+  getFbLocations, createFbLocation, updateFbLocation, deleteFbLocation,
+  getFbClients, createFbClient, updateFbClient, deleteFbClient,
+  getFbAccounts, createFbAccount, updateFbAccount, deleteFbAccount,
+  getFbGroups, createFbGroup, bulkAddFbGroups, updateFbGroup, deleteFbGroup,
+  getFbLeads, getFbCommentLogs,
+  type FbLocation, type FbClient, type FbClientService, type FbAccount,
+  type FbGroup, type FbLead, type FbCommentLog
 } from "@/lib/api";
-import type { ScraperBot, ScraperSource, ScraperLead, ScraperCampaign, ScraperMessageLog, AccountFactoryJob, InsertScraperBot, InsertScraperSource } from "@shared/schema";
-import { Textarea } from "@/components/ui/textarea";
-import { format } from "date-fns";
-import { toast } from "@/hooks/use-toast";
 
-export default function DashboardScraper() {
-  const [, navigate] = useLocation();
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("feed");
-  
-  // Bot form state
-  const [isBotDialogOpen, setIsBotDialogOpen] = useState(false);
-  const [newBot, setNewBot] = useState<Partial<InsertScraperBot>>({
-    name: "",
-    platform: "nextdoor",
-    username: "",
-    password: "",
-    proxyString: "",
-    status: "active"
-  });
-  const [botToDelete, setBotToDelete] = useState<ScraperBot | null>(null);
+type Section = "locations" | "activity" | "comments";
+type LocationTab = "overview" | "clients" | "accounts" | "groups" | "leads";
 
-  // Source form state
-  const [isSourceDialogOpen, setIsSourceDialogOpen] = useState(false);
-  const [newSource, setNewSource] = useState<Partial<InsertScraperSource>>({
-    name: "",
-    platform: "nextdoor",
-    sourceType: "feed",
-    url: "",
-    keywords: [],
-    isActive: true,
-    botId: null
-  });
-  const [keywordInput, setKeywordInput] = useState("");
-  const [sourceToDelete, setSourceToDelete] = useState<ScraperSource | null>(null);
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
-  // Account Factory form state
-  const [factoryMode, setFactoryMode] = useState<"single" | "bulk">("single");
-  const [isSelectorDialogOpen, setIsSelectorDialogOpen] = useState(false);
-  const [selectorConfig, setSelectorConfig] = useState<SelectorConfig | null>(null);
-  const [factoryForm, setFactoryForm] = useState({
-    textVerifiedApiKey: "",
-    baseEmail: "nextdoormember@gmail.com",
-    // Single bot fields
-    firstName: "",
-    lastName: "",
-    proxy: "",
-    password: "",
-    address: "",
-    city: "",
-    state: "",
-    zipCode: "",
-    // Bulk import
-    bulkData: "",
-    // Training mode - runs browser visible in VNC for observation
-    trainingMode: false,
-    // Learning mode - records user interactions to save selectors
-    learningMode: false
-  });
+function CommentStatusBadge({ status }: { status: string }) {
+  if (status === "commented") return <Badge className="bg-green-500/20 text-green-400 border-green-500/40"><CheckCircle2 className="w-3 h-3 mr-1" />Commented</Badge>;
+  if (status === "failed") return <Badge className="bg-red-500/20 text-red-400 border-red-500/40"><AlertCircle className="w-3 h-3 mr-1" />Failed</Badge>;
+  return <Badge className="bg-yellow-500/20 text-yellow-400 border-yellow-500/40"><Clock className="w-3 h-3 mr-1" />Pending</Badge>;
+}
 
-  // Data queries
-  const { data: bots = [] } = useQuery({
-    queryKey: ["scraperBots"],
-    queryFn: getAllScraperBots,
-  });
+function AccountStatusBadge({ status }: { status: string }) {
+  if (status === "active") return <Badge className="bg-green-500/20 text-green-400 border-green-500/40">Active</Badge>;
+  return <Badge className="bg-neutral-500/20 text-neutral-400 border-neutral-500/40">Paused</Badge>;
+}
 
-  const { data: sources = [] } = useQuery({
-    queryKey: ["scraperSources"],
-    queryFn: getAllScraperSources,
-  });
+// ── Sub-panels ────────────────────────────────────────────────────────────────
 
-  const { data: leads = [] } = useQuery({
-    queryKey: ["scraperLeads"],
-    queryFn: getAllScraperLeads,
-    refetchInterval: 10000,
-  });
+function ClientsPanel({ locationId }: { locationId: string }) {
+  const qc = useQueryClient();
+  const { data: clients = [] } = useQuery({ queryKey: ["fbClients", locationId], queryFn: () => getFbClients(locationId) });
+  const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<(FbClient & { services: FbClientService[] }) | null>(null);
+  const [form, setForm] = useState({ name: "", phoneNumber: "", qualificationDescription: "", comment1: "", comment2: "", services: "" });
 
-  const { data: campaigns = [] } = useQuery({
-    queryKey: ["scraperCampaigns"],
-    queryFn: getAllScraperCampaigns,
-  });
-
-  const { data: logs = [] } = useQuery({
-    queryKey: ["scraperLogs"],
-    queryFn: () => getScraperMessageLogs(),
-  });
-
-  const { data: factoryJobs = [] } = useQuery({
-    queryKey: ["factoryJobs"],
-    queryFn: getAllAccountFactoryJobs,
-    refetchInterval: 5000,
-  });
-
-  // Check if saved API key exists
-  const { data: factoryConfig } = useQuery({
-    queryKey: ["factoryConfig"],
-    queryFn: async () => {
-      const res = await fetch("/api/account-factory/config");
-      if (!res.ok) throw new Error("Failed to fetch config");
-      return res.json() as Promise<{ hasApiKey: boolean }>;
-    },
-  });
-
-  const { data: selectorsData } = useQuery({
-    queryKey: ["factorySelectors"],
-    queryFn: getAccountFactorySelectors,
-  });
-
-  const updateSelectorsMutation = useMutation({
-    mutationFn: updateAccountFactorySelectors,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["factorySelectors"] });
-      setIsSelectorDialogOpen(false);
-      toast({ title: "Selectors updated" });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to update selectors", variant: "destructive" });
-    },
-  });
-
-  // Factory mutations
-  const startFactoryMutation = useMutation({
-    mutationFn: startAccountFactory,
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
-      // Reset form fields but keep API key and base email
-      setFactoryForm(prev => ({
-        ...prev,
-        firstName: "",
-        lastName: "",
-        proxy: "",
-        password: "",
-        address: "",
-        city: "",
-        state: "",
-        zipCode: "",
-        bulkData: ""
-      }));
-      toast({ title: "Factory Started", description: data.message });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to start account factory", variant: "destructive" });
-    },
-  });
-
-  const deleteFactoryJobMutation = useMutation({
-    mutationFn: deleteAccountFactoryJob,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
-      toast({ title: "Job deleted" });
-    },
-  });
-
-  const retryFactoryJobMutation = useMutation({
-    mutationFn: retryAccountFactoryJob,
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["factoryJobs"] });
-      toast({ title: "Job retry started", description: data.message });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to retry job", variant: "destructive" });
-    },
-  });
-
-  // Bot mutations
-  const createBotMutation = useMutation({
-    mutationFn: createScraperBot,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
-      setIsBotDialogOpen(false);
-      setNewBot({ name: "", platform: "nextdoor", username: "", password: "", proxyString: "", status: "active" });
-      toast({ title: "Bot deployed", description: "New bot identity created successfully" });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create bot", variant: "destructive" });
-    },
-  });
-
-  const updateBotMutation = useMutation({
-    mutationFn: ({ id, updates }: { id: string; updates: Partial<InsertScraperBot> }) => 
-      updateScraperBot(id, updates),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
-      toast({ title: "Bot updated" });
-    },
-  });
-
-  const deleteBotMutation = useMutation({
-    mutationFn: deleteScraperBot,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
-      setBotToDelete(null);
-      toast({ title: "Bot deleted" });
-    },
-  });
-
-  const [loggingInBotId, setLoggingInBotId] = useState<string | null>(null);
-  const loginBotMutation = useMutation({
-    mutationFn: loginScraperBot,
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["scraperBots"] });
-      setLoggingInBotId(null);
-      if (result.success) {
-        toast({ title: "Login successful", description: "Bot is now logged in and ready to operate" });
-      } else {
-        toast({ title: "Login failed", description: result.error || "Unknown error", variant: "destructive" });
-      }
-    },
-    onError: () => {
-      setLoggingInBotId(null);
-      toast({ title: "Error", description: "Failed to login bot", variant: "destructive" });
-    },
-  });
-
-  // Source mutations
-  const createSourceMutation = useMutation({
-    mutationFn: createScraperSource,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperSources"] });
-      setIsSourceDialogOpen(false);
-      setNewSource({ name: "", platform: "nextdoor", sourceType: "feed", url: "", keywords: [], isActive: true, botId: null });
-      setKeywordInput("");
-      toast({ title: "Source added", description: "New source is now being monitored" });
-    },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create source", variant: "destructive" });
-    },
-  });
-
-  const deleteSourceMutation = useMutation({
-    mutationFn: deleteScraperSource,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperSources"] });
-      setSourceToDelete(null);
-      toast({ title: "Source deleted" });
-    },
-  });
-
-  const [scanningSourceId, setScanningSourceId] = useState<string | null>(null);
-  const scanSourceMutation = useMutation({
-    mutationFn: scanScraperSource,
-    onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ["scraperSources"] });
-      queryClient.invalidateQueries({ queryKey: ["scraperLeads"] });
-      setScanningSourceId(null);
-      if (result.success) {
-        toast({ 
-          title: "Scan complete", 
-          description: `Scanned ${result.postsScanned} posts, found ${result.leadsCreated} leads` 
-        });
-      } else {
-        toast({ title: "Scan failed", description: result.errorMessage, variant: "destructive" });
-      }
-    },
-    onError: () => {
-      setScanningSourceId(null);
-      toast({ title: "Error", description: "Failed to run scan", variant: "destructive" });
-    },
-  });
-
-  // Lead mutations
-  const updateLeadStatusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) => 
-      updateScraperLeadStatus(id, status),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["scraperLeads"] });
-    },
-  });
-
-  const handleAddKeyword = () => {
-    if (keywordInput.trim() && !newSource.keywords?.includes(keywordInput.trim())) {
-      setNewSource(prev => ({
-        ...prev,
-        keywords: [...(prev.keywords || []), keywordInput.trim()]
-      }));
-      setKeywordInput("");
-    }
+  const openAdd = () => { setEditing(null); setForm({ name: "", phoneNumber: "", qualificationDescription: "", comment1: "", comment2: "", services: "" }); setOpen(true); };
+  const openEdit = (c: FbClient & { services: FbClientService[] }) => {
+    setEditing(c);
+    setForm({ name: c.name, phoneNumber: c.phoneNumber, qualificationDescription: c.qualificationDescription, comment1: c.comment1, comment2: c.comment2, services: c.services.map(s => s.service).join(", ") });
+    setOpen(true);
   };
 
-  const handleRemoveKeyword = (keyword: string) => {
-    setNewSource(prev => ({
-      ...prev,
-      keywords: prev.keywords?.filter(k => k !== keyword) || []
-    }));
-  };
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      const services = form.services.split(",").map(s => s.trim()).filter(Boolean);
+      if (editing) return updateFbClient(editing.id, { ...form, services });
+      return createFbClient(locationId, { ...form, services });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbClients", locationId] }); setOpen(false); toast({ title: editing ? "Client updated" : "Client added" }); },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
 
-  const handleCreateBot = () => {
-    if (newBot.name && newBot.username && newBot.password && newBot.proxyString) {
-      createBotMutation.mutate(newBot as InsertScraperBot);
-    }
-  };
-
-  const handleCreateSource = () => {
-    if (newSource.name && newSource.url) {
-      createSourceMutation.mutate(newSource as InsertScraperSource);
-    }
-  };
-
-  const getBotName = (botId: string | null) => {
-    if (!botId) return "Unassigned";
-    const bot = bots.find(b => b.id === botId);
-    return bot?.name || "Unknown";
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "active":
-        return <Badge className="bg-green-500/20 text-green-400 border-green-500/50"><CheckCircle2 className="w-3 h-3 mr-1" /> Active</Badge>;
-      case "paused":
-        return <Badge className="bg-yellow-500/20 text-yellow-400 border-yellow-500/50"><Pause className="w-3 h-3 mr-1" /> Paused</Badge>;
-      case "error":
-        return <Badge className="bg-red-500/20 text-red-400 border-red-500/50"><AlertCircle className="w-3 h-3 mr-1" /> Error</Badge>;
-      case "new":
-        return <Badge className="bg-blue-500/20 text-blue-400 border-blue-500/50"><Zap className="w-3 h-3 mr-1" /> New</Badge>;
-      case "replied":
-        return <Badge className="bg-purple-500/20 text-purple-400 border-purple-500/50"><MessageSquare className="w-3 h-3 mr-1" /> Replied</Badge>;
-      case "ignored":
-        return <Badge className="bg-neutral-500/20 text-neutral-400 border-neutral-500/50">Ignored</Badge>;
-      case "converted":
-        return <Badge className="bg-green-500/20 text-green-400 border-green-500/50"><Target className="w-3 h-3 mr-1" /> Converted</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
-    }
-  };
-
-  const platformEmoji = (platform: string) => {
-    switch (platform) {
-      case "nextdoor": return "🏠";
-      case "reddit": return "🔴";
-      default: return "🌐";
-    }
-  };
+  const deleteMut = useMutation({
+    mutationFn: deleteFbClient,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbClients", locationId] }); toast({ title: "Client removed" }); },
+  });
 
   return (
-    <DashboardLayout>
-      <div className="min-h-screen bg-neutral-950 p-6">
-        <div className="max-w-7xl mx-auto">
-          {/* Header */}
-          <div className="flex items-center justify-between mb-6">
-            <div>
-              <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-                <Bot className="w-6 h-6 text-primary" />
-                Ghost Scraper
-              </h1>
-              <p className="text-neutral-400 text-sm mt-1">
-                Lead generation through intelligent social monitoring
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div className="text-sm text-neutral-400">Active Bots</div>
-                <div className="text-xl font-bold text-white">{bots.filter(b => b.status === "active").length}</div>
-              </div>
-              <div className="h-10 w-px bg-neutral-800" />
-              <div className="text-right">
-                <div className="text-sm text-neutral-400">Leads Today</div>
-                <div className="text-xl font-bold text-green-400">
-                  {leads.filter(l => {
-                    const today = new Date();
-                    const leadDate = new Date(l.capturedAt);
-                    return leadDate.toDateString() === today.toDateString();
-                  }).length}
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-white font-semibold text-sm uppercase tracking-widest">Clients</h3>
+        <Button size="sm" onClick={openAdd} className="gap-1 h-8" data-testid="button-add-client"><Plus className="w-3 h-3" /> Add Client</Button>
+      </div>
+      <div className="space-y-3">
+        {clients.length === 0 && <p className="text-neutral-500 text-sm py-4 text-center">No clients yet</p>}
+        {clients.map(c => (
+          <div key={c.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4" data-testid={`client-card-${c.id}`}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="text-white font-medium">{c.name}</span>
+                  <span className="text-neutral-400 text-sm">{c.phoneNumber}</span>
                 </div>
+                <div className="flex flex-wrap gap-1 mb-2">
+                  {c.services.map(s => <Badge key={s.id} variant="outline" className="text-xs text-blue-400 border-blue-500/40">{s.service}</Badge>)}
+                </div>
+                {c.qualificationDescription && (
+                  <p className="text-neutral-400 text-xs line-clamp-2 mb-2">{c.qualificationDescription}</p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-neutral-950 rounded p-2">
+                    <div className="text-neutral-500 text-xs mb-1">Comment 1</div>
+                    <p className="text-neutral-300 text-xs line-clamp-2">{c.comment1 || <span className="text-neutral-600 italic">Not set</span>}</p>
+                  </div>
+                  <div className="bg-neutral-950 rounded p-2">
+                    <div className="text-neutral-500 text-xs mb-1">Comment 2</div>
+                    <p className="text-neutral-300 text-xs line-clamp-2">{c.comment2 || <span className="text-neutral-600 italic">Not set</span>}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex gap-1 shrink-0">
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => openEdit(c)} data-testid={`edit-client-${c.id}`}><Pencil className="w-3 h-3" /></Button>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-300" onClick={() => deleteMut.mutate(c.id)} data-testid={`delete-client-${c.id}`}><Trash2 className="w-3 h-3" /></Button>
               </div>
             </div>
           </div>
+        ))}
+      </div>
 
-          {/* Main Tabs */}
-          <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="bg-neutral-900 border border-neutral-800 mb-6">
-              <TabsTrigger value="feed" className="data-[state=active]:bg-neutral-800" data-testid="tab-feed">
-                <Zap className="w-4 h-4 mr-2" /> Live Feed
-              </TabsTrigger>
-              <TabsTrigger value="bots" className="data-[state=active]:bg-neutral-800" data-testid="tab-bots">
-                <Bot className="w-4 h-4 mr-2" /> Bot Army
-              </TabsTrigger>
-              <TabsTrigger value="sources" className="data-[state=active]:bg-neutral-800" data-testid="tab-sources">
-                <Globe className="w-4 h-4 mr-2" /> Sources
-              </TabsTrigger>
-              <TabsTrigger value="campaigns" className="data-[state=active]:bg-neutral-800" data-testid="tab-campaigns">
-                <MessageSquare className="w-4 h-4 mr-2" /> Campaigns
-              </TabsTrigger>
-              <TabsTrigger value="logs" className="data-[state=active]:bg-neutral-800" data-testid="tab-logs">
-                <Clock className="w-4 h-4 mr-2" /> Logs
-              </TabsTrigger>
-              <TabsTrigger value="factory" className="data-[state=active]:bg-neutral-800" data-testid="tab-factory">
-                <Factory className="w-4 h-4 mr-2" /> Account Creator
-              </TabsTrigger>
-            </TabsList>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="bg-neutral-900 border-neutral-800 max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="text-white">{editing ? "Edit Client" : "Add Client"}</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div><Label className="text-neutral-300 text-xs">Client Name</Label>
+              <Input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="e.g., Tri-Men Turf" data-testid="input-client-name" /></div>
+            <div><Label className="text-neutral-300 text-xs">Phone Number</Label>
+              <Input value={form.phoneNumber} onChange={e => setForm(p => ({ ...p, phoneNumber: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="+1 (813) 555-0000" data-testid="input-client-phone" /></div>
+            <div><Label className="text-neutral-300 text-xs">Services (comma-separated)</Label>
+              <Input value={form.services} onChange={e => setForm(p => ({ ...p, services: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="Turf, Pavers, Irrigation" data-testid="input-client-services" /></div>
+            <div><Label className="text-neutral-300 text-xs">Lead Qualification Description</Label>
+              <Textarea value={form.qualificationDescription} onChange={e => setForm(p => ({ ...p, qualificationDescription: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1 text-sm" rows={3} placeholder="Describe what a perfect lead looks like for this client..." data-testid="input-client-qual" /></div>
+            <div><Label className="text-neutral-300 text-xs">Comment 1</Label>
+              <Textarea value={form.comment1} onChange={e => setForm(p => ({ ...p, comment1: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1 text-sm" rows={3} placeholder="Oh wow, I actually just had my turf done recently..." data-testid="input-comment1" /></div>
+            <div><Label className="text-neutral-300 text-xs">Comment 2 (use [PHONE] token)</Label>
+              <Textarea value={form.comment2} onChange={e => setForm(p => ({ ...p, comment2: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1 text-sm" rows={3} placeholder="Here's their number: [PHONE]. They do really great work..." data-testid="input-comment2" /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={() => saveMut.mutate()} disabled={!form.name || saveMut.isPending} data-testid="button-save-client">{saveMut.isPending ? "Saving..." : "Save"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
 
-            {/* Live Feed Tab */}
-            <TabsContent value="feed" className="space-y-4">
-              <Card className="bg-neutral-900 border-neutral-800">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <CardTitle className="text-white">Captured Leads</CardTitle>
-                    <Badge variant="outline" className="text-green-400 border-green-500/50">
-                      {leads.length} total
-                    </Badge>
-                  </div>
-                  <CardDescription>Real-time feed of scraped leads matching your keywords</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {leads.length === 0 ? (
-                    <div className="text-center py-12 text-neutral-500">
-                      <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No leads captured yet</p>
-                      <p className="text-sm">Configure sources and bots to start scraping</p>
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-neutral-800 hover:bg-transparent">
-                          <TableHead className="text-neutral-400">Time</TableHead>
-                          <TableHead className="text-neutral-400">Source</TableHead>
-                          <TableHead className="text-neutral-400">Author</TableHead>
-                          <TableHead className="text-neutral-400">Content</TableHead>
-                          <TableHead className="text-neutral-400">Keywords</TableHead>
-                          <TableHead className="text-neutral-400">Intent</TableHead>
-                          <TableHead className="text-neutral-400">Status</TableHead>
-                          <TableHead className="text-neutral-400">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {leads.slice(0, 20).map((lead) => (
-                          <TableRow key={lead.id} className="border-neutral-800" data-testid={`lead-row-${lead.id}`}>
-                            <TableCell className="text-neutral-300 text-sm font-mono">
-                              {format(new Date(lead.capturedAt), "HH:mm")}
-                            </TableCell>
-                            <TableCell className="text-neutral-300">
-                              {sources.find(s => s.id === lead.sourceId)?.name || "Unknown"}
-                            </TableCell>
-                            <TableCell className="text-neutral-300">
-                              {lead.authorName || "Anonymous"}
-                            </TableCell>
-                            <TableCell className="text-neutral-300 max-w-xs truncate">
-                              {lead.postContent.substring(0, 80)}...
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex gap-1 flex-wrap">
-                                {lead.detectedKeywords?.slice(0, 2).map((kw, i) => (
-                                  <Badge key={i} variant="outline" className="text-xs">{kw}</Badge>
-                                ))}
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-2">
-                                <div className="w-12 h-2 bg-neutral-800 rounded-full overflow-hidden">
-                                  <div 
-                                    className="h-full bg-gradient-to-r from-yellow-500 to-green-500" 
-                                    style={{ width: `${lead.intentScore}%` }}
-                                  />
-                                </div>
-                                <span className="text-xs text-neutral-400">{lead.intentScore}%</span>
-                              </div>
-                            </TableCell>
-                            <TableCell>{getStatusBadge(lead.status)}</TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8" data-testid={`view-lead-${lead.id}`}>
-                                  <Eye className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+function AccountsPanel({ locationId }: { locationId: string }) {
+  const qc = useQueryClient();
+  const { data: accounts = [] } = useQuery({ queryKey: ["fbAccounts", locationId], queryFn: () => getFbAccounts(locationId) });
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ displayName: "", username: "" });
 
-            {/* Bot Army Tab */}
-            <TabsContent value="bots" className="space-y-4">
-              <Card className="bg-neutral-900 border-neutral-800">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-white">Bot Army</CardTitle>
-                      <CardDescription>Manage your bot identities and proxy pairs</CardDescription>
-                    </div>
-                    <Dialog open={isBotDialogOpen} onOpenChange={setIsBotDialogOpen}>
-                      <DialogTrigger asChild>
-                        <Button className="gap-2" data-testid="button-deploy-bot">
-                          <Plus className="w-4 h-4" /> Deploy New Identity
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="bg-neutral-900 border-neutral-800">
-                        <DialogHeader>
-                          <DialogTitle className="text-white">Deploy New Bot Identity</DialogTitle>
-                        </DialogHeader>
-                        <div className="space-y-4 py-4">
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Bot Name</Label>
-                            <Input
-                              placeholder="e.g., NextdoorBot_001"
-                              value={newBot.name}
-                              onChange={(e) => setNewBot(prev => ({ ...prev, name: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-bot-name"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Platform</Label>
-                            <Select
-                              value={newBot.platform}
-                              onValueChange={(value) => setNewBot(prev => ({ ...prev, platform: value }))}
-                            >
-                              <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-platform">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem value="nextdoor">🏠 Nextdoor</SelectItem>
-                                <SelectItem value="reddit">🔴 Reddit</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Username</Label>
-                            <Input
-                              placeholder="Platform username"
-                              value={newBot.username}
-                              onChange={(e) => setNewBot(prev => ({ ...prev, username: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-bot-username"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Password</Label>
-                            <Input
-                              type="password"
-                              placeholder="Platform password"
-                              value={newBot.password}
-                              onChange={(e) => setNewBot(prev => ({ ...prev, password: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-bot-password"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Proxy String</Label>
-                            <Input
-                              placeholder="http://user:pass@host:port"
-                              value={newBot.proxyString}
-                              onChange={(e) => setNewBot(prev => ({ ...prev, proxyString: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700 font-mono text-sm"
-                              data-testid="input-bot-proxy"
-                            />
-                            <p className="text-xs text-neutral-500">Webshare static residential format</p>
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button variant="outline" onClick={() => setIsBotDialogOpen(false)}>Cancel</Button>
-                          <Button onClick={handleCreateBot} disabled={createBotMutation.isPending} data-testid="button-save-bot">
-                            {createBotMutation.isPending ? "Deploying..." : "Deploy Bot"}
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {bots.length === 0 ? (
-                    <div className="text-center py-12 text-neutral-500">
-                      <Bot className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No bots deployed</p>
-                      <p className="text-sm">Deploy your first bot identity to start scraping</p>
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-neutral-800 hover:bg-transparent">
-                          <TableHead className="text-neutral-400">Name</TableHead>
-                          <TableHead className="text-neutral-400">Platform</TableHead>
-                          <TableHead className="text-neutral-400">Username</TableHead>
-                          <TableHead className="text-neutral-400">Proxy</TableHead>
-                          <TableHead className="text-neutral-400">Status</TableHead>
-                          <TableHead className="text-neutral-400">Last Active</TableHead>
-                          <TableHead className="text-neutral-400">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {bots.map((bot) => (
-                          <TableRow key={bot.id} className="border-neutral-800" data-testid={`bot-row-${bot.id}`}>
-                            <TableCell className="text-white font-medium">{bot.name}</TableCell>
-                            <TableCell>
-                              <span className="text-lg">{platformEmoji(bot.platform)}</span>
-                              <span className="ml-2 text-neutral-300 capitalize">{bot.platform}</span>
-                            </TableCell>
-                            <TableCell className="text-neutral-300 font-mono text-sm">{bot.username}</TableCell>
-                            <TableCell className="text-neutral-500 font-mono text-xs max-w-32 truncate">
-                              {bot.proxyString.replace(/\/\/.*?@/, "//*****@")}
-                            </TableCell>
-                            <TableCell>{getStatusBadge(bot.status)}</TableCell>
-                            <TableCell className="text-neutral-400 text-sm">
-                              {bot.lastActiveAt ? format(new Date(bot.lastActiveAt), "MMM d, HH:mm") : "Never"}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-green-400 hover:text-green-300"
-                                  onClick={() => {
-                                    setLoggingInBotId(bot.id);
-                                    loginBotMutation.mutate(bot.id);
-                                  }}
-                                  disabled={loggingInBotId === bot.id}
-                                  title="Login to platform"
-                                  data-testid={`login-bot-${bot.id}`}
-                                >
-                                  {loggingInBotId === bot.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                  ) : (
-                                    <Play className="w-4 h-4" />
-                                  )}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => updateBotMutation.mutate({
-                                    id: bot.id,
-                                    updates: { status: bot.status === "active" ? "paused" : "active" }
-                                  })}
-                                  data-testid={`toggle-bot-${bot.id}`}
-                                >
-                                  {bot.status === "active" ? <Pause className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-red-400 hover:text-red-300"
-                                  onClick={() => setBotToDelete(bot)}
-                                  data-testid={`delete-bot-${bot.id}`}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+  const addMut = useMutation({
+    mutationFn: () => createFbAccount(locationId, { ...form, status: "active" }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbAccounts", locationId] }); setOpen(false); setForm({ displayName: "", username: "" }); toast({ title: "Account linked" }); },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
 
-            {/* Sources Tab */}
-            <TabsContent value="sources" className="space-y-4">
-              <Card className="bg-neutral-900 border-neutral-800">
-                <CardHeader className="pb-3">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <CardTitle className="text-white">Monitored Sources</CardTitle>
-                      <CardDescription>URLs and feeds being scraped for leads</CardDescription>
-                    </div>
-                    <Dialog open={isSourceDialogOpen} onOpenChange={setIsSourceDialogOpen}>
-                      <DialogTrigger asChild>
-                        <Button className="gap-2" data-testid="button-add-source">
-                          <Plus className="w-4 h-4" /> Add Source
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="bg-neutral-900 border-neutral-800">
-                        <DialogHeader>
-                          <DialogTitle className="text-white">Add New Source</DialogTitle>
-                        </DialogHeader>
-                        <div className="space-y-4 py-4">
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Source Name</Label>
-                            <Input
-                              placeholder="e.g., Denver Handyman Requests"
-                              value={newSource.name}
-                              onChange={(e) => setNewSource(prev => ({ ...prev, name: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-source-name"
-                            />
-                          </div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div className="space-y-2">
-                              <Label className="text-neutral-300">Platform</Label>
-                              <Select
-                                value={newSource.platform}
-                                onValueChange={(value) => setNewSource(prev => ({ ...prev, platform: value }))}
-                              >
-                                <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-source-platform">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="nextdoor">🏠 Nextdoor</SelectItem>
-                                  <SelectItem value="reddit">🔴 Reddit</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-neutral-300">Source Type</Label>
-                              <Select
-                                value={newSource.sourceType}
-                                onValueChange={(value) => setNewSource(prev => ({ ...prev, sourceType: value }))}
-                              >
-                                <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-source-type">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="feed">Feed</SelectItem>
-                                  <SelectItem value="group">Group</SelectItem>
-                                  <SelectItem value="subreddit">Subreddit</SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">
-                              {newSource.platform === 'reddit' ? 'Subreddit' : 'URL'}
-                            </Label>
-                            <Input
-                              placeholder={newSource.platform === 'reddit' ? 'e.g., Miami or HomeImprovement' : 'https://nextdoor.com/neighborhood/...'}
-                              value={newSource.url}
-                              onChange={(e) => setNewSource(prev => ({ ...prev, url: e.target.value }))}
-                              className="bg-neutral-800 border-neutral-700 font-mono text-sm"
-                              data-testid="input-source-url"
-                            />
-                            {newSource.platform === 'reddit' && (
-                              <p className="text-xs text-neutral-500">Enter subreddit name without r/ prefix</p>
-                            )}
-                          </div>
-                          {newSource.platform !== 'reddit' && (
-                            <div className="space-y-2">
-                              <Label className="text-neutral-300">Assign Bot</Label>
-                              <Select
-                                value={newSource.botId || "unassigned"}
-                                onValueChange={(value) => setNewSource(prev => ({ ...prev, botId: value === "unassigned" ? null : value }))}
-                              >
-                                <SelectTrigger className="bg-neutral-800 border-neutral-700" data-testid="select-source-bot">
-                                  <SelectValue placeholder="Select a bot..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="unassigned">Unassigned</SelectItem>
-                                  {bots.filter(b => b.status === "active").map(bot => (
-                                    <SelectItem key={bot.id} value={bot.id}>
-                                      {platformEmoji(bot.platform)} {bot.name}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          )}
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Keywords (trigger words)</Label>
-                            <div className="flex gap-2">
-                              <Input
-                                placeholder="Add keyword..."
-                                value={keywordInput}
-                                onChange={(e) => setKeywordInput(e.target.value)}
-                                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAddKeyword())}
-                                className="bg-neutral-800 border-neutral-700"
-                                data-testid="input-keyword"
-                              />
-                              <Button type="button" variant="outline" onClick={handleAddKeyword} data-testid="button-add-keyword">
-                                Add
-                              </Button>
-                            </div>
-                            <div className="flex flex-wrap gap-2 mt-2">
-                              {newSource.keywords?.map((keyword, i) => (
-                                <Badge key={i} variant="secondary" className="bg-neutral-800 gap-1" data-testid={`keyword-chip-${i}`}>
-                                  {keyword}
-                                  <button onClick={() => handleRemoveKeyword(keyword)} className="hover:text-red-400">
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </Badge>
-                              ))}
-                            </div>
-                          </div>
-                        </div>
-                        <DialogFooter>
-                          <Button variant="outline" onClick={() => setIsSourceDialogOpen(false)}>Cancel</Button>
-                          <Button onClick={handleCreateSource} disabled={createSourceMutation.isPending} data-testid="button-save-source">
-                            {createSourceMutation.isPending ? "Adding..." : "Add Source"}
-                          </Button>
-                        </DialogFooter>
-                      </DialogContent>
-                    </Dialog>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {sources.length === 0 ? (
-                    <div className="text-center py-12 text-neutral-500">
-                      <Globe className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No sources configured</p>
-                      <p className="text-sm">Add sources to start monitoring for leads</p>
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-neutral-800 hover:bg-transparent">
-                          <TableHead className="text-neutral-400">Name</TableHead>
-                          <TableHead className="text-neutral-400">Platform</TableHead>
-                          <TableHead className="text-neutral-400">Type</TableHead>
-                          <TableHead className="text-neutral-400">Keywords</TableHead>
-                          <TableHead className="text-neutral-400">Assigned Bot</TableHead>
-                          <TableHead className="text-neutral-400">Status</TableHead>
-                          <TableHead className="text-neutral-400">Last Scraped</TableHead>
-                          <TableHead className="text-neutral-400">Actions</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {sources.map((source) => (
-                          <TableRow key={source.id} className="border-neutral-800" data-testid={`source-row-${source.id}`}>
-                            <TableCell className="text-white font-medium">{source.name}</TableCell>
-                            <TableCell>
-                              <span className="text-lg">{platformEmoji(source.platform)}</span>
-                              <span className="ml-2 text-neutral-300 capitalize">{source.platform}</span>
-                            </TableCell>
-                            <TableCell className="text-neutral-300 capitalize">{source.sourceType}</TableCell>
-                            <TableCell>
-                              <div className="flex gap-1 flex-wrap max-w-48">
-                                {source.keywords?.slice(0, 3).map((kw, i) => (
-                                  <Badge key={i} variant="outline" className="text-xs">{kw}</Badge>
-                                ))}
-                                {(source.keywords?.length || 0) > 3 && (
-                                  <Badge variant="outline" className="text-xs">+{source.keywords!.length - 3}</Badge>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-neutral-300">{getBotName(source.botId)}</TableCell>
-                            <TableCell>
-                              {source.isActive 
-                                ? <Badge className="bg-green-500/20 text-green-400 border-green-500/50">Active</Badge>
-                                : <Badge variant="outline" className="text-neutral-500">Inactive</Badge>
-                              }
-                            </TableCell>
-                            <TableCell className="text-neutral-400 text-sm">
-                              {source.lastScrapedAt ? format(new Date(source.lastScrapedAt), "MMM d, HH:mm") : "Never"}
-                            </TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-1">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-blue-400 hover:text-blue-300"
-                                  onClick={() => {
-                                    setScanningSourceId(source.id);
-                                    scanSourceMutation.mutate(source.id);
-                                  }}
-                                  disabled={(source.platform !== 'reddit' && !source.botId) || scanningSourceId === source.id}
-                                  title={source.platform === 'reddit' ? "Scan subreddit" : (source.botId ? "Scan now" : "Assign a bot first")}
-                                  data-testid={`scan-source-${source.id}`}
-                                >
-                                  {scanningSourceId === source.id ? (
-                                    <Loader2 className="w-4 h-4 animate-spin" />
-                                  ) : (
-                                    <Search className="w-4 h-4" />
-                                  )}
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-red-400 hover:text-red-300"
-                                  onClick={() => setSourceToDelete(source)}
-                                  data-testid={`delete-source-${source.id}`}
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+  const toggleMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => updateFbAccount(id, { status: status === "active" ? "paused" : "active" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["fbAccounts", locationId] }),
+  });
 
-            {/* Campaigns Tab */}
-            <TabsContent value="campaigns" className="space-y-4">
-              <Card className="bg-neutral-900 border-neutral-800">
-                <CardHeader>
-                  <CardTitle className="text-white">Response Campaigns</CardTitle>
-                  <CardDescription>Automated message flows for engaging leads</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-center py-12 text-neutral-500">
-                    <MessageSquare className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>Campaign builder coming in Phase 2</p>
-                    <p className="text-sm">Define automated reply sequences with tone control</p>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
+  const deleteMut = useMutation({
+    mutationFn: deleteFbAccount,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbAccounts", locationId] }); toast({ title: "Account removed" }); },
+  });
 
-            {/* Logs Tab */}
-            <TabsContent value="logs" className="space-y-4">
-              <Card className="bg-neutral-900 border-neutral-800">
-                <CardHeader>
-                  <CardTitle className="text-white">Message Logs</CardTitle>
-                  <CardDescription>Audit trail of all sent messages</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {logs.length === 0 ? (
-                    <div className="text-center py-12 text-neutral-500">
-                      <Clock className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                      <p>No messages sent yet</p>
-                    </div>
-                  ) : (
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="border-neutral-800 hover:bg-transparent">
-                          <TableHead className="text-neutral-400">Time</TableHead>
-                          <TableHead className="text-neutral-400">Bot</TableHead>
-                          <TableHead className="text-neutral-400">Message</TableHead>
-                          <TableHead className="text-neutral-400">Status</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {logs.slice(0, 50).map((log) => (
-                          <TableRow key={log.id} className="border-neutral-800" data-testid={`log-row-${log.id}`}>
-                            <TableCell className="text-neutral-300 font-mono text-sm">
-                              {format(new Date(log.sentAt), "MMM d, HH:mm:ss")}
-                            </TableCell>
-                            <TableCell className="text-neutral-300">
-                              {bots.find(b => b.id === log.botId)?.name || "Unknown"}
-                            </TableCell>
-                            <TableCell className="text-neutral-300 max-w-md truncate">
-                              {log.messageSent}
-                            </TableCell>
-                            <TableCell>{getStatusBadge(log.status)}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* Account Creator Tab */}
-            <TabsContent value="factory" className="space-y-4">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Factory Form */}
-                <Card className="bg-neutral-900 border-neutral-800">
-                  <CardHeader>
-                    <CardTitle className="text-white flex items-center gap-2">
-                      <Factory className="w-5 h-5 text-purple-400" />
-                      Account Factory
-                    </CardTitle>
-                    <CardDescription>
-                      Create verified Nextdoor accounts with TextVerified SMS verification
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    {/* API Key and Base Email - Always visible */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-2">
-                        <Label className="text-neutral-300">
-                          TextVerified API Key
-                          {factoryConfig?.hasApiKey && (
-                            <Badge variant="outline" className="ml-2 text-xs text-green-400 border-green-600">
-                              Saved
-                            </Badge>
-                          )}
-                        </Label>
-                        <Input
-                          type="password"
-                          placeholder={factoryConfig?.hasApiKey ? "Using saved key (leave blank)" : "Bearer your_api_key"}
-                          value={factoryForm.textVerifiedApiKey}
-                          onChange={(e) => setFactoryForm({ ...factoryForm, textVerifiedApiKey: e.target.value })}
-                          className="bg-neutral-800 border-neutral-700"
-                          data-testid="input-textverified-key"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-neutral-300">Base Email (Gmail)</Label>
-                        <Input
-                          type="email"
-                          placeholder="nextdoormember@gmail.com"
-                          value={factoryForm.baseEmail}
-                          onChange={(e) => setFactoryForm({ ...factoryForm, baseEmail: e.target.value })}
-                          className="bg-neutral-800 border-neutral-700"
-                          data-testid="input-base-email"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Training Mode Toggle */}
-                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-neutral-700">
-                      <div>
-                        <div className="text-sm font-medium text-neutral-300">Training Mode</div>
-                        <div className="text-xs text-neutral-500">Run browser visible in VNC with screenshots at each step</div>
-                      </div>
-                      <Button
-                        variant={factoryForm.trainingMode ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setFactoryForm({ ...factoryForm, trainingMode: !factoryForm.trainingMode, learningMode: false })}
-                        className={factoryForm.trainingMode ? "bg-yellow-600 hover:bg-yellow-700" : "border-neutral-600 text-neutral-400"}
-                        data-testid="button-training-mode"
-                      >
-                        <Eye className="w-4 h-4 mr-1" />
-                        {factoryForm.trainingMode ? "ON" : "OFF"}
-                      </Button>
-                    </div>
-                    
-                    {/* Learning Mode Toggle */}
-                    <div className="flex items-center justify-between p-3 bg-neutral-800 rounded border border-blue-700">
-                      <div>
-                        <div className="text-sm font-medium text-blue-300">Learning Mode (Interactive)</div>
-                        <div className="text-xs text-neutral-400">Opens browser in VNC - you fill out the form manually to teach it the correct fields</div>
-                      </div>
-                      <Button
-                        variant={factoryForm.learningMode ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setFactoryForm({ ...factoryForm, learningMode: !factoryForm.learningMode, trainingMode: false })}
-                        className={factoryForm.learningMode ? "bg-blue-600 hover:bg-blue-700" : "border-neutral-600 text-neutral-400"}
-                        data-testid="button-learning-mode"
-                      >
-                        <GraduationCap className="w-4 h-4 mr-1" />
-                        {factoryForm.learningMode ? "ON" : "OFF"}
-                      </Button>
-                    </div>
-
-                    {/* Mode Toggle */}
-                    <div className="flex gap-2 border-b border-neutral-700 pb-2">
-                      <Button
-                        variant={factoryMode === "single" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setFactoryMode("single")}
-                        className={factoryMode === "single" ? "bg-purple-600" : "text-neutral-400"}
-                      >
-                        Single Bot
-                      </Button>
-                      <Button
-                        variant={factoryMode === "bulk" ? "default" : "ghost"}
-                        size="sm"
-                        onClick={() => setFactoryMode("bulk")}
-                        className={factoryMode === "bulk" ? "bg-purple-600" : "text-neutral-400"}
-                      >
-                        Bulk Import
-                      </Button>
-                    </div>
-
-                    {factoryMode === "single" ? (
-                      <>
-                        {/* Single Bot Creation */}
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">First Name</Label>
-                            <Input
-                              placeholder="Jason"
-                              value={factoryForm.firstName}
-                              onChange={(e) => setFactoryForm({ ...factoryForm, firstName: e.target.value })}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-first-name"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">Last Name</Label>
-                            <Input
-                              placeholder="Smith"
-                              value={factoryForm.lastName}
-                              onChange={(e) => setFactoryForm({ ...factoryForm, lastName: e.target.value })}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-last-name"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Auto-generated email preview */}
-                        {factoryForm.firstName && factoryForm.baseEmail && (
-                          <div className="p-2 bg-neutral-800 rounded border border-neutral-700">
-                            <p className="text-xs text-neutral-400">Generated Email:</p>
-                            <p className="text-sm text-purple-400 font-mono">
-                              {factoryForm.baseEmail.replace("@", `+${factoryForm.firstName.toLowerCase()}@`)}
-                            </p>
-                          </div>
-                        )}
-
-                        <div className="space-y-2">
-                          <Label className="text-neutral-300">Address</Label>
-                          <Input
-                            placeholder="123 Main St"
-                            value={factoryForm.address}
-                            onChange={(e) => setFactoryForm({ ...factoryForm, address: e.target.value })}
-                            className="bg-neutral-800 border-neutral-700"
-                            data-testid="input-address"
-                          />
-                        </div>
-
-                        <div className="grid grid-cols-3 gap-3">
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">City</Label>
-                            <Input
-                              placeholder="Los Angeles"
-                              value={factoryForm.city}
-                              onChange={(e) => setFactoryForm({ ...factoryForm, city: e.target.value })}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-city"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">State</Label>
-                            <Input
-                              placeholder="CA"
-                              value={factoryForm.state}
-                              onChange={(e) => setFactoryForm({ ...factoryForm, state: e.target.value })}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-state"
-                            />
-                          </div>
-                          <div className="space-y-2">
-                            <Label className="text-neutral-300">ZIP</Label>
-                            <Input
-                              placeholder="90001"
-                              value={factoryForm.zipCode}
-                              onChange={(e) => setFactoryForm({ ...factoryForm, zipCode: e.target.value })}
-                              className="bg-neutral-800 border-neutral-700"
-                              data-testid="input-zip"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label className="text-neutral-300">Proxy (Webshare format)</Label>
-                          <Input
-                            placeholder="http://user:pass@host:port"
-                            value={factoryForm.proxy}
-                            onChange={(e) => setFactoryForm({ ...factoryForm, proxy: e.target.value })}
-                            className="bg-neutral-800 border-neutral-700 font-mono text-sm"
-                            data-testid="input-proxy"
-                          />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label className="text-neutral-300">Password (optional - auto-generated if empty)</Label>
-                          <Input
-                            type="text"
-                            placeholder="Leave empty for auto-generate"
-                            value={factoryForm.password}
-                            onChange={(e) => setFactoryForm({ ...factoryForm, password: e.target.value })}
-                            className="bg-neutral-800 border-neutral-700"
-                            data-testid="input-password"
-                          />
-                        </div>
-
-                        <Button
-                          onClick={() => startFactoryMutation.mutate({
-                            mode: "single",
-                            textVerifiedApiKey: factoryForm.textVerifiedApiKey,
-                            baseEmail: factoryForm.baseEmail,
-                            bots: [{
-                              firstName: factoryForm.firstName,
-                              lastName: factoryForm.lastName,
-                              proxy: factoryForm.proxy,
-                              password: factoryForm.password,
-                              address: factoryForm.address,
-                              city: factoryForm.city,
-                              state: factoryForm.state,
-                              zipCode: factoryForm.zipCode
-                            }],
-                            trainingMode: factoryForm.trainingMode,
-                            learningMode: factoryForm.learningMode
-                          })}
-                          disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.firstName || !factoryForm.lastName || !factoryForm.proxy || !factoryForm.address || startFactoryMutation.isPending}
-                          className="w-full bg-purple-600 hover:bg-purple-700"
-                          data-testid="button-create-bot"
-                        >
-                          {startFactoryMutation.isPending ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Creating...
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-4 h-4 mr-2" />
-                              Create Bot
-                            </>
-                          )}
-                        </Button>
-                      </>
-                    ) : (
-                      <>
-                        {/* Bulk Import */}
-                        <div className="space-y-2">
-                          <Label className="text-neutral-300">Bulk Bot Data (CSV format)</Label>
-                          <Textarea
-                            placeholder="firstName,lastName,address,city,state,zip,proxy,password&#10;Jason,Smith,123 Main St,Los Angeles,CA,90001,http://user:pass@host:port,&#10;Sarah,Johnson,456 Oak Ave,San Diego,CA,92101,http://user:pass@host:port,"
-                            value={factoryForm.bulkData}
-                            onChange={(e) => setFactoryForm({ ...factoryForm, bulkData: e.target.value })}
-                            className="bg-neutral-800 border-neutral-700 min-h-[200px] font-mono text-sm"
-                            data-testid="textarea-bulk-data"
-                          />
-                          <p className="text-xs text-neutral-500">
-                            Format: firstName,lastName,address,city,state,zip,proxy,password (password optional)
-                          </p>
-                        </div>
-
-                        <Button
-                          onClick={() => {
-                            const lines = factoryForm.bulkData.split("\n").filter(l => l.trim() && !l.startsWith("firstName"));
-                            const bots = lines.map(line => {
-                              const [firstName, lastName, address, city, state, zipCode, proxy, password] = line.split(",").map(s => s.trim());
-                              return { firstName, lastName, address, city, state, zipCode, proxy, password: password || "" };
-                            }).filter(b => b.firstName && b.lastName && b.proxy);
-                            
-                            if (bots.length === 0) {
-                              toast({ title: "Error", description: "No valid bot data found", variant: "destructive" });
-                              return;
-                            }
-                            
-                            startFactoryMutation.mutate({
-                              mode: "bulk",
-                              textVerifiedApiKey: factoryForm.textVerifiedApiKey,
-                              baseEmail: factoryForm.baseEmail,
-                              bots,
-                              trainingMode: factoryForm.trainingMode,
-                              learningMode: factoryForm.learningMode
-                            });
-                          }}
-                          disabled={(!factoryForm.textVerifiedApiKey && !factoryConfig?.hasApiKey) || !factoryForm.baseEmail || !factoryForm.bulkData.trim() || startFactoryMutation.isPending}
-                          className="w-full bg-purple-600 hover:bg-purple-700"
-                          data-testid="button-bulk-import"
-                        >
-                          {startFactoryMutation.isPending ? (
-                            <>
-                              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                              Importing...
-                            </>
-                          ) : (
-                            <>
-                              <Play className="w-4 h-4 mr-2" />
-                              Import & Start Factory
-                            </>
-                          )}
-                        </Button>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
-
-                {/* Factory Jobs */}
-                <Card className="bg-neutral-900 border-neutral-800">
-                  <CardHeader>
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-white">Job Queue</CardTitle>
-                      <Badge variant="outline" className="text-purple-400 border-purple-500/50">
-                        {factoryJobs.length} jobs
-                      </Badge>
-                    </div>
-                    <CardDescription>Account creation status and progress</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {factoryJobs.length === 0 ? (
-                      <div className="text-center py-8 text-neutral-500">
-                        <Factory className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                        <p>No jobs in queue</p>
-                        <p className="text-sm">Start the factory to create accounts</p>
-                      </div>
-                    ) : (
-                      <div className="space-y-3 max-h-[400px] overflow-y-auto">
-                        {factoryJobs.map((job) => (
-                          <div
-                            key={job.id}
-                            className="p-3 bg-neutral-800 rounded-lg border border-neutral-700"
-                          >
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-white">
-                                  {job.firstName} {job.lastName}
-                                </span>
-                                <Badge
-                                  variant="outline"
-                                  className={
-                                    job.status === "completed" ? "text-green-400 border-green-500/50" :
-                                    job.status === "failed" ? "text-red-400 border-red-500/50" :
-                                    job.status === "in_progress" ? "text-blue-400 border-blue-500/50" :
-                                    job.status === "verifying" ? "text-yellow-400 border-yellow-500/50" :
-                                    "text-neutral-400 border-neutral-500/50"
-                                  }
-                                >
-                                  {job.status}
-                                </Badge>
-                                {(job.status === "in_progress" || job.status === "verifying") && job.currentStep && (
-                                  <Badge variant="outline" className="text-purple-400 border-purple-500/50">
-                                    {job.currentStep === "launching" ? "🚀 Launching browser" :
-                                     job.currentStep === "step1_email" ? "📧 Step 1: Email & Password" :
-                                     job.currentStep === "step2_name" ? "👤 Step 2: Name" :
-                                     job.currentStep === "step3_address" ? "🏠 Step 3: Address" :
-                                     job.currentStep === "step4_phone" ? "📱 Step 4: Phone Verify" :
-                                     job.currentStep}
-                                  </Badge>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-1">
-                                {job.status === "failed" && (
-                                  <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => retryFactoryJobMutation.mutate(job.id)}
-                                    disabled={retryFactoryJobMutation.isPending}
-                                    className="text-neutral-400 hover:text-blue-400"
-                                    title="Retry"
-                                  >
-                                    <RefreshCw className={`w-4 h-4 ${retryFactoryJobMutation.isPending ? 'animate-spin' : ''}`} />
-                                  </Button>
-                                )}
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => deleteFactoryJobMutation.mutate(job.id)}
-                                  className="text-neutral-400 hover:text-red-400"
-                                  title="Delete"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </Button>
-                              </div>
-                            </div>
-                            <div className="text-xs text-neutral-500 space-y-1">
-                              <div><span className="text-neutral-400">Email:</span> {job.generatedEmail}</div>
-                              <div><span className="text-neutral-400">Proxy:</span> {job.proxyString.substring(0, 40)}...</div>
-                              {job.phoneNumber && <div><span className="text-neutral-400">Phone:</span> {job.phoneNumber}</div>}
-                              {job.errorMessage && <div className="text-red-400">{job.errorMessage}</div>}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-white font-semibold text-sm uppercase tracking-widest">Facebook Accounts</h3>
+        <Button size="sm" onClick={() => setOpen(true)} className="gap-1 h-8" data-testid="button-add-account"><Plus className="w-3 h-3" /> Link Account</Button>
+      </div>
+      <div className="space-y-2">
+        {accounts.length === 0 && <p className="text-neutral-500 text-sm py-4 text-center">No accounts linked</p>}
+        {accounts.map(a => (
+          <div key={a.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3 flex items-center justify-between" data-testid={`account-row-${a.id}`}>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center">
+                <Facebook className="w-4 h-4 text-blue-400" />
               </div>
-            </TabsContent>
-          </Tabs>
+              <div>
+                <div className="text-white text-sm font-medium">{a.displayName}</div>
+                <div className="text-neutral-500 text-xs">{a.username}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <AccountStatusBadge status={a.status} />
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleMut.mutate({ id: a.id, status: a.status })} data-testid={`toggle-account-${a.id}`}>
+                {a.status === "active" ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-300" onClick={() => deleteMut.mutate(a.id)} data-testid={`delete-account-${a.id}`}><Trash2 className="w-3 h-3" /></Button>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="bg-neutral-900 border-neutral-800">
+          <DialogHeader><DialogTitle className="text-white">Link Facebook Account</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div><Label className="text-neutral-300 text-xs">Display Name</Label>
+              <Input value={form.displayName} onChange={e => setForm(p => ({ ...p, displayName: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="e.g., Sarah M." data-testid="input-account-displayname" /></div>
+            <div><Label className="text-neutral-300 text-xs">Username / Identifier</Label>
+              <Input value={form.username} onChange={e => setForm(p => ({ ...p, username: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="facebook.com/profile or username" data-testid="input-account-username" /></div>
+            <p className="text-neutral-500 text-xs">Credentials are managed on the bot/VPS side. This links the identity to the location for rotation tracking.</p>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button onClick={() => addMut.mutate()} disabled={!form.displayName || !form.username || addMut.isPending} data-testid="button-save-account">{addMut.isPending ? "Linking..." : "Link Account"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function GroupsPanel({ locationId }: { locationId: string }) {
+  const qc = useQueryClient();
+  const { data: groups = [] } = useQuery({ queryKey: ["fbGroups", locationId], queryFn: () => getFbGroups(locationId) });
+  const [singleUrl, setSingleUrl] = useState("");
+  const [singleName, setSingleName] = useState("");
+  const [bulkText, setBulkText] = useState("");
+  const [mode, setMode] = useState<"single" | "bulk">("single");
+
+  const addSingle = useMutation({
+    mutationFn: () => createFbGroup(locationId, { name: singleName || singleUrl, groupUrl: singleUrl }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbGroups", locationId] }); setSingleUrl(""); setSingleName(""); toast({ title: "Group added" }); },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
+
+  const addBulk = useMutation({
+    mutationFn: () => {
+      const urls = bulkText.split("\n").map(u => u.trim()).filter(u => u.length > 0);
+      return bulkAddFbGroups(locationId, urls);
+    },
+    onSuccess: (data) => { qc.invalidateQueries({ queryKey: ["fbGroups", locationId] }); setBulkText(""); toast({ title: `${Array.isArray(data) ? data.length : 0} groups added` }); },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
+
+  const toggleMut = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: string }) => updateFbGroup(id, { status: status === "active" ? "paused" : "active" }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["fbGroups", locationId] }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: deleteFbGroup,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbGroups", locationId] }); toast({ title: "Group removed" }); },
+  });
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-white font-semibold text-sm uppercase tracking-widest">Facebook Groups</h3>
+        <div className="flex gap-1">
+          <Button size="sm" variant={mode === "single" ? "default" : "ghost"} onClick={() => setMode("single")} className="h-8 text-xs">Single</Button>
+          <Button size="sm" variant={mode === "bulk" ? "default" : "ghost"} onClick={() => setMode("bulk")} className="h-8 text-xs">Bulk</Button>
         </div>
       </div>
 
-      {/* Delete Bot Dialog */}
-      <AlertDialog open={!!botToDelete} onOpenChange={() => setBotToDelete(null)}>
-        <AlertDialogContent className="bg-neutral-900 border-neutral-800">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">Delete Bot</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{botToDelete?.name}"? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-500 hover:bg-red-600"
-              onClick={() => botToDelete && deleteBotMutation.mutate(botToDelete.id)}
-              data-testid="confirm-delete-bot"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {mode === "single" ? (
+        <div className="flex gap-2 mb-4">
+          <Input value={singleName} onChange={e => setSingleName(e.target.value)} placeholder="Group name (optional)" className="bg-neutral-800 border-neutral-700 flex-1" data-testid="input-group-name" />
+          <Input value={singleUrl} onChange={e => setSingleUrl(e.target.value)} placeholder="https://facebook.com/groups/..." className="bg-neutral-800 border-neutral-700 flex-1" data-testid="input-group-url" />
+          <Button onClick={() => addSingle.mutate()} disabled={!singleUrl || addSingle.isPending} className="shrink-0" data-testid="button-add-group">Add</Button>
+        </div>
+      ) : (
+        <div className="mb-4 space-y-2">
+          <Textarea value={bulkText} onChange={e => setBulkText(e.target.value)} placeholder={"Paste Facebook Group URLs, one per line:\nhttps://facebook.com/groups/tampalawn\nhttps://facebook.com/groups/tampaneighbors"} className="bg-neutral-800 border-neutral-700 text-sm font-mono" rows={5} data-testid="input-bulk-groups" />
+          <Button onClick={() => addBulk.mutate()} disabled={!bulkText.trim() || addBulk.isPending} data-testid="button-bulk-add-groups">{addBulk.isPending ? "Adding..." : `Add ${bulkText.split("\n").filter(u => u.trim()).length} Groups`}</Button>
+        </div>
+      )}
 
-      {/* Delete Source Dialog */}
-      <AlertDialog open={!!sourceToDelete} onOpenChange={() => setSourceToDelete(null)}>
-        <AlertDialogContent className="bg-neutral-900 border-neutral-800">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white">Delete Source</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete "{sourceToDelete?.name}"? This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-500 hover:bg-red-600"
-              onClick={() => sourceToDelete && deleteSourceMutation.mutate(sourceToDelete.id)}
-              data-testid="confirm-delete-source"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <div className="space-y-2">
+        {groups.length === 0 && <p className="text-neutral-500 text-sm py-4 text-center">No groups configured</p>}
+        {groups.map(g => (
+          <div key={g.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-3 flex items-center justify-between gap-3" data-testid={`group-row-${g.id}`}>
+            <div className="flex items-center gap-3 min-w-0">
+              <Globe className="w-4 h-4 text-blue-400 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-white text-sm font-medium truncate">{g.name}</div>
+                <a href={g.groupUrl} target="_blank" rel="noopener noreferrer" className="text-neutral-500 text-xs hover:text-blue-400 flex items-center gap-1 truncate">
+                  {g.groupUrl} <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                </a>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Badge variant="outline" className="text-xs text-neutral-400">{g.leadsFound} leads</Badge>
+              <AccountStatusBadge status={g.status} />
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => toggleMut.mutate({ id: g.id, status: g.status })} data-testid={`toggle-group-${g.id}`}>
+                {g.status === "active" ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+              </Button>
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-red-400 hover:text-red-300" onClick={() => deleteMut.mutate(g.id)} data-testid={`delete-group-${g.id}`}><Trash2 className="w-3 h-3" /></Button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LeadFeed({ locationId, clients, accounts, groups }: { locationId: string; clients: (FbClient & { services: FbClientService[] })[]; accounts: FbAccount[]; groups: FbGroup[] }) {
+  const [filterClient, setFilterClient] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const { data: leads = [] } = useQuery({
+    queryKey: ["fbLeads", locationId],
+    queryFn: () => getFbLeads({ locationId }),
+    refetchInterval: 60000,
+  });
+
+  const filtered = leads.filter(l => {
+    if (filterClient !== "all" && l.clientId !== filterClient) return false;
+    if (filterStatus !== "all" && l.commentStatus !== filterStatus) return false;
+    return true;
+  });
+
+  const getClientName = (id: string | null) => clients.find(c => c.id === id)?.name || "—";
+  const getAccountName = (id: string | null) => accounts.find(a => a.id === id)?.displayName || "—";
+  const getGroupName = (id: string | null) => groups.find(g => g.id === id)?.name || "—";
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-4">
+        <h3 className="text-white font-semibold text-sm uppercase tracking-widest">Lead Feed</h3>
+        <div className="flex gap-2">
+          <Select value={filterClient} onValueChange={setFilterClient}>
+            <SelectTrigger className="bg-neutral-800 border-neutral-700 h-8 text-xs w-36"><SelectValue placeholder="All clients" /></SelectTrigger>
+            <SelectContent className="bg-neutral-900 border-neutral-800">
+              <SelectItem value="all">All clients</SelectItem>
+              {clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="bg-neutral-800 border-neutral-700 h-8 text-xs w-36"><SelectValue placeholder="All statuses" /></SelectTrigger>
+            <SelectContent className="bg-neutral-900 border-neutral-800">
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="pending">Pending</SelectItem>
+              <SelectItem value="commented">Commented</SelectItem>
+              <SelectItem value="failed">Failed</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {filtered.length === 0 && (
+          <div className="text-center py-12 text-neutral-600">
+            <Bot className="w-10 h-10 mx-auto mb-3 opacity-40" />
+            <p className="text-sm">No leads yet — bot will push leads here as it finds them</p>
+          </div>
+        )}
+        {filtered.map(lead => (
+          <div key={lead.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4" data-testid={`lead-card-${lead.id}`}>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <span className="text-neutral-400 text-xs font-mono">{lead.postAuthor || "Anonymous"}</span>
+                  <span className="text-neutral-600 text-xs">•</span>
+                  <span className="text-neutral-500 text-xs">{getGroupName(lead.groupId)}</span>
+                  <span className="text-neutral-600 text-xs">•</span>
+                  <span className="text-neutral-500 text-xs">{format(new Date(lead.createdAt), "MMM d, h:mm a")}</span>
+                </div>
+                <p className="text-neutral-300 text-sm leading-relaxed line-clamp-3">{lead.postContent}</p>
+                {lead.llmSummary && (
+                  <div className="mt-2 bg-blue-500/10 border border-blue-500/20 rounded px-3 py-2">
+                    <span className="text-blue-400 text-xs font-medium">AI Summary: </span>
+                    <span className="text-blue-300 text-xs">{lead.llmSummary}</span>
+                  </div>
+                )}
+              </div>
+              <div className="shrink-0 flex flex-col items-end gap-2">
+                <CommentStatusBadge status={lead.commentStatus} />
+                {lead.postUrl && (
+                  <a href={lead.postUrl} target="_blank" rel="noopener noreferrer" className="text-neutral-500 hover:text-blue-400">
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-4 flex-wrap text-xs text-neutral-500">
+              {lead.serviceDetected && <span className="text-purple-400 font-medium">{lead.serviceDetected}</span>}
+              {lead.clientId && <span>Client: <span className="text-neutral-300">{getClientName(lead.clientId)}</span></span>}
+              {lead.accountId && <span>Account: <span className="text-neutral-300">{getAccountName(lead.accountId)}</span></span>}
+            </div>
+            {lead.commentStatus === "commented" && (lead.comment1Text || lead.comment2Text) && (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {lead.comment1Text && (
+                  <div className="bg-neutral-950 rounded p-2">
+                    <div className="text-neutral-500 text-xs mb-1">Comment 1 {lead.comment1Timestamp ? `· ${format(new Date(lead.comment1Timestamp), "h:mm a")}` : ""}</div>
+                    <p className="text-neutral-300 text-xs">{lead.comment1Text}</p>
+                  </div>
+                )}
+                {lead.comment2Text && (
+                  <div className="bg-neutral-950 rounded p-2">
+                    <div className="text-neutral-500 text-xs mb-1">Comment 2 {lead.comment2Timestamp ? `· ${format(new Date(lead.comment2Timestamp), "h:mm a")}` : ""}</div>
+                    <p className="text-neutral-300 text-xs">{lead.comment2Text}</p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ── Location Detail View ──────────────────────────────────────────────────────
+
+function LocationDetail({ location }: { location: FbLocation }) {
+  const [tab, setTab] = useState<LocationTab>("overview");
+  const { data: clients = [] } = useQuery({ queryKey: ["fbClients", location.id], queryFn: () => getFbClients(location.id) });
+  const { data: accounts = [] } = useQuery({ queryKey: ["fbAccounts", location.id], queryFn: () => getFbAccounts(location.id) });
+  const { data: groups = [] } = useQuery({ queryKey: ["fbGroups", location.id], queryFn: () => getFbGroups(location.id) });
+  const { data: leads = [] } = useQuery({ queryKey: ["fbLeads", location.id], queryFn: () => getFbLeads({ locationId: location.id }), refetchInterval: 60000 });
+
+  const tabs: { key: LocationTab; label: string; icon: React.ReactNode }[] = [
+    { key: "overview", label: "Overview", icon: <Activity className="w-3.5 h-3.5" /> },
+    { key: "clients", label: `Clients (${clients.length})`, icon: <Users className="w-3.5 h-3.5" /> },
+    { key: "accounts", label: `Accounts (${accounts.length})`, icon: <Facebook className="w-3.5 h-3.5" /> },
+    { key: "groups", label: `Groups (${groups.length})`, icon: <Globe className="w-3.5 h-3.5" /> },
+    { key: "leads", label: `Leads (${leads.length})`, icon: <MessageSquare className="w-3.5 h-3.5" /> },
+  ];
+
+  return (
+    <div>
+      {/* Location header */}
+      <div className="flex items-center gap-2 mb-6">
+        <MapPin className="w-5 h-5 text-primary" />
+        <div>
+          <h2 className="text-white text-lg font-bold">{location.name}</h2>
+          <p className="text-neutral-400 text-sm">{location.city}, {location.state}</p>
+        </div>
+        <Badge className={`ml-2 ${location.isActive ? "bg-green-500/20 text-green-400 border-green-500/40" : "bg-neutral-500/20 text-neutral-400 border-neutral-500/40"}`}>
+          {location.isActive ? "Active" : "Inactive"}
+        </Badge>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1 mb-6 border-b border-neutral-800 pb-0">
+        {tabs.map(t => (
+          <button key={t.key} onClick={() => setTab(t.key)}
+            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors -mb-px ${tab === t.key ? "border-primary text-primary" : "border-transparent text-neutral-400 hover:text-neutral-200"}`}
+            data-testid={`tab-${t.key}`}>
+            {t.icon}{t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === "overview" && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+          {[
+            { label: "Active Accounts", value: accounts.filter(a => a.status === "active").length, icon: <Facebook className="w-4 h-4 text-blue-400" /> },
+            { label: "Groups Monitored", value: groups.filter(g => g.status === "active").length, icon: <Globe className="w-4 h-4 text-green-400" /> },
+            { label: "Clients Configured", value: clients.length, icon: <Users className="w-4 h-4 text-purple-400" /> },
+            { label: "Total Leads Found", value: leads.length, icon: <MessageSquare className="w-4 h-4 text-yellow-400" /> },
+          ].map(stat => (
+            <Card key={stat.label} className="bg-neutral-900 border-neutral-800">
+              <CardContent className="p-4 flex items-center gap-3">
+                {stat.icon}
+                <div>
+                  <div className="text-white text-xl font-bold">{stat.value}</div>
+                  <div className="text-neutral-400 text-xs">{stat.label}</div>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {tab === "clients" && <ClientsPanel locationId={location.id} />}
+      {tab === "accounts" && <AccountsPanel locationId={location.id} />}
+      {tab === "groups" && <GroupsPanel locationId={location.id} />}
+      {tab === "leads" && <LeadFeed locationId={location.id} clients={clients} accounts={accounts} groups={groups} />}
+    </div>
+  );
+}
+
+// ── Add Location Modal ────────────────────────────────────────────────────────
+
+function AddLocationModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (loc: FbLocation) => void }) {
+  const [form, setForm] = useState({ name: "", city: "", state: "" });
+
+  const createMut = useMutation({
+    mutationFn: () => createFbLocation({ name: form.name, city: form.city, state: form.state, isActive: true }),
+    onSuccess: (loc) => { onCreated(loc); setForm({ name: "", city: "", state: "" }); onClose(); toast({ title: "Location created", description: `${loc.name} is now ready to configure` }); },
+    onError: () => toast({ title: "Error", variant: "destructive" }),
+  });
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="bg-neutral-900 border-neutral-800">
+        <DialogHeader><DialogTitle className="text-white">Add New Location</DialogTitle></DialogHeader>
+        <div className="space-y-4 py-2">
+          <div><Label className="text-neutral-300 text-xs">Location Name</Label>
+            <Input value={form.name} onChange={e => setForm(p => ({ ...p, name: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="e.g., Tampa" data-testid="input-location-name" /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><Label className="text-neutral-300 text-xs">City</Label>
+              <Input value={form.city} onChange={e => setForm(p => ({ ...p, city: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="Tampa" data-testid="input-location-city" /></div>
+            <div><Label className="text-neutral-300 text-xs">State</Label>
+              <Input value={form.state} onChange={e => setForm(p => ({ ...p, state: e.target.value }))} className="bg-neutral-800 border-neutral-700 mt-1" placeholder="FL" data-testid="input-location-state" /></div>
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => createMut.mutate()} disabled={!form.name || !form.city || !form.state || createMut.isPending} data-testid="button-create-location">
+            {createMut.isPending ? "Creating..." : "Create Location"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export default function DashboardScraper() {
+  const qc = useQueryClient();
+  const [section, setSection] = useState<Section>("locations");
+  const [selectedLocationId, setSelectedLocationId] = useState<string | null>(null);
+  const [addLocOpen, setAddLocOpen] = useState(false);
+  const [commentLogFilter, setCommentLogFilter] = useState("all");
+
+  const { data: locations = [], isLoading: locsLoading } = useQuery({
+    queryKey: ["fbLocations"],
+    queryFn: getFbLocations,
+  });
+
+  const { data: allLeads = [] } = useQuery({
+    queryKey: ["fbLeads", "global"],
+    queryFn: () => getFbLeads(),
+    refetchInterval: 60000,
+    enabled: section === "activity",
+  });
+
+  const { data: commentLogs = [] } = useQuery({
+    queryKey: ["fbCommentLogs", commentLogFilter],
+    queryFn: () => getFbCommentLogs(commentLogFilter !== "all" ? commentLogFilter : undefined),
+    enabled: section === "comments",
+  });
+
+  const selectedLocation = locations.find(l => l.id === selectedLocationId) || null;
+
+  const deleteMut = useMutation({
+    mutationFn: deleteFbLocation,
+    onSuccess: (_, id) => {
+      qc.invalidateQueries({ queryKey: ["fbLocations"] });
+      if (selectedLocationId === id) setSelectedLocationId(null);
+      toast({ title: "Location deleted" });
+    },
+  });
+
+  const toggleMut = useMutation({
+    mutationFn: ({ id, isActive }: { id: string; isActive: boolean }) => updateFbLocation(id, { isActive: !isActive }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["fbLocations"] }),
+  });
+
+  return (
+    <DashboardLayout>
+      <div className="min-h-screen bg-neutral-950">
+        {/* Top Navigation */}
+        <div className="border-b border-neutral-800 bg-neutral-950 px-6 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-1">
+            <Bot className="w-5 h-5 text-primary mr-3" />
+            {(["locations", "activity", "comments"] as Section[]).map(s => {
+              const labels: Record<Section, { label: string; icon: React.ReactNode }> = {
+                locations: { label: "Locations", icon: <MapPin className="w-3.5 h-3.5" /> },
+                activity: { label: "Global Activity Feed", icon: <Activity className="w-3.5 h-3.5" /> },
+                comments: { label: "Bot Comment Log", icon: <List className="w-3.5 h-3.5" /> },
+              };
+              return (
+                <button key={s} onClick={() => setSection(s)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-sm transition-colors ${section === s ? "bg-neutral-800 text-white" : "text-neutral-400 hover:text-neutral-200"}`}
+                  data-testid={`nav-${s}`}>
+                  {labels[s].icon}{labels[s].label}
+                </button>
+              );
+            })}
+          </div>
+          <Button size="sm" onClick={() => setAddLocOpen(true)} className="gap-1.5" data-testid="button-add-location">
+            <Plus className="w-4 h-4" /> Add New Location
+          </Button>
+        </div>
+
+        <div className="flex h-[calc(100vh-56px-56px)]">
+
+          {/* ── Locations Section ── */}
+          {section === "locations" && (
+            <>
+              {/* Sidebar */}
+              <div className="w-64 border-r border-neutral-800 bg-neutral-950 flex flex-col shrink-0">
+                <div className="p-4 border-b border-neutral-800">
+                  <p className="text-neutral-500 text-xs uppercase tracking-widest">Markets</p>
+                </div>
+                <div className="flex-1 overflow-y-auto p-2">
+                  {locsLoading && <p className="text-neutral-600 text-xs p-3">Loading...</p>}
+                  {!locsLoading && locations.length === 0 && (
+                    <div className="p-4 text-center">
+                      <p className="text-neutral-600 text-xs">No locations yet.</p>
+                      <Button size="sm" variant="ghost" className="mt-2 text-xs gap-1" onClick={() => setAddLocOpen(true)}>
+                        <Plus className="w-3 h-3" /> Add one
+                      </Button>
+                    </div>
+                  )}
+                  {locations.map(loc => (
+                    <div key={loc.id}
+                      className={`group flex items-center justify-between px-3 py-2.5 rounded-lg cursor-pointer transition-colors mb-0.5 ${selectedLocationId === loc.id ? "bg-neutral-800 text-white" : "text-neutral-400 hover:bg-neutral-900 hover:text-neutral-200"}`}
+                      onClick={() => setSelectedLocationId(loc.id)}
+                      data-testid={`location-item-${loc.id}`}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium truncate">{loc.name}</div>
+                          <div className="text-xs text-neutral-600 truncate">{loc.city}, {loc.state}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onClick={e => { e.stopPropagation(); toggleMut.mutate({ id: loc.id, isActive: loc.isActive }); }}
+                          className="p-1 hover:text-yellow-400 transition-colors" data-testid={`toggle-location-${loc.id}`}>
+                          {loc.isActive ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                        </button>
+                        <button onClick={e => { e.stopPropagation(); if (confirm(`Delete ${loc.name}?`)) deleteMut.mutate(loc.id); }}
+                          className="p-1 hover:text-red-400 transition-colors" data-testid={`delete-location-${loc.id}`}>
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                        <ChevronRight className="w-3 h-3" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Main panel */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {!selectedLocation ? (
+                  <div className="flex flex-col items-center justify-center h-full text-center">
+                    <MapPin className="w-12 h-12 text-neutral-700 mb-4" />
+                    <h3 className="text-neutral-400 text-lg font-medium mb-2">Select a location</h3>
+                    <p className="text-neutral-600 text-sm max-w-sm mb-6">Choose a market from the sidebar to view and configure its clients, accounts, groups, and lead feed.</p>
+                    <Button onClick={() => setAddLocOpen(true)} className="gap-1.5"><Plus className="w-4 h-4" /> Add New Location</Button>
+                  </div>
+                ) : (
+                  <LocationDetail key={selectedLocation.id} location={selectedLocation} />
+                )}
+              </div>
+            </>
+          )}
+
+          {/* ── Global Activity Feed ── */}
+          {section === "activity" && (
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="max-w-4xl mx-auto">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h2 className="text-white text-xl font-bold">Global Activity Feed</h2>
+                    <p className="text-neutral-400 text-sm">All qualified leads across all locations · auto-refreshes every 60s</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-neutral-400">{allLeads.length} total</Badge>
+                    <Button size="sm" variant="ghost" onClick={() => qc.invalidateQueries({ queryKey: ["fbLeads", "global"] })} className="gap-1 h-8">
+                      <RefreshCw className="w-3.5 h-3.5" /> Refresh
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {allLeads.length === 0 && (
+                    <div className="text-center py-16 text-neutral-600">
+                      <Activity className="w-10 h-10 mx-auto mb-3 opacity-40" />
+                      <p className="text-sm">No leads yet. The bot will push qualified posts here in real time.</p>
+                    </div>
+                  )}
+                  {allLeads.map(lead => {
+                    const loc = locations.find(l => l.id === lead.locationId);
+                    return (
+                      <div key={lead.id} className="bg-neutral-900 border border-neutral-800 rounded-lg p-4" data-testid={`activity-lead-${lead.id}`}>
+                        <div className="flex items-start justify-between gap-3 mb-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {loc && <Badge variant="outline" className="text-xs text-blue-400 border-blue-500/30">{loc.name}</Badge>}
+                            {lead.serviceDetected && <Badge variant="outline" className="text-xs text-purple-400 border-purple-500/30">{lead.serviceDetected}</Badge>}
+                            <span className="text-neutral-500 text-xs">{lead.postAuthor || "Anonymous"} · {format(new Date(lead.createdAt), "MMM d, h:mm a")}</span>
+                          </div>
+                          <CommentStatusBadge status={lead.commentStatus} />
+                        </div>
+                        <p className="text-neutral-300 text-sm line-clamp-3 mb-2">{lead.postContent}</p>
+                        {lead.llmSummary && (
+                          <p className="text-blue-400 text-xs"><span className="font-medium">AI: </span>{lead.llmSummary}</p>
+                        )}
+                        {lead.postUrl && (
+                          <a href={lead.postUrl} target="_blank" rel="noopener noreferrer" className="text-neutral-600 hover:text-blue-400 text-xs flex items-center gap-1 mt-2">
+                            <ExternalLink className="w-2.5 h-2.5" /> View original post
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── Bot Comment Log ── */}
+          {section === "comments" && (
+            <div className="flex-1 overflow-y-auto p-6">
+              <div className="max-w-7xl mx-auto">
+                <div className="flex items-center justify-between mb-6">
+                  <div>
+                    <h2 className="text-white text-xl font-bold">Bot Comment Activity Log</h2>
+                    <p className="text-neutral-400 text-sm">Every comment posted by the bot across all locations</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Select value={commentLogFilter} onValueChange={setCommentLogFilter}>
+                      <SelectTrigger className="bg-neutral-800 border-neutral-700 h-8 text-xs w-44"><SelectValue placeholder="All locations" /></SelectTrigger>
+                      <SelectContent className="bg-neutral-900 border-neutral-800">
+                        <SelectItem value="all">All locations</SelectItem>
+                        {locations.map(l => <SelectItem key={l.id} value={l.id}>{l.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <Badge variant="outline" className="text-neutral-400">{commentLogs.length} comments</Badge>
+                  </div>
+                </div>
+
+                <div className="bg-neutral-900 border border-neutral-800 rounded-lg overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="border-neutral-800 hover:bg-transparent">
+                        <TableHead className="text-neutral-400 text-xs">Timestamp</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">Location</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">Group</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">Post Author</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">#</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">Comment Text</TableHead>
+                        <TableHead className="text-neutral-400 text-xs">Post</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {commentLogs.length === 0 && (
+                        <TableRow className="border-neutral-800">
+                          <TableCell colSpan={7} className="text-center text-neutral-600 py-12 text-sm">No comments logged yet</TableCell>
+                        </TableRow>
+                      )}
+                      {commentLogs.map(log => {
+                        const loc = locations.find(l => l.id === log.locationId);
+                        return (
+                          <TableRow key={log.id} className="border-neutral-800" data-testid={`comment-log-${log.id}`}>
+                            <TableCell className="text-neutral-400 text-xs font-mono whitespace-nowrap">{format(new Date(log.postedAt), "MMM d HH:mm")}</TableCell>
+                            <TableCell className="text-neutral-300 text-xs">{loc?.name || "—"}</TableCell>
+                            <TableCell className="text-neutral-300 text-xs max-w-[120px] truncate">{log.groupName || "—"}</TableCell>
+                            <TableCell className="text-neutral-300 text-xs">{log.postAuthor || "—"}</TableCell>
+                            <TableCell><Badge variant="outline" className="text-xs">{log.commentNumber}</Badge></TableCell>
+                            <TableCell className="text-neutral-300 text-xs max-w-xs">
+                              <span className="line-clamp-2">{log.commentText}</span>
+                            </TableCell>
+                            <TableCell>
+                              {log.postUrl && (
+                                <a href={log.postUrl} target="_blank" rel="noopener noreferrer" className="text-neutral-500 hover:text-blue-400">
+                                  <ExternalLink className="w-3 h-3" />
+                                </a>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <AddLocationModal
+          open={addLocOpen}
+          onClose={() => setAddLocOpen(false)}
+          onCreated={(loc) => { qc.invalidateQueries({ queryKey: ["fbLocations"] }); setSelectedLocationId(loc.id); setSection("locations"); }}
+        />
+      </div>
     </DashboardLayout>
   );
 }
