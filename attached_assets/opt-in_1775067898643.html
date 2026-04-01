@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ghost Media – Full-Service Digital Marketing</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #080808;
+      --surface: #111;
+      --surface2: #161616;
+      --border: #1e1e1e;
+      --text: #f2f2f2;
+      --muted: #666;
+      --accent: #c8f135;
+      --input-bg: #141414;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* NAV */
+    nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 48px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      background: rgba(8,8,8,0.92);
+      backdrop-filter: blur(12px);
+      z-index: 100;
+    }
+
+    .logo {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .logo span { color: var(--accent); }
+
+    .nav-cta {
+      background: var(--accent);
+      color: #000;
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 10px 20px;
+      border-radius: 4px;
+      text-decoration: none;
+      transition: opacity 0.2s;
+    }
+    .nav-cta:hover { opacity: 0.85; }
+
+    /* HERO */
+    .hero {
+      padding: 100px 48px 80px;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 20px;
+    }
+
+    .hero-eyebrow::before {
+      content: '';
+      display: block;
+      width: 24px;
+      height: 1px;
+      background: var(--accent);
+    }
+
+    h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.4rem, 4vw, 3.6rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      margin-bottom: 24px;
+    }
+
+    h1 em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .hero-sub {
+      font-size: 1rem;
+      color: #999;
+      line-height: 1.7;
+      max-width: 420px;
+      margin-bottom: 40px;
+    }
+
+    .hero-stats {
+      display: flex;
+      gap: 32px;
+    }
+
+    .stat-item {}
+    .stat-num {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .stat-label {
+      font-size: 0.75rem;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* SERVICES */
+    .services {
+      padding: 80px 48px;
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 48px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .service-card {
+      background: var(--surface);
+      padding: 36px 32px;
+      transition: background 0.2s;
+    }
+    .service-card:hover { background: var(--surface2); }
+
+    .service-icon {
+      width: 36px;
+      height: 36px;
+      margin-bottom: 20px;
+      color: var(--accent);
+    }
+
+    .service-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .service-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    /* DIVIDER */
+    .divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 0 48px;
+    }
+
+    /* FORM SECTION */
+    .form-section {
+      padding: 80px 48px;
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: start;
+    }
+
+    .form-left h2 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(1.8rem, 3vw, 2.6rem);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: 20px;
+    }
+
+    .form-left p {
+      font-size: 0.95rem;
+      color: #888;
+      line-height: 1.7;
+      margin-bottom: 36px;
+    }
+
+    .trust-items { display: flex; flex-direction: column; gap: 14px; }
+
+    .trust-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+      color: #999;
+    }
+
+    .trust-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    /* FORM */
+    .form-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 40px;
+    }
+
+    .field { margin-bottom: 20px; }
+
+    label {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    input[type="text"],
+    input[type="email"],
+    input[type="tel"] {
+      width: 100%;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.95rem;
+      padding: 13px 16px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    input:focus { border-color: #333; }
+    input::placeholder { color: #2e2e2e; }
+
+    .sms-opt-in {
+      margin-top: 6px;
+      padding: 18px;
+      background: var(--input-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      gap: 14px;
+      align-items: flex-start;
+    }
+
+    .sms-opt-in input[type="checkbox"] {
+      margin-top: 3px;
+      width: 15px;
+      height: 15px;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .sms-disclosure {
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .sms-disclosure a {
+      color: #888;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .sms-disclosure a:hover { color: var(--accent); }
+
+    .submit-btn {
+      margin-top: 24px;
+      width: 100%;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      border-radius: 6px;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 15px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    .submit-btn:hover { opacity: 0.85; }
+
+    .success-msg {
+      display: none;
+      margin-top: 16px;
+      padding: 14px;
+      background: #0d1f0a;
+      border: 1px solid #1a3f14;
+      border-radius: 8px;
+      color: #7ed06e;
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    /* FOOTER */
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 48px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 100%;
+    }
+
+    .footer-brand {
+      font-family: 'Syne', sans-serif;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .footer-links {
+      display: flex;
+      gap: 24px;
+      font-size: 0.78rem;
+    }
+    .footer-links a {
+      color: var(--muted);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .footer-links a:hover { color: var(--text); }
+
+    /* RESPONSIVE */
+    @media (max-width: 768px) {
+      nav { padding: 20px 24px; }
+      .hero { grid-template-columns: 1fr; gap: 48px; padding: 60px 24px 40px; }
+      .services { padding: 48px 24px; }
+      .services-grid { grid-template-columns: 1fr; }
+      .form-section { grid-template-columns: 1fr; gap: 40px; padding: 48px 24px; }
+      .divider { margin: 0 24px; }
+      footer { flex-direction: column; gap: 16px; padding: 24px; text-align: center; }
+    }
+
+    /* ANIMATIONS */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .hero-eyebrow { animation: fadeUp 0.5s ease both; }
+    h1 { animation: fadeUp 0.5s 0.1s ease both; }
+    .hero-sub { animation: fadeUp 0.5s 0.2s ease both; }
+    .hero-stats { animation: fadeUp 0.5s 0.3s ease both; }
+    .form-card { animation: fadeUp 0.5s 0.15s ease both; }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="logo">Ghost<span>.</span>Media</div>
+    <a href="#schedule" class="nav-cta">Schedule a Call</a>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-content">
+      <div class="hero-eyebrow">Full-Service Digital Marketing</div>
+      <h1>We Grow Businesses <em>Online.</em></h1>
+      <p class="hero-sub">Ghost Media is a performance-driven digital marketing agency. We handle everything from paid advertising and lead generation to content strategy and brand development — so you can focus on running your business.</p>
+      <div class="hero-stats">
+        <div class="stat-item">
+          <div class="stat-num">100+</div>
+          <div class="stat-label">Clients Served</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">8+</div>
+          <div class="stat-label">Years Experience</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-num">$0</div>
+          <div class="stat-label">Wasted Ad Spend</div>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:28px 32px;">
+        <div style="font-family:'Syne',sans-serif;font-size:0.7rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px;">What We Do</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Paid Ads</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Lead Generation</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">SEO</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Content Strategy</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Social Media</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Brand Development</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">Email Marketing</span>
+          <span style="background:#1a1a1a;border:1px solid var(--border);border-radius:4px;padding:5px 12px;font-size:0.78rem;color:#bbb;">CRO</span>
+        </div>
+      </div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:24px 32px;display:flex;align-items:center;gap:16px;">
+        <div style="width:40px;height:40px;background:var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg width="18" height="18" fill="none" stroke="#000" stroke-width="2.5" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg>
+        </div>
+        <div>
+          <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:0.9rem;margin-bottom:3px;">Performance-Based Results</div>
+          <div style="font-size:0.8rem;color:var(--muted);">We only win when you win. No fluff, just growth.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- SERVICES -->
+  <section class="services">
+    <div class="section-label">Our Services</div>
+    <div class="services-grid">
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m5-9v9m4-9v9m3-9l2 9"/></svg>
+        <div class="service-title">Paid Advertising</div>
+        <div class="service-desc">Google, Meta, TikTok, and beyond. We build and manage campaigns that convert at scale.</div>
+      </div>
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0"/></svg>
+        <div class="service-title">Lead Generation</div>
+        <div class="service-desc">Exclusive, verified leads delivered directly to your pipeline. No shared lists, no wasted budget.</div>
+      </div>
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <div class="service-title">SEO & Content</div>
+        <div class="service-desc">Rank higher, get found. We build content strategies that drive organic traffic month after month.</div>
+      </div>
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+        <div class="service-title">Social Media</div>
+        <div class="service-desc">From content creation to community management, we build your brand's presence across every platform.</div>
+      </div>
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+        <div class="service-title">Email Marketing</div>
+        <div class="service-desc">Automated sequences and broadcast campaigns that nurture leads and drive repeat business.</div>
+      </div>
+      <div class="service-card">
+        <svg class="service-icon" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+        <div class="service-title">Conversion Optimization</div>
+        <div class="service-desc">We analyze, test, and optimize every touchpoint to turn more of your traffic into paying customers.</div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- FORM SECTION -->
+  <section class="form-section" id="schedule">
+    <div class="form-left">
+      <div class="section-label">Work With Us</div>
+      <h2>Ready to Scale Your Business?</h2>
+      <p>Whether you're just starting out or ready to take your marketing to the next level, we'd love to learn more about your goals. Schedule a free consultation with our team and let's talk.</p>
+      <div class="trust-items">
+        <div class="trust-item"><div class="trust-dot"></div>No commitment required</div>
+        <div class="trust-item"><div class="trust-dot"></div>Free 30-minute strategy session</div>
+        <div class="trust-item"><div class="trust-dot"></div>Tailored recommendations for your business</div>
+        <div class="trust-item"><div class="trust-dot"></div>We respond within one business day</div>
+      </div>
+    </div>
+
+    <div class="form-card">
+      <form id="opt-in-form" novalidate>
+        <div class="field">
+          <label for="first-name">First Name <span style="color:#c44">*</span></label>
+          <input type="text" id="first-name" name="first_name" placeholder="Jane" required />
+        </div>
+        <div class="field">
+          <label for="phone">Phone Number <span style="color:var(--muted)">(Optional)</span></label>
+          <input type="tel" id="phone" name="phone" placeholder="(555) 000-0000" />
+        </div>
+        <div class="field">
+          <label for="email">Email Address <span style="color:var(--muted)">(Optional)</span></label>
+          <input type="email" id="email" name="email" placeholder="jane@example.com" />
+        </div>
+
+        <div class="sms-opt-in">
+          <input type="checkbox" id="sms-consent" name="sms_consent" />
+          <p class="sms-disclosure">
+            By checking this box, you agree to receive SMS messages from Ghost Media LLC related to your consultation request. Message frequency may vary. Message and data rates may apply. Reply <strong>STOP</strong> to opt out or <strong>HELP</strong> for help. View our
+            <a href="https://ghostleads.app/privacy-policy" target="_blank">Privacy Policy</a> and
+            <a href="https://ghostleads.app/terms-of-service" target="_blank">Terms of Service</a>.
+          </p>
+        </div>
+
+        <button type="submit" class="submit-btn">Schedule a Consultation</button>
+        <div class="success-msg" id="success-msg">✓ Request received! We'll be in touch within one business day.</div>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-brand">Ghost<span style="color:var(--accent)">.</span>Media LLC</div>
+    <div class="footer-links">
+      <a href="https://ghostleads.app/privacy-policy">Privacy Policy</a>
+      <a href="https://ghostleads.app/terms-of-service">Terms of Service</a>
+    </div>
+  </footer>
+
+  <script>
+    document.getElementById('opt-in-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('first-name').value.trim();
+      if (!name) { alert('Please enter your first name.'); return; }
+      document.getElementById('success-msg').style.display = 'block';
+      this.querySelector('.submit-btn').disabled = true;
+      this.querySelector('.submit-btn').style.opacity = '0.5';
+    });
+  </script>
+</body>
+</html>
