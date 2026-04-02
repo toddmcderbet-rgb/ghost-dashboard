@@ -55,6 +55,7 @@ The project is organized into `client/` (React frontend), `server/` (Express bac
 - **Replit Object Storage**: Used for logo and PDF uploads.
 - **TextVerified API**: For SMS verification in the Account Factory module.
 - **Zapier**: Integrations for lead sources and SMS sequences.
+- **Ghost Scraper Bot API**: External Python/Playwright worker communicates exclusively via `/api/ghost-scraper/*`. All routes in this namespace require the `X-GS-API-Key` request header matching the `GHOST_SCRAPER_API_KEY` Replit Secret. Dashboard UI uses `/api/fb/*` (no key needed). Config-read endpoints for the bot live at `/api/ghost-scraper/config/*`.
 
 ### Key NPM Packages
 - `express`: HTTP server framework.
@@ -69,6 +70,8 @@ The project is organized into `client/` (React frontend), `server/` (Express bac
 - `puppeteer`: For web automation in the Account Factory.
 
 ## Recent Changes
+
+- **Apr 2, 2026**: Ghost Scraper API key auth — entire `/api/ghost-scraper/*` namespace locked behind `X-GS-API-Key` header (checked against `GHOST_SCRAPER_API_KEY` secret via `app.use` middleware). Dashboard UI migrated to `/api/fb/*` for all reads/mutations (added `GET /api/fb/scraper-stats`, `PATCH /api/fb/leads/:id`, `GET /api/fb/leads/:id/actions`, `GET /api/fb/system-errors`, `PATCH /api/fb/system-errors/:id/resolve`; extended `GET /api/fb/leads` with groupId/status/actionState filters). Bot config-read mirrors at `GET /api/ghost-scraper/config/*` (markets, clients, accounts, groups, qualification-prompt, lead dedup). No `any` casts — FbClient typed fields used directly.
 
 - **Apr 2, 2026**: Ghost Scraper V2 Extension — added opportunity tracking, error center, dashboard stats, and enhanced configuration. Schema extended: `notes` on fb_locations; `status/excludedServices/includeKeywords/excludeKeywords/tierNotes/notes` on fb_clients; `notes/externalReferenceId/lastLinkedAt` on fb_accounts; `category/notes/lastScannedAt/lastSuccessAt/lastErrorAt` on fb_groups; `qualificationScore/qualificationReasonSummary/status/actionState` on fb_leads. New tables: `fb_opportunity_actions`, `fb_system_errors`. New `/api/ghost-scraper/*` endpoints for stats, opportunity ingestion/update, action logging, error ingestion/resolve, and scan-meta updates. dashboard-scraper.tsx rebuilt with 5 nav sections: Dashboard (stats overview + API cheat sheet), Lead Radar (global opportunity feed with full filtering + quick status updates), Locations (sidebar + 5 per-location tabs: Overview/Clients/Accounts/Groups/Opportunities), Errors (error center with severity filtering + resolve), Comment Log (existing). Enhanced ClientsPanel with status toggle + new fields (excludedServices, includeKeywords, excludeKeywords, tierNotes, notes). Enhanced AccountsPanel with externalReferenceId, notes, lastLinkedAt. Enhanced GroupsPanel with category, notes, scan timestamps.
 
