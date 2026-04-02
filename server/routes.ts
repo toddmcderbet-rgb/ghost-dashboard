@@ -3799,9 +3799,20 @@ export async function registerRoutes(
   // POST /api/ghost-scraper/errors — ingest error from external worker
   app.post("/api/ghost-scraper/errors", async (req, res) => {
     try {
-      const error = await storage.createFbSystemError(req.body);
+      if (!req.body.message) {
+        return res.status(400).json({ error: "message is required" });
+      }
+      const payload = {
+        source: "bot",
+        severity: "error",
+        ...req.body,
+      };
+      const error = await storage.createFbSystemError(payload);
       res.status(201).json(error);
-    } catch { res.status(500).json({ error: "Failed to log error" }); }
+    } catch (err: any) {
+      console.error("[ghost-scraper/errors]", err?.message || err);
+      res.status(500).json({ error: "Failed to log error" });
+    }
   });
 
   // PATCH /api/ghost-scraper/errors/:id/resolve — mark error as resolved
