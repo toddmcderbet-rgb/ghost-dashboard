@@ -162,9 +162,34 @@ function ScraperDashboard({ locations }: { locations: FbLocation[] }) {
           </Card>
 
           <Card className="bg-neutral-900 border-neutral-800">
-            <CardHeader className="pb-3"><CardTitle className="text-white text-sm">API Ingestion Endpoints</CardTitle></CardHeader>
+            <CardHeader className="pb-3"><CardTitle className="text-white text-sm">Bot API Reference — <code className="text-primary font-normal">/api/ghost-scraper/*</code></CardTitle></CardHeader>
             <CardContent>
-              <div className="space-y-2 text-xs font-mono">
+              <div className="mb-3 px-3 py-2 bg-yellow-500/8 border border-yellow-500/20 rounded text-xs font-mono">
+                <span className="text-yellow-400 font-semibold">Required header: </span>
+                <span className="text-yellow-300">X-GS-API-Key: &lt;GHOST_SCRAPER_API_KEY&gt;</span>
+                <div className="text-yellow-700 text-[10px] mt-0.5">All /api/ghost-scraper/* routes return 401 without this header</div>
+              </div>
+              <div className="text-neutral-600 text-[10px] uppercase tracking-widest mb-2 px-1">Config reads</div>
+              <div className="space-y-0 text-xs font-mono mb-3">
+                {[
+                  ["GET", "/api/ghost-scraper/config/markets", "All markets (locations)"],
+                  ["GET", "/api/ghost-scraper/config/markets/:id/clients", "Clients + services for a market"],
+                  ["GET", "/api/ghost-scraper/config/markets/:id/accounts", "Account slots for a market"],
+                  ["GET", "/api/ghost-scraper/config/markets/:id/groups", "Groups for a market"],
+                  ["GET", "/api/ghost-scraper/config/qualification-prompt/:clientId", "Qual rules for LLM"],
+                  ["GET", "/api/ghost-scraper/config/leads/exists?postUrl=...", "Dedup check by postUrl"],
+                ].map(([method, path, desc]) => (
+                  <div key={path} className="flex items-start gap-2 py-1.5 border-b border-neutral-800/40 last:border-0">
+                    <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-400">{method}</span>
+                    <div>
+                      <div className="text-neutral-300">{path}</div>
+                      <div className="text-neutral-600 text-[10px]">{desc}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="text-neutral-600 text-[10px] uppercase tracking-widest mb-2 px-1">Data writes</div>
+              <div className="space-y-0 text-xs font-mono">
                 {[
                   ["POST", "/api/ghost-scraper/opportunities", "Ingest opportunity (dedup by postUrl)"],
                   ["PATCH", "/api/ghost-scraper/opportunities/:id", "Update status / actionState"],
@@ -173,7 +198,7 @@ function ScraperDashboard({ locations }: { locations: FbLocation[] }) {
                   ["PATCH", "/api/ghost-scraper/groups/:id/scan-meta", "Update group scan timestamps"],
                   ["PATCH", "/api/ghost-scraper/account-slots/:id/link-meta", "Update account slot metadata"],
                 ].map(([method, path, desc]) => (
-                  <div key={path} className="flex items-start gap-2 py-1.5 border-b border-neutral-800/60 last:border-0">
+                  <div key={path} className="flex items-start gap-2 py-1.5 border-b border-neutral-800/40 last:border-0">
                     <span className={`shrink-0 px-1.5 py-0.5 rounded text-[10px] font-bold ${method === "POST" ? "bg-green-500/20 text-green-400" : "bg-yellow-500/20 text-yellow-400"}`}>{method}</span>
                     <div>
                       <div className="text-neutral-300">{path}</div>
