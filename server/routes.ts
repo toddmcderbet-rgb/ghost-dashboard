@@ -3809,8 +3809,8 @@ export async function registerRoutes(
       };
       const error = await storage.createFbSystemError(payload);
       res.status(201).json(error);
-    } catch (err: any) {
-      console.error("[ghost-scraper/errors]", err?.message || err);
+    } catch (err) {
+      console.error("[ghost-scraper/errors]", err instanceof Error ? err.message : err);
       res.status(500).json({ error: "Failed to log error" });
     }
   });
