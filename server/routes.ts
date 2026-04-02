@@ -3624,11 +3624,14 @@ export async function registerRoutes(
 
   // ─────────────────────────────────────────────────────────────────────────────
   // GHOST SCRAPER — /api/ghost-scraper/* (external worker + internal control)
-  // All routes in this namespace require X-GS-API-Key header
+  // Bot-facing routes (config reads + write routes) require X-GS-API-Key header.
+  // Dashboard-facing reads (stats, GET opportunities/errors, PATCH resolve) are unguarded.
   // ─────────────────────────────────────────────────────────────────────────────
 
-  // API key middleware — applied to the entire /api/ghost-scraper/* namespace
-  app.use("/api/ghost-scraper", (req, res, next) => {
+  // API key guard — applied per-route only to bot-facing endpoints.
+  // Dashboard reads (/stats, GET /opportunities, GET /errors, PATCH resolve, etc.)
+  // remain accessible to the internal browser client without a key.
+  const requireGsApiKey: express.RequestHandler = (req, res, next) => {
     const configuredKey = process.env.GHOST_SCRAPER_API_KEY;
     if (!configuredKey) {
       return res.status(503).json({ error: "Ghost Scraper API key not configured on server. Set GHOST_SCRAPER_API_KEY secret." });
@@ -3638,50 +3641,50 @@ export async function registerRoutes(
       return res.status(401).json({ error: "Unauthorized — missing or invalid X-GS-API-Key header" });
     }
     next();
-  });
+  };
 
-  // ── Config reads (bot-facing mirrors of /api/fb/* — protected by API key) ──
+  // ── Config reads (bot-facing — require API key) ──────────────────────────────
 
   // GET /api/ghost-scraper/config/markets — all active markets
-  app.get("/api/ghost-scraper/config/markets", async (_req, res) => {
+  app.get("/api/ghost-scraper/config/markets", requireGsApiKey, async (_req, res) => {
     try { res.json(await storage.getAllFbLocations()); }
     catch { res.status(500).json({ error: "Failed to fetch markets" }); }
   });
 
   // GET /api/ghost-scraper/config/markets/:id/clients — clients + services for a market
-  app.get("/api/ghost-scraper/config/markets/:id/clients", async (req, res) => {
+  app.get("/api/ghost-scraper/config/markets/:id/clients", requireGsApiKey, async (req, res) => {
     try { res.json(await storage.getFbClientsByLocation(req.params.id)); }
     catch { res.status(500).json({ error: "Failed to fetch clients" }); }
   });
 
   // GET /api/ghost-scraper/config/markets/:id/accounts — account slots for a market
-  app.get("/api/ghost-scraper/config/markets/:id/accounts", async (req, res) => {
+  app.get("/api/ghost-scraper/config/markets/:id/accounts", requireGsApiKey, async (req, res) => {
     try { res.json(await storage.getFbAccountsByLocation(req.params.id)); }
     catch { res.status(500).json({ error: "Failed to fetch accounts" }); }
   });
 
   // GET /api/ghost-scraper/config/markets/:id/groups — groups for a market
-  app.get("/api/ghost-scraper/config/markets/:id/groups", async (req, res) => {
+  app.get("/api/ghost-scraper/config/markets/:id/groups", requireGsApiKey, async (req, res) => {
     try { res.json(await storage.getFbGroupsByLocation(req.params.id)); }
     catch { res.status(500).json({ error: "Failed to fetch groups" }); }
   });
 
   // GET /api/ghost-scraper/config/qualification-prompt/:clientId — qual description for LLM
-  app.get("/api/ghost-scraper/config/qualification-prompt/:clientId", async (req, res) => {
+  app.get("/api/ghost-scraper/config/qualification-prompt/:clientId", requireGsApiKey, async (req, res) => {
     try {
       const client = await storage.getFbClientById(req.params.clientId);
       if (!client) return res.status(404).json({ error: "Client not found" });
       res.json({
         qualificationDescription: client.qualificationDescription,
-        excludedServices: (client as any).excludedServices || "",
-        includeKeywords: (client as any).includeKeywords || "",
-        excludeKeywords: (client as any).excludeKeywords || "",
+        excludedServices: client.excludedServices ?? "",
+        includeKeywords: client.includeKeywords ?? "",
+        excludeKeywords: client.excludeKeywords ?? "",
       });
     } catch { res.status(500).json({ error: "Failed to fetch qualification prompt" }); }
   });
 
   // GET /api/ghost-scraper/config/leads/exists?postUrl=... — dedup check
-  app.get("/api/ghost-scraper/config/leads/exists", async (req, res) => {
+  app.get("/api/ghost-scraper/config/leads/exists", requireGsApiKey, async (req, res) => {
     try {
       const postUrl = req.query.postUrl as string;
       if (!postUrl) return res.status(400).json({ error: "postUrl required" });
@@ -3713,7 +3716,7 @@ export async function registerRoutes(
   });
 
   // POST /api/ghost-scraper/opportunities — ingest from external worker (dedup by postUrl)
-  app.post("/api/ghost-scraper/opportunities", async (req, res) => {
+  app.post("/api/ghost-scraper/opportunities", requireGsApiKey, async (req, res) => {
     try {
       const existing = await storage.getFbLeadByPostUrl(req.body.postUrl);
       if (existing) return res.status(200).json({ ...existing, _deduplicated: true });
@@ -3741,7 +3744,7 @@ export async function registerRoutes(
   });
 
   // POST /api/ghost-scraper/opportunity-actions — log an action attempt
-  app.post("/api/ghost-scraper/opportunity-actions", async (req, res) => {
+  app.post("/api/ghost-scraper/opportunity-actions", requireGsApiKey, async (req, res) => {
     try {
       const action = await storage.createFbOpportunityAction(req.body);
       res.status(201).json(action);
@@ -3760,7 +3763,7 @@ export async function registerRoutes(
   });
 
   // POST /api/ghost-scraper/errors — ingest error from external worker
-  app.post("/api/ghost-scraper/errors", async (req, res) => {
+  app.post("/api/ghost-scraper/errors", requireGsApiKey, async (req, res) => {
     try {
       const error = await storage.createFbSystemError(req.body);
       res.status(201).json(error);
@@ -3776,7 +3779,7 @@ export async function registerRoutes(
   });
 
   // PATCH /api/ghost-scraper/groups/:id/scan-meta — update last scanned metadata from worker
-  app.patch("/api/ghost-scraper/groups/:id/scan-meta", async (req, res) => {
+  app.patch("/api/ghost-scraper/groups/:id/scan-meta", requireGsApiKey, async (req, res) => {
     try {
       const { lastScannedAt, lastSuccessAt, lastErrorAt } = req.body;
       const updates: Record<string, any> = {};
@@ -3789,7 +3792,7 @@ export async function registerRoutes(
   });
 
   // PATCH /api/ghost-scraper/account-slots/:id/link-meta — update account slot metadata from worker
-  app.patch("/api/ghost-scraper/account-slots/:id/link-meta", async (req, res) => {
+  app.patch("/api/ghost-scraper/account-slots/:id/link-meta", requireGsApiKey, async (req, res) => {
     try {
       const { externalReferenceId, lastLinkedAt, notes } = req.body;
       const updates: Record<string, any> = {};

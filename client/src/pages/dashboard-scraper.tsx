@@ -167,7 +167,7 @@ function ScraperDashboard({ locations }: { locations: FbLocation[] }) {
               <div className="mb-3 px-3 py-2 bg-yellow-500/8 border border-yellow-500/20 rounded text-xs font-mono">
                 <span className="text-yellow-400 font-semibold">Required header: </span>
                 <span className="text-yellow-300">X-GS-API-Key: &lt;GHOST_SCRAPER_API_KEY&gt;</span>
-                <div className="text-yellow-700 text-[10px] mt-0.5">All /api/ghost-scraper/* routes return 401 without this header</div>
+                <div className="text-yellow-700 text-[10px] mt-0.5">Required for all /config/* routes and bot write routes (POST/PATCH below)</div>
               </div>
               <div className="text-neutral-600 text-[10px] uppercase tracking-widest mb-2 px-1">Config reads</div>
               <div className="space-y-0 text-xs font-mono mb-3">
