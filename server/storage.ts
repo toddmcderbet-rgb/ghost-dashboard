@@ -329,7 +329,7 @@ export interface IStorage {
   updateFbGroup(id: string, updates: Partial<InsertFbGroup>): Promise<FbGroup>;
   deleteFbGroup(id: string): Promise<void>;
 
-  getAllFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string }): Promise<FbLead[]>;
+  getAllFbLeads(filters?: { locationId?: string; clientId?: string; groupId?: string; commentStatus?: string; status?: string; actionState?: string }): Promise<FbLead[]>;
   getFbLeadByPostUrl(postUrl: string): Promise<FbLead | undefined>;
   createFbLead(lead: InsertFbLead): Promise<FbLead>;
   updateFbLead(id: string, updates: Partial<InsertFbLead>): Promise<FbLead>;

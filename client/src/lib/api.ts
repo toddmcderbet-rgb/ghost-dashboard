@@ -1101,14 +1101,16 @@ export async function getFbCommentLogs(locationId?: string): Promise<FbCommentLo
   return r.json();
 }
 
-// ── Ghost Scraper — /api/ghost-scraper/* ──────────────────────────────────────
+// ── Ghost Scraper dashboard — /api/fb/* (internal, no auth header needed) ─────
+// Bot-facing write endpoints (/api/ghost-scraper/*) require X-GS-API-Key and are
+// called only by the external Python worker, never from the browser.
 
 export async function getGhostScraperStats(): Promise<{
   totalMarkets: number; activeMarkets: number; totalClients: number; activeClients: number;
   totalGroups: number; activeGroups: number; opportunitiesToday: number; opportunitiesThisWeek: number;
   qualifiedToday: number; actionCompletedToday: number; errorsToday: number; unresolvedErrors: number;
 }> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/stats`);
+  const r = await fetch(`${API_BASE}/fb/scraper-stats`);
   if (!r.ok) throw new Error("Failed to fetch stats");
   return r.json();
 }
@@ -1123,26 +1125,20 @@ export async function getGsOpportunities(filters?: {
   if (filters?.groupId) params.set("groupId", filters.groupId);
   if (filters?.status) params.set("status", filters.status);
   if (filters?.actionState) params.set("actionState", filters.actionState);
-  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities?${params}`);
+  const r = await fetch(`${API_BASE}/fb/leads?${params}`);
   if (!r.ok) throw new Error("Failed to fetch opportunities");
   return r.json();
 }
 
 export async function updateGsOpportunity(id: string, data: Partial<InsertFbLead>): Promise<FbLead> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  const r = await fetch(`${API_BASE}/fb/leads/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
   if (!r.ok) throw new Error("Failed to update opportunity");
   return r.json();
 }
 
 export async function getGsOpportunityActions(opportunityId: string): Promise<FbOpportunityAction[]> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities/${opportunityId}/actions`);
+  const r = await fetch(`${API_BASE}/fb/leads/${opportunityId}/actions`);
   if (!r.ok) throw new Error("Failed to fetch actions");
-  return r.json();
-}
-
-export async function createGsOpportunityAction(data: InsertFbOpportunityAction): Promise<FbOpportunityAction> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/opportunity-actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-  if (!r.ok) throw new Error("Failed to create action");
   return r.json();
 }
 
@@ -1151,19 +1147,13 @@ export async function getGsErrors(filters?: { marketId?: string; severity?: stri
   if (filters?.marketId) params.set("marketId", filters.marketId);
   if (filters?.severity) params.set("severity", filters.severity);
   if (filters?.resolved !== undefined) params.set("resolved", String(filters.resolved));
-  const r = await fetch(`${API_BASE}/ghost-scraper/errors?${params}`);
+  const r = await fetch(`${API_BASE}/fb/system-errors?${params}`);
   if (!r.ok) throw new Error("Failed to fetch errors");
   return r.json();
 }
 
-export async function createGsError(data: InsertFbSystemError): Promise<FbSystemError> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/errors`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
-  if (!r.ok) throw new Error("Failed to log error");
-  return r.json();
-}
-
 export async function resolveGsError(id: string): Promise<FbSystemError> {
-  const r = await fetch(`${API_BASE}/ghost-scraper/errors/${id}/resolve`, { method: "PATCH" });
+  const r = await fetch(`${API_BASE}/fb/system-errors/${id}/resolve`, { method: "PATCH" });
   if (!r.ok) throw new Error("Failed to resolve error");
   return r.json();
 }
