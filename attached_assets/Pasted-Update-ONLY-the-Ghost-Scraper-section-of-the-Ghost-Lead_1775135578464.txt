@@ -1,0 +1,429 @@
+Update ONLY the “Ghost Scraper” section of the Ghost Leads app.
+
+Do NOT touch any other section, feature, route, database logic, styling outside this section, shared components outside what is strictly necessary, or any unrelated app behavior at all. Do NOT refactor unrelated code. Do NOT modify any existing logic outside the Ghost Scraper area. Keep all existing functionality in the rest of the app exactly as-is.
+
+Your job is to fully build out and harden the Ghost Scraper dashboard section so it is ready to be configured and fed by an external OpenClaw/VPS worker via API or another clean ingestion method later.
+
+IMPORTANT:
+- Only work inside the Ghost Scraper area.
+- If a shared utility/component must be touched, keep changes minimal and only if absolutely required for Ghost Scraper to function.
+- Do not build the scraper itself.
+- Do not build Facebook automation itself.
+- Build the dashboard, data structure, configuration UI, internal Ghost Scraper flows, and API-ready ingestion architecture.
+- The goal is to make this section production-ready as the control center for a future external worker.
+
+HIGH-LEVEL GOAL
+
+The Ghost Scraper section should function as a multi-market opportunity intelligence dashboard for Facebook Group lead monitoring.
+
+The architecture is:
+
+External worker / monitoring layer
+→ qualification + client matching
+→ Ghost Scraper section in Ghost Leads
+→ review / status tracking / analytics / error visibility / action tracking
+
+The Ghost Scraper section is NOT the scraper.
+It IS the internal control center.
+
+BUILD REQUIREMENTS
+
+1. ONLY UPDATE THE GHOST SCRAPER SECTION
+
+Build or improve the Ghost Scraper section so that it supports:
+- multi-market setup
+- per-market client setup
+- per-market Facebook group setup
+- operator account slot tracking
+- per-client qualification rules
+- opportunity ingestion
+- opportunity review
+- status tracking
+- action tracking
+- error tracking
+- analytics
+- API-ready ingestion structure
+
+Do not alter any unrelated areas of the Ghost Leads app.
+
+2. GHOST SCRAPER DASHBOARD CORE PAGES / VIEWS
+
+Build out the Ghost Scraper section with the following core views:
+
+A. Overview / Dashboard
+Show high-level metrics for Ghost Scraper only:
+- total active markets
+- total active clients
+- total active groups
+- opportunities today
+- opportunities this week
+- qualified opportunities today
+- action completed count
+- errors today
+
+Add filtering by:
+- market
+- client
+- date range
+
+B. Opportunity Feed
+Create the main “Lead Radar” opportunity feed for Ghost Scraper.
+Each opportunity card / row should show:
+- post text preview
+- market
+- matched client
+- Facebook group name
+- author (if available)
+- detected service type
+- qualification score
+- created timestamp
+- source link / post link
+- current status
+- action state
+- error badge if relevant
+
+Allow filtering by:
+- market
+- client
+- service type
+- group
+- status
+- action state
+- qualification score range
+- date range
+
+Allow sorting by:
+- newest
+- highest score
+- market
+- status
+
+C. Market Management
+Create a management area for markets / locations.
+Each market should support:
+- market name
+- target geography / notes
+- active/inactive status
+- number of active clients
+- number of active groups
+- number of account slots
+- recent opportunity count
+
+Must support:
+- create market
+- edit market
+- activate / deactivate market
+
+D. Client Management (inside Ghost Scraper)
+Each market can contain multiple clients.
+Each client needs:
+- client name
+- active/inactive status
+- location / market association
+- included services
+- excluded services
+- include keywords
+- exclude keywords
+- qualification notes / freeform logic notes
+- optional tier / lead quality notes
+- response template 1
+- response template 2
+- phone image asset reference / uploaded screenshot reference
+- general notes
+
+Must support:
+- create client
+- edit client
+- activate / deactivate client
+- assign client to market
+
+E. Group Management
+Each market needs a list of Facebook groups.
+Each group needs:
+- group name
+- group URL or identifier
+- group category/type (contractor / homeowner / community / niche / other)
+- active/inactive
+- market association
+- notes
+- last scanned timestamp (for future worker updates)
+- last success timestamp
+- last error timestamp
+
+Must support:
+- add group
+- edit group
+- activate / deactivate group
+- assign group to market
+
+F. Operator Account Slots
+Do NOT build real Facebook automation.
+Just create structural tracking for per-market account slots.
+Each market should be able to store:
+- account slot label (Account 1 / Account 2 / Account 3 or custom)
+- active/inactive
+- notes
+- optional external reference ID
+- optional last seen / last linked timestamp
+
+This is purely for market structure and future external worker connection.
+
+G. Qualification Rules UI
+Build a strong configuration UI so each client’s qualification rules can be edited cleanly.
+Support:
+- included services
+- excluded services
+- include keywords / phrases
+- exclude keywords / phrases
+- notes / custom logic
+- optional priority score
+- optional matching strictness
+
+This should be easy to update later without code changes.
+
+H. Error Center
+Create a Ghost Scraper-specific error area.
+It should display:
+- market
+- group
+- client if relevant
+- severity
+- source
+- error type
+- message
+- timestamp
+- retryable yes/no
+- resolved yes/no
+
+Allow filtering by:
+- market
+- severity
+- resolved state
+- date range
+
+I. Analytics
+Ghost Scraper analytics should show:
+- opportunities by market
+- opportunities by group
+- opportunities by client
+- opportunities by service type
+- qualified opportunities by day
+- action-completed count by day
+- error count by day
+
+Keep charts/tables simple and clean.
+
+3. DATA MODEL / ENTITIES
+
+Inside the Ghost Scraper section, support the following conceptual entities and wire them cleanly into the UI:
+
+Markets / Locations
+- id
+- name
+- notes
+- status
+- createdAt
+- updatedAt
+
+Clients
+- id
+- marketId
+- name
+- status
+- includedServices
+- excludedServices
+- includeKeywords
+- excludeKeywords
+- qualificationNotes
+- tierNotes
+- responseTemplateOne
+- responseTemplateTwo
+- phoneImageAsset
+- notes
+- createdAt
+- updatedAt
+
+Facebook Groups
+- id
+- marketId
+- name
+- groupUrlOrIdentifier
+- category
+- status
+- notes
+- lastScannedAt
+- lastSuccessAt
+- lastErrorAt
+- createdAt
+- updatedAt
+
+Operator Account Slots
+- id
+- marketId
+- label
+- status
+- notes
+- externalReferenceId
+- lastLinkedAt
+- createdAt
+- updatedAt
+
+Opportunities
+- id
+- externalPostId
+- marketId
+- clientId
+- groupId
+- authorName
+- postText
+- postLink
+- detectedServiceType
+- qualificationScore
+- qualificationReasonSummary
+- status
+- actionState
+- createdAt
+- updatedAt
+
+Opportunity Actions
+- id
+- opportunityId
+- actionType
+- outcome
+- metadata / notes
+- errorMessage
+- createdAt
+
+System Errors
+- id
+- marketId
+- clientId
+- groupId
+- source
+- severity
+- errorType
+- message
+- retryable
+- resolved
+- createdAt
+- updatedAt
+
+If the app already has similar tables or patterns, adapt carefully ONLY within Ghost Scraper scope.
+
+4. STATUS / ACTION MODEL
+
+Ghost Scraper opportunities should support statuses such as:
+- New
+- Qualified
+- Reviewed
+- Action Pending
+- Action Completed
+- Not a Fit
+- Error
+- Closed
+
+Action states should support:
+- None
+- Queued
+- Attempted
+- Completed
+- Failed
+
+Expose this clearly in the UI.
+
+5. BOT COMMENTING SUPPORT (TRACKING + CONFIG ONLY)
+
+Mention and support the bot commenting workflow structurally inside the Ghost Scraper section, but do NOT build the Facebook automation itself.
+
+The dashboard should be ready for a future action layer where:
+- after a post is qualified, a first comment may be generated / tracked
+- then a follow-up comment may be tracked using a phone screenshot/image asset
+
+Build support for:
+- per-client response templates
+- phone image asset reference
+- action state tracking
+- action attempt logs
+- error reporting
+- future API ingestion of action results
+
+This should be represented in the dashboard so the Ghost Scraper area is ready for external OpenClaw/VPS integration later.
+
+6. API-READY INGESTION DESIGN
+
+Prepare the Ghost Scraper section so an external worker can later ingest opportunities and errors cleanly.
+
+Create or update ONLY the Ghost Scraper-related backend pieces necessary to support:
+- create opportunity from external source
+- update opportunity status
+- create action log
+- create system error
+- update group scan metadata
+- update account slot metadata
+
+Use clean internal interfaces and keep them clearly scoped to Ghost Scraper.
+
+If you add routes/endpoints, keep them namespaced cleanly and ONLY for Ghost Scraper.
+Example structure:
+- /api/ghost-scraper/opportunities
+- /api/ghost-scraper/errors
+- /api/ghost-scraper/markets
+- /api/ghost-scraper/clients
+- /api/ghost-scraper/groups
+- /api/ghost-scraper/account-slots
+
+Do not touch unrelated APIs.
+
+7. ONBOARDING FLOW INSIDE GHOST SCRAPER
+
+Build the Ghost Scraper UI so onboarding a new market is easy and repeatable.
+
+The onboarding flow should support this sequence:
+1. Create market
+2. Add clients inside that market
+3. Add Facebook groups inside that market
+4. Add operator account slots
+5. Configure per-client qualification rules
+6. Mark market active
+
+This should feel like the beginning of a scalable “clone a new city” workflow.
+
+8. UX / UI REQUIREMENTS
+
+Inside the Ghost Scraper section:
+- keep the UI clean, modern, and operational
+- prioritize information density without clutter
+- make filters fast and obvious
+- make editing markets/clients/groups easy
+- make the opportunity feed feel like a real lead operations workspace
+- keep everything visually consistent with the rest of Ghost Leads, but do not restyle unrelated sections
+
+9. DO NOTS
+
+Again, absolutely do NOT:
+- change unrelated app logic
+- refactor the entire app
+- alter any unrelated database models unless unavoidable and strictly minimal
+- change non-Ghost-Scraper routes
+- change unrelated dashboards or workflows
+- remove any existing features
+- build scraper logic
+- build Facebook automation
+- touch other sections “while you’re in there”
+
+10. DELIVERABLES
+
+Complete the Ghost Scraper section so that:
+- it is fully structured for multi-market use
+- it is ready to receive opportunities from an external OpenClaw/VPS worker
+- it supports market/client/group/account-slot setup
+- it supports opportunity feed + statuses + action tracking
+- it supports error visibility
+- it supports analytics
+- it supports future commenting workflow tracking via templates + phone image assets
+- it is isolated to ONLY the Ghost Scraper section
+
+Before making changes, inspect the existing Ghost Scraper implementation carefully and preserve anything already working there.
+Then extend it cleanly.
+
+Do not touch anything outside of the Ghost Scraper section unless absolutely required, and if required, keep it minimal and directly related.

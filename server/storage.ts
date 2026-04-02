@@ -96,6 +96,8 @@ import {
   fbGroups,
   fbLeads,
   fbCommentLogs,
+  fbOpportunityActions,
+  fbSystemErrors,
   type FbLocation,
   type FbClient,
   type FbClientService,
@@ -103,13 +105,17 @@ import {
   type FbGroup,
   type FbLead,
   type FbCommentLog,
+  type FbOpportunityAction,
+  type FbSystemError,
   type InsertFbLocation,
   type InsertFbClient,
   type InsertFbClientService,
   type InsertFbAccount,
   type InsertFbGroup,
   type InsertFbLead,
-  type InsertFbCommentLog
+  type InsertFbCommentLog,
+  type InsertFbOpportunityAction,
+  type InsertFbSystemError,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -1481,12 +1487,15 @@ export class DatabaseStorage implements IStorage {
     await db.delete(fbGroups).where(eq(fbGroups.id, id));
   }
 
-  async getAllFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string }): Promise<FbLead[]> {
+  async getAllFbLeads(filters?: { locationId?: string; clientId?: string; commentStatus?: string; status?: string; actionState?: string; groupId?: string }): Promise<FbLead[]> {
     let query = db.select().from(fbLeads).$dynamic();
     const conditions = [];
     if (filters?.locationId) conditions.push(eq(fbLeads.locationId, filters.locationId));
     if (filters?.clientId) conditions.push(eq(fbLeads.clientId, filters.clientId));
     if (filters?.commentStatus) conditions.push(eq(fbLeads.commentStatus, filters.commentStatus));
+    if (filters?.status) conditions.push(eq(fbLeads.status, filters.status));
+    if (filters?.actionState) conditions.push(eq(fbLeads.actionState, filters.actionState));
+    if (filters?.groupId) conditions.push(eq(fbLeads.groupId, filters.groupId));
     if (conditions.length > 0) query = query.where(and(...conditions));
     return query.orderBy(desc(fbLeads.createdAt));
   }
@@ -1519,6 +1528,96 @@ export class DatabaseStorage implements IStorage {
   async createFbCommentLog(log: InsertFbCommentLog): Promise<FbCommentLog> {
     const [created] = await db.insert(fbCommentLogs).values(log).returning();
     return created;
+  }
+
+  // ── Opportunity Actions ─────────────────────────────────────────────────────
+
+  async getFbOpportunityActions(opportunityId: string): Promise<FbOpportunityAction[]> {
+    return db.select().from(fbOpportunityActions)
+      .where(eq(fbOpportunityActions.opportunityId, opportunityId))
+      .orderBy(desc(fbOpportunityActions.createdAt));
+  }
+
+  async createFbOpportunityAction(action: InsertFbOpportunityAction): Promise<FbOpportunityAction> {
+    const [created] = await db.insert(fbOpportunityActions).values(action).returning();
+    return created;
+  }
+
+  // ── System Errors ───────────────────────────────────────────────────────────
+
+  async getAllFbSystemErrors(filters?: { marketId?: string; severity?: string; resolved?: boolean }): Promise<FbSystemError[]> {
+    let query = db.select().from(fbSystemErrors).$dynamic();
+    const conditions = [];
+    if (filters?.marketId) conditions.push(eq(fbSystemErrors.marketId, filters.marketId));
+    if (filters?.severity) conditions.push(eq(fbSystemErrors.severity, filters.severity));
+    if (filters?.resolved !== undefined) conditions.push(eq(fbSystemErrors.resolved, filters.resolved));
+    if (conditions.length > 0) query = query.where(and(...conditions));
+    return query.orderBy(desc(fbSystemErrors.createdAt));
+  }
+
+  async createFbSystemError(error: InsertFbSystemError): Promise<FbSystemError> {
+    const [created] = await db.insert(fbSystemErrors).values(error).returning();
+    return created;
+  }
+
+  async resolveFbSystemError(id: string): Promise<FbSystemError> {
+    const [updated] = await db.update(fbSystemErrors)
+      .set({ resolved: true, updatedAt: new Date() })
+      .where(eq(fbSystemErrors.id, id))
+      .returning();
+    return updated;
+  }
+
+  // ── Ghost Scraper Stats ─────────────────────────────────────────────────────
+
+  async getGhostScraperStats(): Promise<{
+    totalMarkets: number;
+    activeMarkets: number;
+    totalClients: number;
+    activeClients: number;
+    totalGroups: number;
+    activeGroups: number;
+    opportunitiesToday: number;
+    opportunitiesThisWeek: number;
+    qualifiedToday: number;
+    actionCompletedToday: number;
+    errorsToday: number;
+    unresolvedErrors: number;
+  }> {
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekStart = new Date(todayStart);
+    weekStart.setDate(weekStart.getDate() - 6);
+
+    const [allLocations, allClients, allGroups, allLeads, allErrors] = await Promise.all([
+      db.select().from(fbLocations),
+      db.select().from(fbClients),
+      db.select().from(fbGroups),
+      db.select().from(fbLeads),
+      db.select().from(fbSystemErrors),
+    ]);
+
+    const opportunitiesToday = allLeads.filter(l => new Date(l.createdAt) >= todayStart).length;
+    const opportunitiesThisWeek = allLeads.filter(l => new Date(l.createdAt) >= weekStart).length;
+    const qualifiedToday = allLeads.filter(l => new Date(l.createdAt) >= todayStart && l.status === "qualified").length;
+    const actionCompletedToday = allLeads.filter(l => new Date(l.createdAt) >= todayStart && l.actionState === "completed").length;
+    const errorsToday = allErrors.filter(e => new Date(e.createdAt) >= todayStart).length;
+    const unresolvedErrors = allErrors.filter(e => !e.resolved).length;
+
+    return {
+      totalMarkets: allLocations.length,
+      activeMarkets: allLocations.filter(l => l.isActive).length,
+      totalClients: allClients.length,
+      activeClients: allClients.filter(c => c.status === "active").length,
+      totalGroups: allGroups.length,
+      activeGroups: allGroups.filter(g => g.status === "active").length,
+      opportunitiesToday,
+      opportunitiesThisWeek,
+      qualifiedToday,
+      actionCompletedToday,
+      errorsToday,
+      unresolvedErrors,
+    };
   }
 }
 

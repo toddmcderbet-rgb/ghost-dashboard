@@ -3622,6 +3622,121 @@ export async function registerRoutes(
     } catch { res.status(500).json({ error: "Failed to fetch comment logs" }); }
   });
 
+  // ─────────────────────────────────────────────────────────────────────────────
+  // GHOST SCRAPER — /api/ghost-scraper/* (external worker + internal control)
+  // ─────────────────────────────────────────────────────────────────────────────
+
+  // GET /api/ghost-scraper/stats — dashboard overview metrics
+  app.get("/api/ghost-scraper/stats", async (_req, res) => {
+    try {
+      const stats = await storage.getGhostScraperStats();
+      res.json(stats);
+    } catch { res.status(500).json({ error: "Failed to fetch stats" }); }
+  });
+
+  // GET /api/ghost-scraper/opportunities — list with full filters
+  app.get("/api/ghost-scraper/opportunities", async (req, res) => {
+    try {
+      const filters: { locationId?: string; clientId?: string; groupId?: string; status?: string; actionState?: string; commentStatus?: string } = {};
+      if (req.query.locationId) filters.locationId = req.query.locationId as string;
+      if (req.query.clientId) filters.clientId = req.query.clientId as string;
+      if (req.query.groupId) filters.groupId = req.query.groupId as string;
+      if (req.query.status) filters.status = req.query.status as string;
+      if (req.query.actionState) filters.actionState = req.query.actionState as string;
+      if (req.query.commentStatus) filters.commentStatus = req.query.commentStatus as string;
+      res.json(await storage.getAllFbLeads(filters));
+    } catch { res.status(500).json({ error: "Failed to fetch opportunities" }); }
+  });
+
+  // POST /api/ghost-scraper/opportunities — ingest from external worker (dedup by postUrl)
+  app.post("/api/ghost-scraper/opportunities", async (req, res) => {
+    try {
+      const existing = await storage.getFbLeadByPostUrl(req.body.postUrl);
+      if (existing) return res.status(200).json({ ...existing, _deduplicated: true });
+      const lead = await storage.createFbLead(req.body);
+      res.status(201).json(lead);
+    } catch (err: any) {
+      if (err?.code === "23505") return res.status(200).json({ _deduplicated: true });
+      res.status(500).json({ error: "Failed to create opportunity" });
+    }
+  });
+
+  // PATCH /api/ghost-scraper/opportunities/:id — update status / actionState / fields
+  app.patch("/api/ghost-scraper/opportunities/:id", async (req, res) => {
+    try {
+      const updated = await storage.updateFbLead(req.params.id, req.body);
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to update opportunity" }); }
+  });
+
+  // GET /api/ghost-scraper/opportunities/:id/actions — get action logs
+  app.get("/api/ghost-scraper/opportunities/:id/actions", async (req, res) => {
+    try {
+      res.json(await storage.getFbOpportunityActions(req.params.id));
+    } catch { res.status(500).json({ error: "Failed to fetch actions" }); }
+  });
+
+  // POST /api/ghost-scraper/opportunity-actions — log an action attempt
+  app.post("/api/ghost-scraper/opportunity-actions", async (req, res) => {
+    try {
+      const action = await storage.createFbOpportunityAction(req.body);
+      res.status(201).json(action);
+    } catch { res.status(500).json({ error: "Failed to create action log" }); }
+  });
+
+  // GET /api/ghost-scraper/errors — list system errors with filters
+  app.get("/api/ghost-scraper/errors", async (req, res) => {
+    try {
+      const filters: { marketId?: string; severity?: string; resolved?: boolean } = {};
+      if (req.query.marketId) filters.marketId = req.query.marketId as string;
+      if (req.query.severity) filters.severity = req.query.severity as string;
+      if (req.query.resolved !== undefined) filters.resolved = req.query.resolved === "true";
+      res.json(await storage.getAllFbSystemErrors(filters));
+    } catch { res.status(500).json({ error: "Failed to fetch errors" }); }
+  });
+
+  // POST /api/ghost-scraper/errors — ingest error from external worker
+  app.post("/api/ghost-scraper/errors", async (req, res) => {
+    try {
+      const error = await storage.createFbSystemError(req.body);
+      res.status(201).json(error);
+    } catch { res.status(500).json({ error: "Failed to log error" }); }
+  });
+
+  // PATCH /api/ghost-scraper/errors/:id/resolve — mark error as resolved
+  app.patch("/api/ghost-scraper/errors/:id/resolve", async (req, res) => {
+    try {
+      const updated = await storage.resolveFbSystemError(req.params.id);
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to resolve error" }); }
+  });
+
+  // PATCH /api/ghost-scraper/groups/:id/scan-meta — update last scanned metadata from worker
+  app.patch("/api/ghost-scraper/groups/:id/scan-meta", async (req, res) => {
+    try {
+      const { lastScannedAt, lastSuccessAt, lastErrorAt } = req.body;
+      const updates: Record<string, any> = {};
+      if (lastScannedAt) updates.lastScannedAt = new Date(lastScannedAt);
+      if (lastSuccessAt) updates.lastSuccessAt = new Date(lastSuccessAt);
+      if (lastErrorAt) updates.lastErrorAt = new Date(lastErrorAt);
+      const updated = await storage.updateFbGroup(req.params.id, updates);
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to update group scan meta" }); }
+  });
+
+  // PATCH /api/ghost-scraper/account-slots/:id/link-meta — update account slot metadata from worker
+  app.patch("/api/ghost-scraper/account-slots/:id/link-meta", async (req, res) => {
+    try {
+      const { externalReferenceId, lastLinkedAt, notes } = req.body;
+      const updates: Record<string, any> = {};
+      if (externalReferenceId !== undefined) updates.externalReferenceId = externalReferenceId;
+      if (lastLinkedAt) updates.lastLinkedAt = new Date(lastLinkedAt);
+      if (notes !== undefined) updates.notes = notes;
+      const updated = await storage.updateFbAccount(req.params.id, updates);
+      res.json(updated);
+    } catch { res.status(500).json({ error: "Failed to update account slot meta" }); }
+  });
+
   return httpServer;
 }
 

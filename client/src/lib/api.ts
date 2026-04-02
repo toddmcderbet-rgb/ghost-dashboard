@@ -24,14 +24,18 @@ import type {
   FbGroup,
   FbLead,
   FbCommentLog,
+  FbOpportunityAction,
+  FbSystemError,
   InsertFbLocation,
   InsertFbClient,
   InsertFbAccount,
   InsertFbGroup,
-  InsertFbLead
+  InsertFbLead,
+  InsertFbOpportunityAction,
+  InsertFbSystemError,
 } from "@shared/schema";
 
-export type { FbLocation, FbClient, FbClientService, FbAccount, FbGroup, FbLead, FbCommentLog };
+export type { FbLocation, FbClient, FbClientService, FbAccount, FbGroup, FbLead, FbCommentLog, FbOpportunityAction, FbSystemError };
 
 const API_BASE = "/api";
 
@@ -1094,5 +1098,72 @@ export async function getFbCommentLogs(locationId?: string): Promise<FbCommentLo
   const url = locationId ? `${API_BASE}/fb/comment-logs?locationId=${locationId}` : `${API_BASE}/fb/comment-logs`;
   const r = await fetch(url);
   if (!r.ok) throw new Error("Failed to fetch comment logs");
+  return r.json();
+}
+
+// ── Ghost Scraper — /api/ghost-scraper/* ──────────────────────────────────────
+
+export async function getGhostScraperStats(): Promise<{
+  totalMarkets: number; activeMarkets: number; totalClients: number; activeClients: number;
+  totalGroups: number; activeGroups: number; opportunitiesToday: number; opportunitiesThisWeek: number;
+  qualifiedToday: number; actionCompletedToday: number; errorsToday: number; unresolvedErrors: number;
+}> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/stats`);
+  if (!r.ok) throw new Error("Failed to fetch stats");
+  return r.json();
+}
+
+export async function getGsOpportunities(filters?: {
+  locationId?: string; clientId?: string; groupId?: string;
+  status?: string; actionState?: string;
+}): Promise<FbLead[]> {
+  const params = new URLSearchParams();
+  if (filters?.locationId) params.set("locationId", filters.locationId);
+  if (filters?.clientId) params.set("clientId", filters.clientId);
+  if (filters?.groupId) params.set("groupId", filters.groupId);
+  if (filters?.status) params.set("status", filters.status);
+  if (filters?.actionState) params.set("actionState", filters.actionState);
+  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities?${params}`);
+  if (!r.ok) throw new Error("Failed to fetch opportunities");
+  return r.json();
+}
+
+export async function updateGsOpportunity(id: string, data: Partial<InsertFbLead>): Promise<FbLead> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to update opportunity");
+  return r.json();
+}
+
+export async function getGsOpportunityActions(opportunityId: string): Promise<FbOpportunityAction[]> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/opportunities/${opportunityId}/actions`);
+  if (!r.ok) throw new Error("Failed to fetch actions");
+  return r.json();
+}
+
+export async function createGsOpportunityAction(data: InsertFbOpportunityAction): Promise<FbOpportunityAction> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/opportunity-actions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to create action");
+  return r.json();
+}
+
+export async function getGsErrors(filters?: { marketId?: string; severity?: string; resolved?: boolean }): Promise<FbSystemError[]> {
+  const params = new URLSearchParams();
+  if (filters?.marketId) params.set("marketId", filters.marketId);
+  if (filters?.severity) params.set("severity", filters.severity);
+  if (filters?.resolved !== undefined) params.set("resolved", String(filters.resolved));
+  const r = await fetch(`${API_BASE}/ghost-scraper/errors?${params}`);
+  if (!r.ok) throw new Error("Failed to fetch errors");
+  return r.json();
+}
+
+export async function createGsError(data: InsertFbSystemError): Promise<FbSystemError> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/errors`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!r.ok) throw new Error("Failed to log error");
+  return r.json();
+}
+
+export async function resolveGsError(id: string): Promise<FbSystemError> {
+  const r = await fetch(`${API_BASE}/ghost-scraper/errors/${id}/resolve`, { method: "PATCH" });
+  if (!r.ok) throw new Error("Failed to resolve error");
   return r.json();
 }
