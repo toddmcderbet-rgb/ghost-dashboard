@@ -1001,7 +1001,9 @@ function GroupsPanel({ locationId }: { locationId: string }) {
                           </div>
                           {isPending && (
                             <p className="text-neutral-600 text-xs">
-                              {scoutData && scoutData.results.length < (scoutData.job.groupUrls.indexOf(url)) ? "Scanning..." : "Pending"}
+                              {url === (scoutData?.job.groupUrls ?? scoutUrlList).find(u => !scoutData?.results.some(r => r.groupUrl === u && r.decision)) && (scoutData?.results.length ?? 0) > 0
+                                ? "Scanning..."
+                                : "Pending"}
                             </p>
                           )}
                           {result?.reason && <p className="text-neutral-400 text-xs mt-1">{result.reason}</p>}

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, decimal, timestamp, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, decimal, timestamp, boolean, uniqueIndex } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -1079,7 +1079,7 @@ export const fbScoutResults = pgTable("fb_scout_results", {
   reason: text("reason"),
   samplePosts: text("sample_posts").array(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (t) => [uniqueIndex("fb_scout_results_job_url_idx").on(t.jobId, t.groupUrl)]);
 export const insertFbScoutResultSchema = createInsertSchema(fbScoutResults).omit({ id: true, createdAt: true });
 export type InsertFbScoutResult = z.infer<typeof insertFbScoutResultSchema>;
 export type FbScoutResult = typeof fbScoutResults.$inferSelect;

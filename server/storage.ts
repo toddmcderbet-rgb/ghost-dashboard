@@ -1649,8 +1649,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   async addScoutResult(result: InsertFbScoutResult): Promise<FbScoutResult> {
-    const [created] = await db.insert(fbScoutResults).values(result).returning();
-    return created;
+    const [upserted] = await db
+      .insert(fbScoutResults)
+      .values(result)
+      .onConflictDoUpdate({
+        target: [fbScoutResults.jobId, fbScoutResults.groupUrl],
+        set: {
+          decision: result.decision,
+          reason: result.reason,
+          samplePosts: result.samplePosts,
+        },
+      })
+      .returning();
+    return upserted;
   }
 }
 
