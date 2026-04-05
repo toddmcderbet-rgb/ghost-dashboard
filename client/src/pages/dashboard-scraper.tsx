@@ -946,7 +946,7 @@ function GroupsPanel({ locationId }: { locationId: string }) {
                     </SelectTrigger>
                     <SelectContent className="bg-neutral-900 border-neutral-800">
                       {clients.length === 0 && <SelectItem value="__none" disabled>No clients configured</SelectItem>}
-                      {clients.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.companyName}</SelectItem>)}
+                      {clients.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
