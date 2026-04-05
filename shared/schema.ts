@@ -1054,3 +1054,32 @@ export const fbSystemErrors = pgTable("fb_system_errors", {
 export const insertFbSystemErrorSchema = createInsertSchema(fbSystemErrors).omit({ id: true, createdAt: true, updatedAt: true });
 export type InsertFbSystemError = z.infer<typeof insertFbSystemErrorSchema>;
 export type FbSystemError = typeof fbSystemErrors.$inferSelect;
+
+// Scout Jobs — Group Scout workflow triggered from the dashboard
+export const fbScoutJobs = pgTable("fb_scout_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  marketId: varchar("market_id").notNull().references(() => fbLocations.id, { onDelete: "cascade" }),
+  clientId: varchar("client_id").references(() => fbClients.id, { onDelete: "set null" }),
+  accountId: varchar("account_id").references(() => fbAccounts.id, { onDelete: "set null" }),
+  status: varchar("status", { length: 20 }).notNull().default("running"), // running, complete, error
+  groupUrls: text("group_urls").array().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+export const insertFbScoutJobSchema = createInsertSchema(fbScoutJobs).omit({ id: true, createdAt: true });
+export type InsertFbScoutJob = z.infer<typeof insertFbScoutJobSchema>;
+export type FbScoutJob = typeof fbScoutJobs.$inferSelect;
+
+// Scout Results — per-group decisions pushed back by the VPS agent
+export const fbScoutResults = pgTable("fb_scout_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => fbScoutJobs.id, { onDelete: "cascade" }),
+  groupUrl: text("group_url").notNull(),
+  decision: varchar("decision", { length: 10 }), // approve, skip
+  reason: text("reason"),
+  samplePosts: text("sample_posts").array(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+export const insertFbScoutResultSchema = createInsertSchema(fbScoutResults).omit({ id: true, createdAt: true });
+export type InsertFbScoutResult = z.infer<typeof insertFbScoutResultSchema>;
+export type FbScoutResult = typeof fbScoutResults.$inferSelect;

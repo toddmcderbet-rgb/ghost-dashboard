@@ -98,6 +98,8 @@ import {
   fbCommentLogs,
   fbOpportunityActions,
   fbSystemErrors,
+  fbScoutJobs,
+  fbScoutResults,
   type FbLocation,
   type FbClient,
   type FbClientService,
@@ -107,6 +109,8 @@ import {
   type FbCommentLog,
   type FbOpportunityAction,
   type FbSystemError,
+  type FbScoutJob,
+  type FbScoutResult,
   type InsertFbLocation,
   type InsertFbClient,
   type InsertFbClientService,
@@ -116,6 +120,8 @@ import {
   type InsertFbCommentLog,
   type InsertFbOpportunityAction,
   type InsertFbSystemError,
+  type InsertFbScoutJob,
+  type InsertFbScoutResult,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, asc } from "drizzle-orm";
@@ -336,6 +342,11 @@ export interface IStorage {
 
   getAllFbCommentLogs(locationId?: string): Promise<FbCommentLog[]>;
   createFbCommentLog(log: InsertFbCommentLog): Promise<FbCommentLog>;
+
+  createScoutJob(job: InsertFbScoutJob): Promise<FbScoutJob>;
+  getScoutJob(id: string): Promise<{ job: FbScoutJob; results: FbScoutResult[] } | undefined>;
+  updateScoutJob(id: string, updates: Partial<Pick<FbScoutJob, "status" | "completedAt">>): Promise<FbScoutJob>;
+  addScoutResult(result: InsertFbScoutResult): Promise<FbScoutResult>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1618,6 +1629,28 @@ export class DatabaseStorage implements IStorage {
       errorsToday,
       unresolvedErrors,
     };
+  }
+
+  async createScoutJob(job: InsertFbScoutJob): Promise<FbScoutJob> {
+    const [created] = await db.insert(fbScoutJobs).values(job).returning();
+    return created;
+  }
+
+  async getScoutJob(id: string): Promise<{ job: FbScoutJob; results: FbScoutResult[] } | undefined> {
+    const [job] = await db.select().from(fbScoutJobs).where(eq(fbScoutJobs.id, id));
+    if (!job) return undefined;
+    const results = await db.select().from(fbScoutResults).where(eq(fbScoutResults.jobId, id)).orderBy(asc(fbScoutResults.createdAt));
+    return { job, results };
+  }
+
+  async updateScoutJob(id: string, updates: Partial<Pick<FbScoutJob, "status" | "completedAt">>): Promise<FbScoutJob> {
+    const [updated] = await db.update(fbScoutJobs).set(updates).where(eq(fbScoutJobs.id, id)).returning();
+    return updated;
+  }
+
+  async addScoutResult(result: InsertFbScoutResult): Promise<FbScoutResult> {
+    const [created] = await db.insert(fbScoutResults).values(result).returning();
+    return created;
   }
 }
 

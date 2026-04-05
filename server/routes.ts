@@ -3544,6 +3544,52 @@ export async function registerRoutes(
     catch { res.status(500).json({ error: "Failed to delete group" }); }
   });
 
+  // POST /api/fb/scout/start — create a scout job and proxy trigger to VPS
+  app.post("/api/fb/scout/start", async (req, res) => {
+    const { marketId, clientId, accountId, groupUrls } = req.body;
+    if (!marketId || !Array.isArray(groupUrls) || groupUrls.length === 0) {
+      return res.status(400).json({ error: "marketId and groupUrls are required" });
+    }
+    const vpsUrl = process.env.VPS_AGENT_URL;
+    if (!vpsUrl) {
+      return res.status(503).json({ error: "VPS_AGENT_URL not configured" });
+    }
+    try {
+      const job = await storage.createScoutJob({
+        marketId,
+        clientId: clientId || null,
+        accountId: accountId || null,
+        status: "running",
+        groupUrls,
+      });
+      const callbackUrl = `${req.protocol}://${req.get("host")}/api/ghost-scraper/scout/callback`;
+      fetch(vpsUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-GS-API-Key": process.env.GHOST_SCRAPER_API_KEY || "",
+        },
+        body: JSON.stringify({ jobId: job.id, marketId, clientId, accountId, groupUrls, callbackUrl }),
+      }).catch(err => console.error("[scout/start] VPS call failed:", err));
+      res.status(201).json({ jobId: job.id });
+    } catch (err) {
+      console.error("[scout/start]", err);
+      res.status(500).json({ error: "Failed to start scout job" });
+    }
+  });
+
+  // GET /api/fb/scout/:jobId — poll job status + results
+  app.get("/api/fb/scout/:jobId", async (req, res) => {
+    try {
+      const data = await storage.getScoutJob(req.params.jobId);
+      if (!data) return res.status(404).json({ error: "Job not found" });
+      res.json(data);
+    } catch (err) {
+      console.error("[scout/get]", err);
+      res.status(500).json({ error: "Failed to fetch scout job" });
+    }
+  });
+
   // Leads — deduplication check
   app.get("/api/fb/leads/exists", async (req, res) => {
     try {
@@ -3847,6 +3893,36 @@ export async function registerRoutes(
       const updated = await storage.updateFbAccount(req.params.id, updates);
       res.json(updated);
     } catch { res.status(500).json({ error: "Failed to update account slot meta" }); }
+  });
+
+  // POST /api/ghost-scraper/scout/callback — VPS pushes per-group scout results
+  app.post("/api/ghost-scraper/scout/callback", async (req, res) => {
+    const { jobId, groupUrl, decision, reason, samplePosts } = req.body;
+    if (!jobId || !groupUrl || !decision) {
+      return res.status(400).json({ error: "jobId, groupUrl, and decision are required" });
+    }
+    try {
+      await storage.addScoutResult({
+        jobId,
+        groupUrl,
+        decision,
+        reason: reason || null,
+        samplePosts: Array.isArray(samplePosts) ? samplePosts : null,
+      });
+      const data = await storage.getScoutJob(jobId);
+      if (data) {
+        const allDone = data.job.groupUrls.every(url =>
+          data.results.some(r => r.groupUrl === url && r.decision)
+        );
+        if (allDone) {
+          await storage.updateScoutJob(jobId, { status: "complete", completedAt: new Date() });
+        }
+      }
+      res.json({ success: true });
+    } catch (err) {
+      console.error("[ghost-scraper/scout/callback]", err);
+      res.status(500).json({ error: "Failed to record scout result" });
+    }
   });
 
   return httpServer;

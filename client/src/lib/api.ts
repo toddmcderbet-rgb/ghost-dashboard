@@ -1157,3 +1157,48 @@ export async function resolveGsError(id: string): Promise<FbSystemError> {
   if (!r.ok) throw new Error("Failed to resolve error");
   return r.json();
 }
+
+export type FbScoutJob = {
+  id: string;
+  marketId: string;
+  clientId: string | null;
+  accountId: string | null;
+  status: string;
+  groupUrls: string[];
+  createdAt: string;
+  completedAt: string | null;
+};
+
+export type FbScoutResult = {
+  id: string;
+  jobId: string;
+  groupUrl: string;
+  decision: string | null;
+  reason: string | null;
+  samplePosts: string[] | null;
+  createdAt: string;
+};
+
+export async function startScoutJob(payload: {
+  marketId: string;
+  clientId: string | null;
+  accountId: string | null;
+  groupUrls: string[];
+}): Promise<{ jobId: string }> {
+  const r = await fetch(`${API_BASE}/fb/scout/start`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    throw new Error((e as { error?: string }).error || "Failed to start scout job");
+  }
+  return r.json();
+}
+
+export async function getScoutJob(jobId: string): Promise<{ job: FbScoutJob; results: FbScoutResult[] }> {
+  const r = await fetch(`${API_BASE}/fb/scout/${jobId}`);
+  if (!r.ok) throw new Error("Failed to fetch scout job");
+  return r.json();
+}

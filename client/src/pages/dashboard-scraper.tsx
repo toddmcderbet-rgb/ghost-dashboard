@@ -27,8 +27,10 @@ import {
   getFbLeads, getFbCommentLogs,
   getGhostScraperStats, getGsOpportunities, updateGsOpportunity,
   getGsErrors, resolveGsError,
+  startScoutJob, getScoutJob,
   type FbLocation, type FbClient, type FbClientService, type FbAccount,
-  type FbGroup, type FbLead, type FbCommentLog, type FbSystemError
+  type FbGroup, type FbLead, type FbCommentLog, type FbSystemError,
+  type FbScoutJob, type FbScoutResult
 } from "@/lib/api";
 
 type Section = "dashboard" | "radar" | "locations" | "errors" | "comments";
@@ -785,15 +787,24 @@ function AccountsPanel({ locationId }: { locationId: string }) {
 function GroupsPanel({ locationId }: { locationId: string }) {
   const qc = useQueryClient();
   const { data: groups = [] } = useQuery({ queryKey: ["fbGroups", locationId], queryFn: () => getFbGroups(locationId) });
+  const { data: clients = [] } = useQuery({ queryKey: ["fbClients", locationId], queryFn: () => getFbClients(locationId) });
+  const { data: accounts = [] } = useQuery({ queryKey: ["fbAccounts", locationId], queryFn: () => getFbAccounts(locationId) });
   const [singleUrl, setSingleUrl] = useState("");
   const [singleName, setSingleName] = useState("");
   const [singleCategory, setSingleCategory] = useState("other");
   const [singleNotes, setSingleNotes] = useState("");
   const [bulkText, setBulkText] = useState("");
-  const [mode, setMode] = useState<"single" | "bulk">("single");
+  const [mode, setMode] = useState<"single" | "bulk" | "scout">("single");
   const [editOpen, setEditOpen] = useState(false);
   const [editingGroup, setEditingGroup] = useState<any>(null);
   const [editForm, setEditForm] = useState({ name: "", groupUrl: "", category: "other", notes: "" });
+
+  // Scout state
+  const [scoutUrls, setScoutUrls] = useState("");
+  const [scoutAccountId, setScoutAccountId] = useState("");
+  const [scoutClientId, setScoutClientId] = useState("");
+  const [scoutJobId, setScoutJobId] = useState<string | null>(null);
+  const [addedGroupUrls, setAddedGroupUrls] = useState<Set<string>>(new Set());
 
   const addSingle = useMutation({
     mutationFn: () => createFbGroup(locationId, { name: singleName || singleUrl, groupUrl: singleUrl, ...(singleCategory !== "other" ? { category: singleCategory } : {}), ...(singleNotes ? { notes: singleNotes } : {}) } as any),
@@ -828,6 +839,41 @@ function GroupsPanel({ locationId }: { locationId: string }) {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["fbGroups", locationId] }); toast({ title: "Group removed" }); },
   });
 
+  const scoutMut = useMutation({
+    mutationFn: () => {
+      const groupUrls = scoutUrls.split("\n").map(u => u.trim()).filter(u => u.length > 0).slice(0, 20);
+      return startScoutJob({ marketId: locationId, clientId: scoutClientId || null, accountId: scoutAccountId || null, groupUrls });
+    },
+    onSuccess: (data) => { setScoutJobId(data.jobId); setAddedGroupUrls(new Set()); },
+    onError: (err: Error) => toast({ title: err.message || "Failed to start scout", variant: "destructive" }),
+  });
+
+  const { data: scoutData } = useQuery({
+    queryKey: ["scoutJob", scoutJobId],
+    queryFn: () => getScoutJob(scoutJobId!),
+    enabled: !!scoutJobId,
+    refetchInterval: (query) => {
+      const status = query.state.data?.job?.status;
+      return status === "complete" || status === "error" ? false : 5000;
+    },
+  });
+
+  const addToMarketMut = useMutation({
+    mutationFn: (groupUrl: string) => createFbGroup(locationId, { name: groupUrl, groupUrl }),
+    onSuccess: (_data, groupUrl) => {
+      qc.invalidateQueries({ queryKey: ["fbGroups", locationId] });
+      setAddedGroupUrls(prev => new Set(Array.from(prev).concat(groupUrl)));
+      toast({ title: "Group added to market" });
+    },
+    onError: () => toast({ title: "Failed to add group", variant: "destructive" }),
+  });
+
+  const scoutUrlList = scoutUrls.split("\n").map(u => u.trim()).filter(u => u.length > 0).slice(0, 20);
+
+  function getResultForUrl(url: string): FbScoutResult | undefined {
+    return scoutData?.results.find(r => r.groupUrl === url);
+  }
+
   return (
     <div>
       <div className="flex items-center justify-between mb-4">
@@ -835,6 +881,9 @@ function GroupsPanel({ locationId }: { locationId: string }) {
         <div className="flex gap-1">
           <Button size="sm" variant={mode === "single" ? "default" : "ghost"} onClick={() => setMode("single")} className="h-8 text-xs">Single</Button>
           <Button size="sm" variant={mode === "bulk" ? "default" : "ghost"} onClick={() => setMode("bulk")} className="h-8 text-xs">Bulk</Button>
+          <Button size="sm" variant={mode === "scout" ? "default" : "ghost"} onClick={() => { setMode("scout"); setScoutJobId(null); setScoutUrls(""); }} className="h-8 text-xs gap-1" data-testid="button-scout-groups">
+            <Radar className="w-3 h-3" /> Scout
+          </Button>
         </div>
       </div>
 
@@ -855,10 +904,134 @@ function GroupsPanel({ locationId }: { locationId: string }) {
             <Button onClick={() => addSingle.mutate()} disabled={!singleUrl || addSingle.isPending} className="shrink-0 h-8" data-testid="button-add-group">Add</Button>
           </div>
         </div>
-      ) : (
+      ) : mode === "bulk" ? (
         <div className="mb-4 space-y-2">
           <Textarea value={bulkText} onChange={e => setBulkText(e.target.value)} placeholder={"Paste Facebook Group URLs, one per line:\nhttps://facebook.com/groups/tampalawn"} className="bg-neutral-800 border-neutral-700 text-sm font-mono" rows={5} data-testid="input-bulk-groups" />
           <Button onClick={() => addBulk.mutate()} disabled={!bulkText.trim() || addBulk.isPending} data-testid="button-bulk-add-groups">{addBulk.isPending ? "Adding..." : `Add ${bulkText.split("\n").filter(u => u.trim()).length} Groups`}</Button>
+        </div>
+      ) : (
+        <div className="mb-4 space-y-3">
+          {!scoutJobId ? (
+            <>
+              <div>
+                <Label className="text-neutral-400 text-xs mb-1 block">Paste Facebook Group URLs (one per line, up to 20)</Label>
+                <Textarea
+                  value={scoutUrls}
+                  onChange={e => setScoutUrls(e.target.value)}
+                  placeholder={"https://facebook.com/groups/tampa-lawn-care\nhttps://facebook.com/groups/fl-homeowners"}
+                  className="bg-neutral-800 border-neutral-700 text-sm font-mono"
+                  rows={6}
+                  data-testid="input-scout-urls"
+                />
+                {scoutUrlList.length > 0 && <p className="text-neutral-600 text-xs mt-1">{scoutUrlList.length} URL{scoutUrlList.length !== 1 ? "s" : ""} detected</p>}
+              </div>
+              <div className="flex gap-2">
+                <div className="flex-1">
+                  <Label className="text-neutral-400 text-xs mb-1 block">Select Account</Label>
+                  <Select value={scoutAccountId} onValueChange={setScoutAccountId}>
+                    <SelectTrigger className="bg-neutral-800 border-neutral-700 text-sm h-9" data-testid="select-scout-account">
+                      <SelectValue placeholder="Choose account..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-neutral-900 border-neutral-800">
+                      {accounts.length === 0 && <SelectItem value="__none" disabled>No accounts configured</SelectItem>}
+                      {accounts.map((a: any) => <SelectItem key={a.id} value={a.id}>{a.displayName || a.profileName || a.id}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex-1">
+                  <Label className="text-neutral-400 text-xs mb-1 block">Select Client</Label>
+                  <Select value={scoutClientId} onValueChange={setScoutClientId}>
+                    <SelectTrigger className="bg-neutral-800 border-neutral-700 text-sm h-9" data-testid="select-scout-client">
+                      <SelectValue placeholder="Choose client..." />
+                    </SelectTrigger>
+                    <SelectContent className="bg-neutral-900 border-neutral-800">
+                      {clients.length === 0 && <SelectItem value="__none" disabled>No clients configured</SelectItem>}
+                      {clients.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.companyName}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <Button
+                onClick={() => scoutMut.mutate()}
+                disabled={scoutUrlList.length === 0 || scoutMut.isPending}
+                className="w-full gap-2"
+                data-testid="button-run-scout"
+              >
+                {scoutMut.isPending ? <><Loader2 className="w-4 h-4 animate-spin" /> Starting scout...</> : <><Radar className="w-4 h-4" /> Run Scout</>}
+              </Button>
+            </>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  {scoutData?.job.status === "running" && <Loader2 className="w-4 h-4 animate-spin text-blue-400" />}
+                  {scoutData?.job.status === "complete" && <CheckCircle2 className="w-4 h-4 text-green-400" />}
+                  <span className="text-white text-sm font-medium">
+                    {scoutData?.job.status === "complete" ? "Scout complete" : "Scouting groups..."}
+                  </span>
+                  <span className="text-neutral-500 text-xs">
+                    {scoutData?.results.length ?? 0} / {scoutData?.job.groupUrls.length ?? scoutUrlList.length} processed
+                  </span>
+                </div>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setScoutJobId(null); setScoutUrls(""); }} data-testid="button-scout-reset">
+                  New Scout
+                </Button>
+              </div>
+
+              <div className="space-y-2">
+                {(scoutData?.job.groupUrls ?? scoutUrlList).map(url => {
+                  const result = getResultForUrl(url);
+                  const isAdded = addedGroupUrls.has(url);
+                  const isApproved = result?.decision === "approve";
+                  const isSkipped = result?.decision === "skip";
+                  const isPending = !result;
+                  return (
+                    <div
+                      key={url}
+                      className={`rounded-lg border p-3 ${isApproved ? "bg-green-950/30 border-green-800/50" : isSkipped ? "bg-neutral-900 border-neutral-800 opacity-60" : "bg-neutral-900 border-neutral-800"}`}
+                      data-testid={`scout-result-${encodeURIComponent(url)}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 mb-1">
+                            {isPending && <Clock className="w-3.5 h-3.5 text-neutral-500 shrink-0" />}
+                            {isApproved && <CheckCircle2 className="w-3.5 h-3.5 text-green-400 shrink-0" />}
+                            {isSkipped && <Ban className="w-3.5 h-3.5 text-neutral-500 shrink-0" />}
+                            <a href={url} target="_blank" rel="noopener noreferrer" className="text-blue-400 text-xs hover:underline truncate">{url}</a>
+                          </div>
+                          {isPending && (
+                            <p className="text-neutral-600 text-xs">
+                              {scoutData && scoutData.results.length < (scoutData.job.groupUrls.indexOf(url)) ? "Scanning..." : "Pending"}
+                            </p>
+                          )}
+                          {result?.reason && <p className="text-neutral-400 text-xs mt-1">{result.reason}</p>}
+                          {isApproved && result?.samplePosts && result.samplePosts.length > 0 && (
+                            <div className="mt-2 space-y-1">
+                              {result.samplePosts.slice(0, 5).map((post, i) => (
+                                <div key={i} className="bg-green-950/40 border border-green-900/40 rounded px-2 py-1 text-xs text-green-300 line-clamp-2">{post}</div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {isApproved && (
+                          <Button
+                            size="sm"
+                            variant={isAdded ? "ghost" : "default"}
+                            className={`shrink-0 h-7 text-xs ${isAdded ? "text-green-400 cursor-default" : ""}`}
+                            disabled={isAdded || addToMarketMut.isPending}
+                            onClick={() => !isAdded && addToMarketMut.mutate(url)}
+                            data-testid={`button-add-to-market-${encodeURIComponent(url)}`}
+                          >
+                            {isAdded ? "Added ✓" : "+ Add to Market"}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
