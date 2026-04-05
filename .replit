@@ -50,6 +50,7 @@ PUBLIC_FORM_DOMAIN = "localhomepros-contactus.com"
 ADMIN_DOMAIN = "ghostleads.app"
 PUPPETEER_EXECUTABLE_PATH = "/nix/store/zi4f80l169xlmivz8vja8wlphq74qqk0-chromium-125.0.6422.141/bin/chromium"
 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = "true"
+VPS_AGENT_URL = "http://165.245.172.205:8080"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-5168fb03-d3e2-4bf9-855a-badd475e9e69"
