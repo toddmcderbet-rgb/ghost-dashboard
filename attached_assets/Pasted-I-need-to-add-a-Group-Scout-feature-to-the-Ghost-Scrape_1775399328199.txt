@@ -1,0 +1,50 @@
+I need to add a "Group Scout" feature to the Ghost Scraper dashboard. Here is exactly what to build:
+
+LOCATION
+Add this feature inside the Locations → [Market] → Groups tab. Currently Groups shows 0 groups. Add a "Scout Groups" button at the top of this tab that opens the scout interface.
+
+SCOUT INTERFACE UI
+When the user clicks "Scout Groups" show a panel with:
+
+1. A large textarea — "Paste Facebook Group URLs (one per line, up to 20)"
+2. A dropdown — "Select Account" — fetches available accounts for this market from GET /api/ghost-scraper/config/markets/:id/accounts — shows the GoLogin profile name for each
+3. A dropdown — "Select Client" — fetches clients for this market from GET /api/ghost-scraper/config/markets/:id/clients — so the scout knows what services to look for
+4. A "Run Scout" button
+
+TRIGGERING THE JOB
+When Run Scout is clicked:
+- POST to the VPS agent at the URL stored in env as VITE_VPS_AGENT_URL (e.g. http://165.245.172.205:8080/scout)
+- Payload: { jobId: uuid, marketId, clientId, accountId, groupUrls: [...], callbackUrl: "<replit-url>/api/ghost-scraper/scout/callback" }
+- Header: X-GS-API-Key
+- Show a loading state immediately
+
+LIVE PROGRESS VIEW
+After triggering, show a live progress panel:
+- List of all group URLs submitted
+- Each group shows current status: Pending → Scanning → ✓ Approved / ✗ Skip
+- When a group is approved, show 2-5 example posts underneath it (post text snippets) explaining why it was approved
+- Auto-refreshes every 5 seconds by polling GET /api/ghost-scraper/scout/:jobId
+
+ADD NEW API ROUTES to the Replit backend:
+
+POST /api/ghost-scraper/scout/start
+- Creates a scout job record in DB with status "running"
+- Returns jobId
+
+GET /api/ghost-scraper/scout/:jobId
+- Returns job status + all results so far
+
+POST /api/ghost-scraper/scout/callback
+- Called by the VPS to push results for each group as they complete
+- Payload: { jobId, groupUrl, decision: "approve"|"skip", reason: string, samplePosts: [...] }
+- Updates job record in DB
+
+RESULTS VIEW
+Once job is complete:
+- Each group shows ✓ or ✗ clearly
+- Approved groups have an "+ Add to Market" button
+- Clicking it calls the existing groups config endpoint to add the group to this market
+- Skipped groups show the reason why
+
+DESIGN
+Match the existing dark theme. Keep it clean and consistent with the rest of the dashboard.
