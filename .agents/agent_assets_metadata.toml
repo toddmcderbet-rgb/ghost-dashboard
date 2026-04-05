@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "AF0sXGvFmuV9aXlqF9ZBO"
+uri = "file://ghost-dashboard-export.tar.gz"
+type = "unspecified"
+title = "ghost-dashboard-export.tar.gz (841KB — all source files)"
