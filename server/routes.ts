@@ -3905,8 +3905,8 @@ export async function registerRoutes(
   // POST /api/ghost-scraper/scout/callback — VPS pushes per-group scout results
   app.post("/api/ghost-scraper/scout/callback", async (req, res) => {
     const { jobId, groupUrl, decision, reason, samplePosts, matchingPosts, marketId, clientId, accountId } = req.body;
-    if (!jobId || !groupUrl || !decision) {
-      return res.status(400).json({ error: "jobId, groupUrl, and decision are required" });
+    if (!jobId || !groupUrl || !decision || !marketId) {
+      return res.status(400).json({ error: "jobId, groupUrl, decision, and marketId are required" });
     }
     if (decision !== "approve" && decision !== "skip") {
       return res.status(400).json({ error: "decision must be 'approve' or 'skip'" });
@@ -3920,14 +3920,12 @@ export async function registerRoutes(
           : null;
     try {
       // Ensure the parent job row exists before inserting the FK-constrained result
-      if (marketId) {
-        await storage.upsertScoutJobById(jobId, {
-          marketId,
-          clientId: clientId || null,
-          accountId: accountId || null,
-          groupUrls: [groupUrl],
-        });
-      }
+      await storage.upsertScoutJobById(jobId, {
+        marketId,
+        clientId: clientId || null,
+        accountId: accountId || null,
+        groupUrls: [groupUrl],
+      });
       await storage.addScoutResult({
         jobId,
         groupUrl,
