@@ -344,6 +344,7 @@ export interface IStorage {
   createFbCommentLog(log: InsertFbCommentLog): Promise<FbCommentLog>;
 
   createScoutJob(job: InsertFbScoutJob): Promise<FbScoutJob>;
+  upsertScoutJobById(id: string, data: { marketId: string; clientId?: string | null; accountId?: string | null; groupUrls: string[] }): Promise<void>;
   getScoutJob(id: string): Promise<{ job: FbScoutJob; results: FbScoutResult[] } | undefined>;
   updateScoutJob(id: string, updates: Partial<Pick<FbScoutJob, "status" | "completedAt">>): Promise<FbScoutJob>;
   addScoutResult(result: InsertFbScoutResult): Promise<FbScoutResult>;
@@ -1634,6 +1635,20 @@ export class DatabaseStorage implements IStorage {
   async createScoutJob(job: InsertFbScoutJob): Promise<FbScoutJob> {
     const [created] = await db.insert(fbScoutJobs).values(job).returning();
     return created;
+  }
+
+  async upsertScoutJobById(id: string, data: { marketId: string; clientId?: string | null; accountId?: string | null; groupUrls: string[] }): Promise<void> {
+    await db
+      .insert(fbScoutJobs)
+      .values({
+        id,
+        marketId: data.marketId,
+        clientId: data.clientId ?? null,
+        accountId: data.accountId ?? null,
+        groupUrls: data.groupUrls,
+        status: "running",
+      })
+      .onConflictDoNothing({ target: fbScoutJobs.id });
   }
 
   async getScoutJob(id: string): Promise<{ job: FbScoutJob; results: FbScoutResult[] } | undefined> {

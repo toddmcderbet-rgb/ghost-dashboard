@@ -3904,20 +3904,36 @@ export async function registerRoutes(
 
   // POST /api/ghost-scraper/scout/callback — VPS pushes per-group scout results
   app.post("/api/ghost-scraper/scout/callback", async (req, res) => {
-    const { jobId, groupUrl, decision, reason, samplePosts } = req.body;
+    const { jobId, groupUrl, decision, reason, samplePosts, matchingPosts, marketId, clientId, accountId } = req.body;
     if (!jobId || !groupUrl || !decision) {
       return res.status(400).json({ error: "jobId, groupUrl, and decision are required" });
     }
     if (decision !== "approve" && decision !== "skip") {
       return res.status(400).json({ error: "decision must be 'approve' or 'skip'" });
     }
+    // Resolve effective samplePosts: prefer explicit field, fall back to matchingPosts
+    const effectiveSamplePosts: string[] | null =
+      Array.isArray(samplePosts) && samplePosts.length > 0
+        ? samplePosts
+        : Array.isArray(matchingPosts) && matchingPosts.length > 0
+          ? matchingPosts.map((p: unknown) => (typeof p === "string" ? p : JSON.stringify(p)))
+          : null;
     try {
+      // Ensure the parent job row exists before inserting the FK-constrained result
+      if (marketId) {
+        await storage.upsertScoutJobById(jobId, {
+          marketId,
+          clientId: clientId || null,
+          accountId: accountId || null,
+          groupUrls: [groupUrl],
+        });
+      }
       await storage.addScoutResult({
         jobId,
         groupUrl,
         decision,
         reason: reason || null,
-        samplePosts: Array.isArray(samplePosts) ? samplePosts : null,
+        samplePosts: effectiveSamplePosts,
       });
       const data = await storage.getScoutJob(jobId);
       if (data) {
