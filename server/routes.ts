@@ -3550,9 +3550,16 @@ export async function registerRoutes(
     if (!marketId || !Array.isArray(groupUrls) || groupUrls.length === 0) {
       return res.status(400).json({ error: "marketId and groupUrls are required" });
     }
+    const normalizedUrls: string[] = Array.from(new Set(groupUrls.map((u: string) => u.trim()).filter((u: string) => u.length > 0))).slice(0, 20);
+    if (normalizedUrls.length === 0) {
+      return res.status(400).json({ error: "No valid group URLs provided" });
+    }
     const vpsUrl = process.env.VPS_AGENT_URL;
     if (!vpsUrl) {
       return res.status(503).json({ error: "VPS_AGENT_URL not configured" });
+    }
+    if (!process.env.GHOST_SCRAPER_API_KEY) {
+      return res.status(503).json({ error: "GHOST_SCRAPER_API_KEY not configured; VPS cannot deliver results" });
     }
     try {
       const job = await storage.createScoutJob({
@@ -3560,7 +3567,7 @@ export async function registerRoutes(
         clientId: clientId || null,
         accountId: accountId || null,
         status: "running",
-        groupUrls,
+        groupUrls: normalizedUrls,
       });
       const callbackUrl = `${req.protocol}://${req.get("host")}/api/ghost-scraper/scout/callback`;
       fetch(vpsUrl, {
@@ -3900,6 +3907,9 @@ export async function registerRoutes(
     const { jobId, groupUrl, decision, reason, samplePosts } = req.body;
     if (!jobId || !groupUrl || !decision) {
       return res.status(400).json({ error: "jobId, groupUrl, and decision are required" });
+    }
+    if (decision !== "approve" && decision !== "skip") {
+      return res.status(400).json({ error: "decision must be 'approve' or 'skip'" });
     }
     try {
       await storage.addScoutResult({
